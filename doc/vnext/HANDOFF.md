@@ -207,7 +207,8 @@ docker compose -f docker/docker-compose.yml build benchbase && docker compose -f
 
 ## 13. Suggested reading order
 
-1. [CHECKLIST.md](CHECKLIST.md)  
+1. [ROADMAP.md](ROADMAP.md) — what’s deferred and which horizon  
+2. [CHECKLIST.md](CHECKLIST.md)  
 2. [DECODE_TPS_FRICTION.md](DECODE_TPS_FRICTION.md) · [plans/DECODE_TPS_SIMPLIFY_PLAN.md](plans/DECODE_TPS_SIMPLIFY_PLAN.md)  
 3. [Dashboard spec](../BenchBase_Dashboard_Actionable_Headlines_Spec_v1.0.md) · [plans/DASHBOARD_HEADLINES_D0.md](plans/DASHBOARD_HEADLINES_D0.md)  
 4. [SPEED_DECODE_ROUTE_PROCEDURE.md](SPEED_DECODE_ROUTE_PROCEDURE.md) (**exact suite only**)  
