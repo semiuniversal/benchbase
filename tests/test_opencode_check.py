@@ -44,7 +44,7 @@ def test_discover_opencode_paths_reports_checked(monkeypatch):
     ):
         out = discover_opencode_paths(Settings())
     assert out["creative_opencode_executable"] == "/usr/bin/opencode"
-    assert out["pin_match"] is True
+    assert out["meets_minimum"] is True
 
 
 def test_presence_check_off():
@@ -61,7 +61,16 @@ def test_presence_check_mock_qualified():
         ),
         patch(
             "benchbase.creative.opencode_check._run_short",
-            return_value=(True, "opencode version 1.0.80"),
+            return_value=(True, "opencode version 1.19.6"),
+        ),
+        patch(
+            "benchbase.creative.opencode_check.classify_installed_version",
+            return_value={
+                "meets_minimum": True,
+                "matches_latest": True,
+                "advisory": "ok",
+                "latest_version": "1.19.6",
+            },
         ),
     ):
         report = run_presence_check(s)
@@ -106,4 +115,4 @@ async def test_opencode_detect_api(client):
 async def test_opencode_check_api(client):
     res = await client.post("/api/settings/creative-opencode-check")
     assert res.status_code == 200
-    assert "pinned_version" in res.json()
+    assert "version_policy" in res.json()

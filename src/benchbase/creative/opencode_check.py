@@ -13,19 +13,20 @@ from pathlib import Path
 from typing import Any, Literal
 
 from benchbase.config import Settings, load_settings
-from benchbase.creative.opencode_driver import PINNED_OPENCODE_VERSION
 from benchbase.creative.opencode_policy import (
     managed_opencode_prefix,
     normalize_opencode_mode,
+)
+from benchbase.creative.opencode_versions import (
+    NPM_PACKAGE,
+    classify_installed_version,
+    opencode_version_policy,
 )
 
 StepStatus = Literal["pass", "fail", "skip", "pending"]
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENCODE_TEMPLATE = REPO_ROOT / "corpus" / "creative" / "opencode" / "volcano-agent.jsonc"
-NPM_PACKAGE = "opencode-ai"
-
-
 def _hostname() -> str:
     try:
         return socket.gethostname()
@@ -116,14 +117,17 @@ def discover_opencode_paths(settings: Settings | None = None) -> dict[str, Any]:
         if ok:
             version = _parse_version(out)
 
+    vinfo = classify_installed_version(version, s)
     return {
         "creative_opencode_executable": executable,
         "creative_opencode_prefix": str(prefix),
         "detected_via": source,
         "version": version,
         "version_raw": version_raw,
-        "pin": PINNED_OPENCODE_VERSION,
-        "pin_match": version == PINNED_OPENCODE_VERSION if version else False,
+        "latest_version": vinfo["latest_version"],
+        "meets_minimum": vinfo["meets_minimum"],
+        "matches_latest": vinfo["matches_latest"],
+        "version_advisory": vinfo["advisory"],
         "hostname": _hostname(),
         "checked_locations": checked,
         "note": (
@@ -133,18 +137,28 @@ def discover_opencode_paths(settings: Settings | None = None) -> dict[str, Any]:
     }
 
 
-def install_recipes(mode: str) -> dict[str, Any]:
+def install_recipes(mode: str, settings: Settings | None = None) -> dict[str, Any]:
     mode = normalize_opencode_mode(mode)
+    policy = opencode_version_policy(settings)
+    latest = policy["latest_version"]
+    install_target = policy["install_target"]
+    minimum = policy["minimum_tested_version"]
     data_dir_hint = '${BENCHBASE_DATA_DIR:-"./docker/data"}'
-    prefix_hint = f'{data_dir_hint}/tools/opencode'
-    pin = PINNED_OPENCODE_VERSION
     host_note = (
         "Run on the Creative worker host (same machine as benchbase creative-worker). "
         "Managed install uses an isolated npm prefix under BenchBase data—"
         "it does not uninstall or overwrite a global OpenCode you already use unless you "
         "prepend this bin directory to PATH."
     )
-    base = {"host_note": host_note, "pinned_version": pin, "npm_package": NPM_PACKAGE}
+    base = {
+        "host_note": host_note,
+        "npm_package": NPM_PACKAGE,
+        "latest_version": latest,
+        "install_target": install_target,
+        "minimum_tested_version": minimum,
+        # UI back-compat
+        "pinned_version": latest,
+    }
 
     if mode == "off":
         return {
@@ -163,16 +177,16 @@ def install_recipes(mode: str) -> dict[str, Any]:
                     "commands": [
                         "# Confirm you already have OpenCode (no BenchBase install needed):",
                         "which opencode",
-                        f"opencode --version  # should report {pin} when live harness is enabled",
+                        f"opencode --version  # npm latest is {latest}; minimum tested {minimum}",
                         "# If the binary lives elsewhere, paste its path into Settings → OpenCode executable",
                     ],
                 },
                 {
-                    "id": "pin",
-                    "title": "2 — Version pin",
+                    "id": "version_check",
+                    "title": "2 — Version check",
                     "commands": [
-                        f"# BenchBase Creative live harness targets opencode-ai@{pin}.",
-                        "# Mismatch may work for dev but is unsupported for qualified live runs.",
+                        f"npm view {NPM_PACKAGE} version  # latest on registry",
+                        f"# BenchBase has smoke-tested back to {minimum}; newer versions are welcome.",
                         f"npm list -g {NPM_PACKAGE} 2>/dev/null || true",
                     ],
                 },
@@ -195,9 +209,9 @@ def install_recipes(mode: str) -> dict[str, Any]:
             },
             {
                 "id": "npm_install",
-                "title": f"2 — Install OpenCode {pin} (BenchBase umbrella)",
+                "title": f"2 — Install OpenCode ({install_target})",
                 "commands": [
-                    f"npm install --prefix \"$BENCHBASE_OPENCODE_PREFIX\" {NPM_PACKAGE}@{pin}",
+                    f"npm install --prefix \"$BENCHBASE_OPENCODE_PREFIX\" {NPM_PACKAGE}@{install_target}",
                     'export PATH="$BENCHBASE_OPENCODE_PREFIX/bin:$PATH"',
                 ],
             },
@@ -245,7 +259,8 @@ def _step(
 def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
     s = settings or load_settings()
     mode = normalize_opencode_mode(s.creative_opencode_mode)
-    recipes = install_recipes(mode if mode != "off" else "install_managed")
+    recipes = install_recipes(mode if mode != "off" else "install_managed", s)
+    vpolicy = opencode_version_policy(s)
     steps: list[dict[str, Any]] = []
     discovered = discover_opencode_paths(s)
     suggested: dict[str, str] = {
@@ -258,7 +273,7 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
         return {
             "mode": mode,
             "qualified": False,
-            "pinned_version": PINNED_OPENCODE_VERSION,
+            "version_policy": vpolicy,
             "checked_at": datetime.now(UTC).isoformat(),
             "host": {
                 "hostname": _hostname(),
@@ -304,18 +319,14 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
         )
     )
 
-    pin_ok = version == PINNED_OPENCODE_VERSION if version else False
-    pin_detail = (
-        f"version {version} matches pin {PINNED_OPENCODE_VERSION}"
-        if pin_ok
-        else f"found {version or '?'}; pin is {PINNED_OPENCODE_VERSION}"
-    )
+    vclass = classify_installed_version(version, s)
+    version_ok = vclass["meets_minimum"] if version else False
     steps.append(
         _step(
-            "version_pin",
-            "Version pin",
-            "pass" if pin_ok else ("fail" if cli_ok else "skip"),
-            pin_detail,
+            "version_advisory",
+            "OpenCode version",
+            "pass" if version_ok else ("fail" if cli_ok else "skip"),
+            vclass["advisory"],
         )
     )
 
@@ -334,7 +345,7 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
                 str(managed_bin) if managed_ok else f"expected {managed_bin}",
             )
         )
-        qualified = template_ok and cli_ok and pin_ok and managed_ok
+        qualified = template_ok and cli_ok and managed_ok and version_ok
     else:
         steps.append(
             _step(
@@ -344,12 +355,12 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
                 "BenchBase will call your PATH/executable; it does not run npm install.",
             )
         )
-        qualified = template_ok and cli_ok and pin_ok
+        qualified = template_ok and cli_ok and version_ok
 
     return {
         "mode": mode,
         "qualified": qualified,
-        "pinned_version": PINNED_OPENCODE_VERSION,
+        "version_policy": vpolicy,
         "checked_at": datetime.now(UTC).isoformat(),
         "host": {
             "hostname": _hostname(),

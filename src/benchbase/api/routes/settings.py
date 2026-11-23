@@ -33,6 +33,7 @@ class SettingsOut(BaseModel):
     creative_opencode_mode: str = "off"
     creative_opencode_executable: str | None = None
     creative_opencode_prefix: str | None = None
+    creative_opencode_version_target: str | None = None
 
 
 class SettingsUpdate(BaseModel):
@@ -114,6 +115,10 @@ class SettingsUpdate(BaseModel):
         default=None,
         description="Isolated npm prefix for install_managed.",
     )
+    creative_opencode_version_target: str | None = Field(
+        default=None,
+        description="npm install target for opencode-ai (blank = latest from registry).",
+    )
 
 
 def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
@@ -150,6 +155,7 @@ def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
         "creative_playwright_browsers_path",
         "creative_opencode_executable",
         "creative_opencode_prefix",
+        "creative_opencode_version_target",
     ):
         if key in update_data:
             val = update_data.get(key)
@@ -178,6 +184,7 @@ def settings_to_out(settings: Settings) -> SettingsOut:
         creative_opencode_mode=settings.creative_opencode_mode,
         creative_opencode_executable=settings.creative_opencode_executable,
         creative_opencode_prefix=settings.creative_opencode_prefix,
+        creative_opencode_version_target=settings.creative_opencode_version_target,
     )
 
 
@@ -359,7 +366,7 @@ async def creative_opencode_recipes(
 
     settings = load_settings()
     use_mode = mode if mode is not None else settings.creative_opencode_mode
-    return install_recipes(normalize_opencode_mode(use_mode))
+    return install_recipes(normalize_opencode_mode(use_mode), settings)
 
 
 @router.post(

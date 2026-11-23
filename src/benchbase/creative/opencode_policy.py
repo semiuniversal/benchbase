@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from benchbase.config import DATA_DIR, Settings, load_settings
-from benchbase.creative.opencode_driver import PINNED_OPENCODE_VERSION
+from benchbase.creative.opencode_versions import opencode_version_policy
 
 OpencodeMode = Literal["off", "use_existing", "install_managed"]
 
@@ -33,7 +33,7 @@ def opencode_policy_dict(settings: Settings | None = None) -> dict[str, Any]:
     prefix = managed_opencode_prefix(s)
     return {
         "mode": mode,
-        "pinned_version": PINNED_OPENCODE_VERSION,
+        "version_policy": opencode_version_policy(s),
         "executable": (s.creative_opencode_executable or "").strip() or None,
         "managed_prefix": str(prefix),
         "live_harness": mode != "off",
@@ -44,7 +44,7 @@ def opencode_env_for_workspace(settings: Settings | None = None) -> dict[str, st
     policy = opencode_policy_dict(settings)
     env: dict[str, str] = {
         "BENCHBASE_OPENCODE_MODE": policy["mode"],
-        "BENCHBASE_OPENCODE_PIN": policy["pinned_version"],
+        "BENCHBASE_OPENCODE_INSTALL_TARGET": policy["version_policy"]["install_target"],
     }
     prefix = policy["managed_prefix"]
     if policy["mode"] == "install_managed":

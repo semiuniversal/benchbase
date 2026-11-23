@@ -5,7 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-PINNED_OPENCODE_VERSION = "1.0.80"
+from benchbase.creative.opencode_versions import MINIMUM_TESTED_VERSION, recommended_version_for_display
+
+# Deprecated name; minimum tested floor, not a hard product pin.
+PINNED_OPENCODE_VERSION = MINIMUM_TESTED_VERSION
 
 
 async def run_attempt(*, workspace: str, prompt: str, endpoint_url: str) -> dict:
@@ -17,7 +20,7 @@ async def run_attempt(*, workspace: str, prompt: str, endpoint_url: str) -> dict
         out = materialize_static_app(root, prompt)
         return {
             "harness": "mock",
-            "opencode_version": PINNED_OPENCODE_VERSION,
+            "opencode_version": recommended_version_for_display(),
             "endpoint_url": endpoint_url,
             **out,
         }

@@ -85,11 +85,8 @@ def scan_creative_stack(settings: Settings | None = None) -> dict[str, Any]:
         via = oc.get("detected_via")
         mode_pick = "install_managed" if via == "managed_prefix" else "use_existing"
         reason = "We found an OpenCode CLI on this host."
-        if oc.get("version") and not oc.get("pin_match"):
-            reason += (
-                f" Installed v{oc['version']} (BenchBase live pin is {oc.get('pin')}); "
-                "you can still use it for exploration."
-            )
+        if oc.get("version") and not oc.get("meets_minimum"):
+            reason += f" Installed v{oc['version']} is below minimum tested; upgrade recommended."
         suggestions.append(
             {
                 "field": "creative_opencode_mode",

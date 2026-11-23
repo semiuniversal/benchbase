@@ -188,6 +188,7 @@ export interface AppSettings {
   creative_opencode_mode?: string;
   creative_opencode_executable?: string | null;
   creative_opencode_prefix?: string | null;
+  creative_opencode_version_target?: string | null;
 }
 
 export interface CreativePlaywrightCheckResult {

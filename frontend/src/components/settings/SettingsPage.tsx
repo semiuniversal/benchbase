@@ -426,6 +426,18 @@ export function SettingsPage() {
                       })
                     }
                   />
+                  <TextInput
+                    label="OpenCode npm version (optional)"
+                    description="Leave blank to install npm latest (queried when you open Settings). Pin a version only if you need reproducibility."
+                    placeholder="latest from npm"
+                    value={form.creative_opencode_version_target ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        creative_opencode_version_target: e.currentTarget.value || null,
+                      })
+                    }
+                  />
                 </>
               ) : null}
               <CreativeOpenCodeSetup

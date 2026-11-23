@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from benchbase.creative.events import replay
-from benchbase.creative.opencode_driver import PINNED_OPENCODE_VERSION
+from benchbase.creative.opencode_versions import recommended_version_for_display
 
 _UNKNOWN = "unknown"
 
@@ -66,7 +66,7 @@ def build_scorecard(
         "context_peak": None,
         "context_peak_method": _UNKNOWN,
         "harness": harness,
-        "opencode_version": PINNED_OPENCODE_VERSION,
+        "opencode_version": recommended_version_for_display(),
         "preview_ready": preview_ready,
         "has_artifact": preview_ready or bool(events),
     }

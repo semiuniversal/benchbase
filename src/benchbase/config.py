@@ -37,6 +37,7 @@ _DEFAULTS: dict[str, Any] = {
     "creative_opencode_mode": "off",
     "creative_opencode_executable": None,
     "creative_opencode_prefix": None,
+    "creative_opencode_version_target": None,
     "agentic_omp_enabled": False,
     "upstream_adapters_enabled": False,
 }
@@ -96,6 +97,10 @@ class Settings(BaseModel):
     creative_opencode_prefix: str | None = Field(
         default=None,
         description="Isolated npm prefix for install_managed (default DATA_DIR/tools/opencode)",
+    )
+    creative_opencode_version_target: str | None = Field(
+        default=None,
+        description="npm install target for opencode-ai (blank or 'latest' = current npm latest)",
     )
     agentic_omp_enabled: bool = False
     upstream_adapters_enabled: bool = False

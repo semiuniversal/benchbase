@@ -89,7 +89,8 @@ export function CreativeOpenCodeSetup({
     mutationFn: () => api.settings.creativeOpencodeCheck(),
   });
 
-  const pin = pinnedVersion ?? recipesQuery.data?.pinned_version ?? "1.0.80";
+  const latest =
+    recipesQuery.data?.latest_version ?? recipesQuery.data?.pinned_version ?? pinnedVersion ?? "?";
   const recipeSteps = (recipesQuery.data?.steps_help ?? []) as RecipeStep[];
   const checkData = checkMutation.data as CreativePlaywrightCheckResult | undefined;
   const checkSteps = checkData?.steps ?? [];
@@ -118,7 +119,7 @@ export function CreativeOpenCodeSetup({
         Live creative attempts use OpenCode on the worker. Choose <strong>Use existing</strong> if you
         already have <code>opencode</code> on the machine—BenchBase will not install a second copy.
         Choose <strong>BenchBase managed</strong> for an isolated install under your data directory (
-        pin <code>{pin}</code>). Checks run on{" "}
+        npm latest <code>{latest}</code>). Checks run on{" "}
         <Text span fw={500}>
           {checkData?.host?.hostname ?? "this host"}
         </Text>
@@ -213,7 +214,7 @@ export function CreativeOpenCodeSetup({
       {checkData ? (
         qualified ? (
           <Alert color="green" title="OpenCode qualified">
-            This host matches the pinned CLI. Live harness activation still requires worker env{" "}
+            CLI meets minimum tested version. Live harness activation still requires worker env{" "}
             <code>BENCHBASE_OPENCODE_LIVE=1</code> when the driver ships.
           </Alert>
         ) : (

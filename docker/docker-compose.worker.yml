@@ -16,7 +16,8 @@ services:
     environment:
       BENCHBASE_DATA_DIR: /app/data
       BENCHBASE_OPENCODE_LIVE: ${BENCHBASE_OPENCODE_LIVE:-0}
-      OPENCODE_VERSION: "1.0.80"
+      # Optional: set OPENCODE_VERSION to pin worker image; default tracks npm latest in Settings.
+      OPENCODE_VERSION: ${OPENCODE_VERSION:-}
     volumes:
       - ${BENCHBASE_HOST_DATA:-./data}:/app/data:rw
       - creative_workspaces:/workspaces
