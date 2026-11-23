@@ -15,6 +15,7 @@ Lightweight ADRs keep phases aligned. **Status:** `proposed` · `accepted` · `s
 | [ADR-009](ADR-009-export-redaction-default.md) | Export packages redact secrets; import stays inert until explicit persist | accepted | WP9 |
 | [ADR-010](ADR-010-retire-agentic-finalist-ui.md) | Remove Agentic Finalist UI; Creative Arena replaces interactive coding benchmark | accepted | WP5, WP8 |
 | [ADR-011](ADR-011-creative-preview-headless.md) | Reviewer iframe static preview; agent Playwright via OpenCode; no Kasm gate | accepted | WP7–WP8 |
+| [ADR-012](ADR-012-external-runtimes-worker-image.md) | Slim API; dockerized Creative worker for toolchains; Tailscale/Caddy external | proposed (deferred) | WP7–WP8 |
 
 ## How to add an ADR
 

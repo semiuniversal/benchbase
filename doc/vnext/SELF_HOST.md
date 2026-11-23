@@ -5,7 +5,7 @@
 3. `docker compose -f docker/docker-compose.yml up --build` (data in `docker/data/`).
 4. Run `uv run python scripts/vnext_backup.py` before upgrades.
 5. **Alembic:** after backup, `uv run alembic -c alembic.ini stamp head` (see [alembic.md](alembic.md)).
-6. Creative Arena: enable `creative_arena_enabled` after WP7 review; optional worker:
+6. Creative Arena: enable `creative_arena_enabled`; Settings runs **stack scan** (Playwright/Chromium/OpenCode on this API host — use worker/exec when creative profile ships per [DEFERRED-external-runtimes-worker-image.md](plans/DEFERRED-external-runtimes-worker-image.md)); optional worker:
    `docker compose -f docker/docker-compose.worker.yml up -d` (internal network only).
    Deferred execution: `BENCHBASE_CREATIVE_DEFER_EXEC=1` on API + `uv run benchbase creative-worker`.
    Standalone preview (retained `project/` on disk): `uv run benchbase creative-preview --attempt <uuid>` or `--project /path/to/project` (default port 18765).

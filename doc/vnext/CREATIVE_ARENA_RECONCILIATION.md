@@ -18,7 +18,7 @@
 
 | Spec | Requirement | Code / test |
 |------|-------------|-------------|
-| §11.2 | Volcano fixture + hash | `corpus/creative/volcano-skunk-v1/prompt.txt`, `api/routes/creative.py` |
+| §11.2 | Challenge fixture + hash | `creative/challenge_catalog.py`, `corpus/creative/*/prompt.txt` |
 | §11.4 | Scorecard metrics | `creative/scorecard.py`, `mock_runner.py`, attempt finalize |
 | §11.5 | Workspace layout | `creative/workspace.py` |
 | §11.8 | Tabs + gallery | `frontend/.../CreativeArenaPage.tsx` + subcomponents |
@@ -32,4 +32,5 @@
 
 - Kasm/liminal embeds (rejected per ADR-011); user-triggered headless capture; Playwright in API container.
 - Fork/continue child attempts until Phase B.
+- Docker worker image with baked Playwright/OpenCode until [DEFERRED-external-runtimes-worker-image.md](plans/DEFERRED-external-runtimes-worker-image.md) (ADR-012) is implemented.
 - Dashboard finding types (D3) unchanged.

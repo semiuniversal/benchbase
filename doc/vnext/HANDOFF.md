@@ -149,14 +149,14 @@ Mantine UI → FastAPI (src/benchbase/api)
 
 ## 8. Creative, evidence, export
 
-Creative Arena **Phase A** (mock harness): gallery/scorecard, Preview/Source/Transcript/Rating tabs, project zip download, cancel, dashboard D2 review headlines. **Preview split ([ADR-011](decisions/ADR-011-creative-preview-headless.md)):** reviewers get **iframe static** apps from BenchBase; **Playwright is agent-only** via OpenCode + Settings (`creative_playwright_mode`). No Kasm gate. Execution remains in API process for mock; **`benchbase creative-worker`** + `BENCHBASE_CREATIVE_DEFER_EXEC=1` for deferred jobs. Live OpenCode still **501** until owner short test (Phase B). See [CREATIVE_ARENA_RECONCILIATION.md](CREATIVE_ARENA_RECONCILIATION.md).
+Creative Arena **Phase A** (mock harness): gallery/scorecard, Preview/Source/Transcript/Rating tabs, project zip download, cancel, dashboard D2 review headlines; **challenge catalog** (bundled examples + future custom); **Settings** stack scan + Playwright/OpenCode wizards with auto-detect paths. **Preview split ([ADR-011](decisions/ADR-011-creative-preview-headless.md)):** reviewers get **iframe static** apps; **Playwright is agent-only** via OpenCode + Settings. No Kasm gate. Execution remains in API process for mock; **`benchbase creative-worker`** + `BENCHBASE_CREATIVE_DEFER_EXEC=1` for deferred jobs. Live OpenCode still **501** until Phase B. **Turnkey worker image** deferred: [DEFERRED-external-runtimes-worker-image.md](plans/DEFERRED-external-runtimes-worker-image.md) / [ADR-012](decisions/ADR-012-external-runtimes-worker-image.md). See [CREATIVE_ARENA_RECONCILIATION.md](CREATIVE_ARENA_RECONCILIATION.md).
 
 ---
 
 ## 9. Tests & deploy
 
 ```bash
-uv run pytest          # ~199 tests
+uv run pytest          # ~227 tests (includes creative stack scan / opencode policy)
 cd frontend && npm run build
 docker compose -f docker/docker-compose.yml build benchbase && docker compose -f docker/docker-compose.yml up -d benchbase
 ```

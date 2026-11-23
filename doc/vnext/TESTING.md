@@ -29,5 +29,5 @@ No production inference endpoints in CI.
 
 ## WP8 (Creative)
 
-- Default CI: `tests/test_creative_*.py`, `tests/test_preview_registry.py`, `tests/test_settings_creative_playwright.py` — no Playwright browser install.
-- Optional owner/worker integration (not in CI): `uv run pytest -m playwright` after `playwright install chromium` on the **worker** host only (ADR-011).
+- Default CI: `tests/test_creative_*.py`, `tests/test_preview_registry.py`, `tests/test_settings_creative_playwright.py`, `tests/test_playwright_check.py`, `tests/test_stack_scan.py`, `tests/test_opencode_check.py`, `tests/test_challenge_catalog.py` — no Playwright browser install in CI.
+- Optional owner/worker integration (not in CI): `uv run pytest -m playwright` after `playwright install chromium` on the **worker** host only (ADR-011). When worker image exists (ADR-012), run checks inside that container.

@@ -90,8 +90,9 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done
 - [~] Creative Arena routes + UI (feature-flagged) — **Phase A mock-complete**: tabs, scorecard, D2 dashboard, download, cancel
 - [x] Read-only source viewer API + static preview routes (+ CSP headers)
 - [x] PATCH rating/notes persistence API (+ rating UI)
-- [~] OpenCode Playwright browser check (Settings: off / use_existing / install_managed); reviewer preview = iframe static only ([ADR-011](decisions/ADR-011-creative-preview-headless.md))
+- [x] OpenCode Playwright policy + Settings wizards, stack scan, auto-detect paths ([ADR-011](decisions/ADR-011-creative-preview-headless.md))
 - [ ] WP8 acceptance gate: live OpenCode short test + worker isolation for untrusted code
+- [ ] Turnkey Creative worker image (deferred plan: [DEFERRED-external-runtimes-worker-image.md](plans/DEFERRED-external-runtimes-worker-image.md), [ADR-012](decisions/ADR-012-external-runtimes-worker-image.md))
 
 ## WP9 — Integration and sharing
 
