@@ -182,6 +182,9 @@ export interface AppSettings {
   batch_model_concurrency: number;
   work_clock_reference_model?: string | null;
   creative_arena_enabled?: boolean;
+  creative_playwright_mode?: string;
+  creative_playwright_executable?: string | null;
+  creative_playwright_browsers_path?: string | null;
 }
 
 export interface LiteLLMRestartResult {

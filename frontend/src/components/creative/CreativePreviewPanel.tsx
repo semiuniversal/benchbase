@@ -104,7 +104,8 @@ export function CreativePreviewPanel({
         </Text>
       )}
       <Text size="xs" c="dimmed" mt="xs" ta="center">
-        {PREVIEW_VIEWPORT.width}×{PREVIEW_VIEWPORT.height} viewport (16:10)
+        {PREVIEW_VIEWPORT.width}×{PREVIEW_VIEWPORT.height} viewport (16:10) — interactive app served by
+        BenchBase. Agent screenshots (when Playwright is enabled) appear on gallery cards only.
       </Text>
     </Box>
   );

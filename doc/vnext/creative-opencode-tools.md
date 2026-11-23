@@ -9,10 +9,10 @@ BenchBase vNext uses **OpenCode only** as the creative harness (spec §11.1). Zo
 | Edit project files | Workspace file tools | `action: edit`, resource `project/**` → `allow` | Sandboxed attempt dir only |
 | Install / build | Terminal (`npm`, `vite`) | `action: shell`, allowlist `npm *`, `npx *`, deny `git push *` | Worker container, no host socket |
 | Read-only inspection | Read files | `action: read`, `project/**` → `allow` | UI source viewer (existing) |
-| Browser / visual check | Playwright skill (Kasm embed) | OpenCode **skill** or MCP browser tool; pin in `opencode.jsonc` | Phase 4 validation worker (future) |
-| Screenshots | Kasm / Playwright capture | Logged `tool.use` events + `media/` artifacts | Post-run only, not in agent DOM |
+| Browser / visual check | Playwright headless (agent only) | OpenCode **skill** `creative-browser-check` or MCP `mcp_playwright_*` | Worker / OpenCode; paths from Settings |
+| Screenshots | Playwright capture | `media/preview.png` + `logs/browser-check.txt` | Agent during attempt; gallery reads PNG only |
 
-Kasm/Playwright details from the owner’s ZooCode setup must be **re-authored** as:
+Playwright policy is configured in BenchBase **Settings** (`creative_playwright_mode`). Reviewers use the **iframe** static preview, not headless Chromium. Re-authorize ZooCode browser habits as:
 
 1. An OpenCode **skill** definition (documented tool IDs + permission rules), or  
 2. An MCP server with scoped `tool.use` rules (`mcp_playwright_*` → `ask` / `allow` in sandbox).
@@ -25,7 +25,7 @@ Do not copy Cursor/ZooCode extension config into BenchBase verbatim.
 |----------|---------------|------|
 | `volcano-build` | Volcano challenge brief + canvas workflow | `corpus/creative/opencode/skills/volcano-build/SKILL.md` |
 | `creative-shell` | ZooCode terminal / npm guardrails | `corpus/creative/opencode/skills/creative-shell/SKILL.md` |
-| `creative-browser-check` | Playwright/Kasm visual validation | `corpus/creative/opencode/skills/creative-browser-check/SKILL.md` |
+| `creative-browser-check` | Playwright headless validation | `corpus/creative/opencode/skills/creative-browser-check/SKILL.md` |
 
 Provisioned into each attempt as `.opencode/skills/`; referenced from workspace `opencode.jsonc` (`skills` array + `volcano-builder` skill permissions).
 
@@ -62,4 +62,4 @@ See spec §11.5. Implemented in `benchbase.creative.workspace.provision_attempt_
 
 - Exact OpenCode version pin for revenant worker image  
 - Whether Playwright runs inside worker via MCP or bundled skill  
-- Kasm only needed if headed browser must be human-visible; headless Playwright may suffice for validation
+- Kasm is not a BenchBase dependency (ADR-011); optional owner tooling only

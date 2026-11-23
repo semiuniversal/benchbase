@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from benchbase import config
+from benchbase.creative.playwright_policy import playwright_env_for_workspace, playwright_policy_dict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENCODE_TEMPLATE = REPO_ROOT / "corpus" / "creative" / "opencode" / "volcano-agent.jsonc"
@@ -50,6 +51,15 @@ def provision_attempt_workspace(
         "created_at": datetime.now(UTC).isoformat(),
         "opencode_template": str(OPENCODE_TEMPLATE.name),
     }
+    policy = playwright_policy_dict()
+    policy_payload = {
+        **policy,
+        "env_for_worker": playwright_env_for_workspace(),
+    }
+    (root / "evidence" / "playwright-policy.json").write_text(
+        json.dumps(policy_payload, indent=2), encoding="utf-8"
+    )
+    manifest["playwright_mode"] = policy["mode"]
     (root / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (root / "logs" / "events.jsonl").touch()
     return root

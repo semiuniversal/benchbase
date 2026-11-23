@@ -1,9 +1,11 @@
 import {
+  Alert,
   Badge,
   Button,
   Card,
   Grid,
   Group,
+  Image,
   Loader,
   Rating,
   ScrollArea,
@@ -19,7 +21,7 @@ import {
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { buildModelMaps, ModelDot, modelColor } from "../models/ModelColor";
 import { CreativePreviewPanel } from "./CreativePreviewPanel";
@@ -46,6 +48,7 @@ type GalleryRow = {
   duration_s?: number | null;
   one_shot_outcome?: string | null;
   notes?: string | null;
+  thumbnail_url?: string | null;
 };
 
 type AttemptDetail = {
@@ -153,7 +156,11 @@ export function CreativeArenaPage() {
     setChallengeId(challenges.data[0]?.id ?? null);
   }, [challengeId, challenges.data]);
 
+  const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
+  const playwrightOff =
+    settings.data?.creative_arena_enabled &&
+    (settings.data?.creative_playwright_mode ?? "off") === "off";
   const modelMaps = useMemo(() => buildModelMaps(models.data ?? []), [models.data]);
   const runningModels = useMemo(
     () => (models.data ?? []).filter((m) => m.is_active || m.status === "active"),
@@ -322,8 +329,18 @@ export function CreativeArenaPage() {
     <Stack p="md" gap="md">
       <Title order={3}>Creative Arena</Title>
       <Text size="sm" c="dimmed">
-        Volcano &amp; Skunk challenge — mock harness until live OpenCode qualifies (ADR-006).
+        Volcano &amp; Skunk challenge — mock harness until live OpenCode qualifies (ADR-006). Reviewer
+        preview is interactive (iframe); Playwright is for agents only.
       </Text>
+      {playwrightOff ? (
+        <Alert color="yellow" title="Agent browser integration off">
+          Attempts will not run OpenCode Playwright checks or save gallery screenshots.{" "}
+          <Text component={Link} to="/settings" size="sm" c="blue">
+            Configure in Settings
+          </Text>
+          .
+        </Alert>
+      ) : null}
 
       <Tabs value={pageTab} onChange={(v) => v && setPage(v as PageTab)}>
         <Tabs.List>
@@ -530,6 +547,16 @@ export function CreativeArenaPage() {
           <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
             {(gallery.data ?? []).map((row) => (
               <Card key={row.attempt_uuid} withBorder padding="md">
+                {row.thumbnail_url ? (
+                  <Image
+                    src={row.thumbnail_url}
+                    alt="Agent screenshot"
+                    height={120}
+                    fit="cover"
+                    radius="sm"
+                    mb="xs"
+                  />
+                ) : null}
                 <Group justify="space-between" mb="xs">
                   <Text fw={600} size="sm">
                     {row.model_name ?? "unknown"}

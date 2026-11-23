@@ -22,4 +22,6 @@
 ## Creative isolation
 
 - Generated code runs in worker workspace volumes, not on the API container.
-- Preview serves static files from frozen workspace (`/api/creative/attempts/{uuid}/preview`).
+- **Reviewer preview:** static files from frozen workspace (`/api/creative/attempts/{uuid}/preview`) in the UI iframe (ADR-011).
+- **Agent Playwright:** Settings → `creative_playwright_mode` (`off` | `use_existing` | `install_managed`). BenchBase does not auto-install Chromium on your host. For `install_managed`, on the worker machine run `playwright install chromium` when you enable live OpenCode.
+- Optional: `uv run benchbase creative-preview --attempt <uuid>` serves `project/` on port 18765 for debugging outside the main UI.

@@ -31,6 +31,9 @@ _DEFAULTS: dict[str, Any] = {
     "inference_base_url": None,
     "coding_execution_enabled": False,
     "creative_arena_enabled": False,
+    "creative_playwright_mode": "off",
+    "creative_playwright_executable": None,
+    "creative_playwright_browsers_path": None,
     "agentic_omp_enabled": False,
     "upstream_adapters_enabled": False,
 }
@@ -67,6 +70,18 @@ class Settings(BaseModel):
     inference_base_url: str | None = None
     coding_execution_enabled: bool = False
     creative_arena_enabled: bool = False
+    creative_playwright_mode: str = Field(
+        default="off",
+        description="Agent browser integration: off | use_existing | install_managed",
+    )
+    creative_playwright_executable: str | None = Field(
+        default=None,
+        description="Optional Chromium executable when use_existing",
+    )
+    creative_playwright_browsers_path: str | None = Field(
+        default=None,
+        description="Optional PLAYWRIGHT_BROWSERS_PATH for existing install",
+    )
     agentic_omp_enabled: bool = False
     upstream_adapters_enabled: bool = False
 

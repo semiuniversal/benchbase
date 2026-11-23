@@ -21,3 +21,6 @@ def test_provision_layout(monkeypatch, tmp_path: Path):
     assert (root / "opencode.jsonc").is_file()
     assert (root / ".opencode" / "skills" / "volcano-build" / "SKILL.md").is_file()
     assert (root / "project" / "BRIEF.md").is_file()
+    policy = json.loads((root / "evidence" / "playwright-policy.json").read_text(encoding="utf-8"))
+    assert policy["mode"] == "off"
+    assert manifest["playwright_mode"] == "off"

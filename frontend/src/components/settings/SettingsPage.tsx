@@ -1,4 +1,5 @@
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -325,6 +326,52 @@ export function SettingsPage() {
               setForm({ ...form, creative_arena_enabled: e.currentTarget.checked })
             }
           />
+          {form.creative_arena_enabled ? (
+            <Stack gap="xs" mt="xs">
+              <Select
+                label="Agent browser (Playwright)"
+                description="OpenCode agents may use headless Chromium during attempts. Reviewers always use the iframe static preview."
+                value={form.creative_playwright_mode ?? "off"}
+                onChange={(v) => setForm({ ...form, creative_playwright_mode: v ?? "off" })}
+                data={[
+                  { value: "off", label: "Off — no agent browser checks" },
+                  { value: "use_existing", label: "Use existing Playwright/Chromium install" },
+                  { value: "install_managed", label: "Managed install (owner runs playwright install)" },
+                ]}
+              />
+              {(form.creative_playwright_mode ?? "off") === "off" ? (
+                <Alert color="yellow" title="Reduced agent feedback">
+                  Without Playwright, agents will not run browser validation or write{" "}
+                  <code>media/preview.png</code>. Interactive preview from retained source still works.
+                </Alert>
+              ) : null}
+              {(form.creative_playwright_mode ?? "off") === "use_existing" ? (
+                <>
+                  <TextInput
+                    label="Chromium executable (optional)"
+                    placeholder="/path/to/chromium"
+                    value={form.creative_playwright_executable ?? ""}
+                    onChange={(e) =>
+                      setForm({ ...form, creative_playwright_executable: e.currentTarget.value || null })
+                    }
+                  />
+                  <TextInput
+                    label="PLAYWRIGHT_BROWSERS_PATH (optional)"
+                    value={form.creative_playwright_browsers_path ?? ""}
+                    onChange={(e) =>
+                      setForm({ ...form, creative_playwright_browsers_path: e.currentTarget.value || null })
+                    }
+                  />
+                </>
+              ) : null}
+              {(form.creative_playwright_mode ?? "off") === "install_managed" ? (
+                <Alert color="blue" title="Owner install required">
+                  BenchBase will not install browsers automatically. On the worker host run{" "}
+                  <code>playwright install chromium</code> when you enable live OpenCode (see SELF_HOST.md).
+                </Alert>
+              ) : null}
+            </Stack>
+          ) : null}
 
           <Divider my="sm" />
 

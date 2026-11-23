@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from benchbase.config import Settings, load_settings, save_settings
+from benchbase.creative.playwright_policy import normalize_playwright_mode
 
 router = APIRouter()
 
@@ -25,6 +26,9 @@ class SettingsOut(BaseModel):
     batch_model_concurrency: int
     work_clock_reference_model: str | None = None
     creative_arena_enabled: bool = False
+    creative_playwright_mode: str = "off"
+    creative_playwright_executable: str | None = None
+    creative_playwright_browsers_path: str | None = None
 
 
 class SettingsUpdate(BaseModel):
@@ -82,6 +86,18 @@ class SettingsUpdate(BaseModel):
         default=None,
         description="Enable Creative Arena routes and UI (mock harness until WP8).",
     )
+    creative_playwright_mode: str | None = Field(
+        default=None,
+        description="Agent Playwright policy: off | use_existing | install_managed (ADR-011).",
+    )
+    creative_playwright_executable: str | None = Field(
+        default=None,
+        description="Chromium binary path when use_existing.",
+    )
+    creative_playwright_browsers_path: str | None = Field(
+        default=None,
+        description="PLAYWRIGHT_BROWSERS_PATH when use_existing.",
+    )
 
 
 def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
@@ -103,6 +119,16 @@ def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
             str(raw_ref).strip() if raw_ref and str(raw_ref).strip() else None
         )
 
+    if "creative_playwright_mode" in update_data:
+        raw_mode = update_data.get("creative_playwright_mode")
+        update_data["creative_playwright_mode"] = normalize_playwright_mode(
+            str(raw_mode) if raw_mode is not None else None
+        )
+    for key in ("creative_playwright_executable", "creative_playwright_browsers_path"):
+        if key in update_data:
+            val = update_data.get(key)
+            update_data[key] = str(val).strip() if val and str(val).strip() else None
+
     return current.model_copy(update=update_data)
 
 
@@ -120,6 +146,9 @@ def settings_to_out(settings: Settings) -> SettingsOut:
         batch_model_concurrency=settings.batch_model_concurrency,
         work_clock_reference_model=settings.work_clock_reference_model or None,
         creative_arena_enabled=settings.creative_arena_enabled,
+        creative_playwright_mode=settings.creative_playwright_mode,
+        creative_playwright_executable=settings.creative_playwright_executable,
+        creative_playwright_browsers_path=settings.creative_playwright_browsers_path,
     )
 
 

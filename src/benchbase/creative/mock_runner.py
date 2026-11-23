@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from benchbase.creative.events import CreativeEvent, emit
+from benchbase.creative.playwright_policy import playwright_policy_dict
 
 _HTML_STUB = """<!doctype html>
 <html lang="en">
@@ -142,17 +143,23 @@ async def run_mock_attempt(
             CreativeEvent("tool_end", tool="shell", message="exit 0 (mock)"),
         )
 
+        policy = playwright_policy_dict()
+        if not policy["agent_browser"]:
+            browser_reason = "creative_playwright_mode=off in Settings (enable in Settings for agent checks)"
+        else:
+            browser_reason = "mock harness — live OpenCode Playwright runs in worker when qualified"
         await emit(
             workspace_root,
             attempt_uuid,
             CreativeEvent(
                 "tool_start",
                 tool="browser",
-                message="Load creative-browser-check skill when Playwright MCP is pinned in worker",
+                message="creative-browser-check (OpenCode Playwright, agent-only)",
                 extra={
                     "status": "skipped",
-                    "reason": "live browser needs worker + opencode pin",
+                    "reason": browser_reason,
                     "skill": "creative-browser-check",
+                    "playwright_mode": policy["mode"],
                 },
             ),
         )

@@ -26,3 +26,8 @@ Before marking a work package **delivered** on [CHECKLIST.md](CHECKLIST.md):
 - Owner copies prod DB, runs `BENCHBASE_DATA_DIR=... uv run python scripts/vnext_diagnostics.py`
 
 No production inference endpoints in CI.
+
+## WP8 (Creative)
+
+- Default CI: `tests/test_creative_*.py`, `tests/test_preview_registry.py`, `tests/test_settings_creative_playwright.py` — no Playwright browser install.
+- Optional owner/worker integration (not in CI): `uv run pytest -m playwright` after `playwright install chromium` on the **worker** host only (ADR-011).

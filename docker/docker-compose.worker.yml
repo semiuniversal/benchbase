@@ -3,6 +3,7 @@
 #
 # Usage: docker compose -f docker/docker-compose.worker.yml up --build
 # OpenCode pin: set BENCHBASE_OPENCODE_LIVE=1 on worker after owner short test.
+# Optional Playwright (ADR-011): exec into worker and run `playwright install chromium` when Settings use install_managed — not on the API container.
 # Network: internal only; gateway URL injected at runtime (no docker.sock).
 
 services:

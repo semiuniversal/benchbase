@@ -117,6 +117,15 @@ def _scorecard_for_attempt(attempt: CreativeAttempt) -> dict:
     return {}
 
 
+def _thumbnail_url(row: CreativeAttempt) -> str | None:
+    if not row.workspace_path:
+        return None
+    thumb = Path(row.workspace_path) / "media" / "preview.png"
+    if thumb.is_file():
+        return f"/api/creative/attempts/{row.attempt_uuid}/media/preview.png"
+    return None
+
+
 def _summarize_attempt(row: CreativeAttempt, challenge_id: str | None = None) -> dict:
     telem = _parse_telemetry(row.telemetry_json)
     sc = _scorecard_for_attempt(row)
@@ -135,6 +144,7 @@ def _summarize_attempt(row: CreativeAttempt, challenge_id: str | None = None) ->
         "one_shot_outcome": sc.get("one_shot_outcome"),
         "tokens_total": sc.get("tokens_total"),
         "compactions": sc.get("compactions"),
+        "thumbnail_url": _thumbnail_url(row),
     }
 
 
@@ -397,6 +407,21 @@ async def read_source_file(attempt_uuid: str, file_path: str, db: AsyncSession =
         "path": file_path,
         "content": target.read_text(encoding="utf-8", errors="replace"),
     }
+
+
+@router.get("/attempts/{attempt_uuid}/media/{asset_path:path}")
+async def media_asset(attempt_uuid: str, asset_path: str, db: AsyncSession = Depends(get_db)):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    attempt = await _get_attempt(db, attempt_uuid)
+    root = Path(attempt.workspace_path) / "media"
+    if not root.is_dir():
+        raise HTTPException(404, "No media")
+    target = validate_workspace_path(root, asset_path)
+    if target is None or not target.is_file():
+        raise HTTPException(404, "Not found")
+    media, _ = mimetypes.guess_type(str(target))
+    return FileResponse(target, media_type=media or "application/octet-stream")
 
 
 @router.get("/attempts/{attempt_uuid}/preview/urls")

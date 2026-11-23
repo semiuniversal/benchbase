@@ -149,7 +149,7 @@ Mantine UI → FastAPI (src/benchbase/api)
 
 ## 8. Creative, evidence, export
 
-Creative Arena **Phase A** (mock harness): gallery/scorecard, Preview/Source/Transcript/Rating tabs, project zip download, cancel, dashboard D2 review headlines. Execution remains in API process for mock; **`benchbase creative-worker`** + `BENCHBASE_CREATIVE_DEFER_EXEC=1` for deferred jobs. Live OpenCode still **501 / NotImplemented** until owner short test (Phase B). See [CREATIVE_ARENA_RECONCILIATION.md](CREATIVE_ARENA_RECONCILIATION.md).
+Creative Arena **Phase A** (mock harness): gallery/scorecard, Preview/Source/Transcript/Rating tabs, project zip download, cancel, dashboard D2 review headlines. **Preview split ([ADR-011](decisions/ADR-011-creative-preview-headless.md)):** reviewers get **iframe static** apps from BenchBase; **Playwright is agent-only** via OpenCode + Settings (`creative_playwright_mode`). No Kasm gate. Execution remains in API process for mock; **`benchbase creative-worker`** + `BENCHBASE_CREATIVE_DEFER_EXEC=1` for deferred jobs. Live OpenCode still **501** until owner short test (Phase B). See [CREATIVE_ARENA_RECONCILIATION.md](CREATIVE_ARENA_RECONCILIATION.md).
 
 ---
 
