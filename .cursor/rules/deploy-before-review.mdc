@@ -1,0 +1,51 @@
+---
+description: Rebuild and redeploy benchbase Docker before handing off a feature for user review
+alwaysApply: true
+---
+
+# Redeploy before user review
+
+Before you **finish delivering** a user-facing feature or fix and invite the user to try or review it in the running lab, **rebuild and recreate** the local BenchBase container so port **8099** matches the current tree.
+
+Do this in the **same turn** as the delivery summary (with auto-commit when that rule applies). Do not end with “please rebuild yourself” unless the deploy failed and you reported why.
+
+## When redeploy is required
+
+Redeploy when the delivery includes any of:
+
+- `src/benchbase/` API, runners, creative, dashboard, or config loaded at runtime
+- `frontend/` UI changes (image build runs `npm run build`)
+- `docker/` Dockerfile or compose changes
+- `corpus/` used by the running app
+- Dependency changes (`pyproject.toml`, `uv.lock`, `frontend/package-lock.json`)
+
+## When to skip
+
+- Docs-only, plans, or comments with **no** runtime change
+- The user explicitly asked not to touch Docker this turn
+- You already rebuilt **`benchbase:local`** in this conversation **after** the last commit in the delivery and verified health — say so in the summary (image id or “recreated at …”)
+
+## Command (revenant / default lab)
+
+From repo root:
+
+```bash
+docker compose -f docker/docker-compose.yml build benchbase
+docker compose -f docker/docker-compose.yml up -d benchbase
+```
+
+Do **not** assume `up` alone picks up code changes; **build** first unless the user only changed bind-mounted dev artifacts (this project’s default is image-backed).
+
+## Verify before saying “ready to review”
+
+1. Container health is **healthy** (or explain startup still in progress).
+2. Quick smoke: `curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:8099/` expects **200** (or document the correct port if compose overrides).
+
+## Delivery message
+
+State briefly: rebuilt/recreated yes or no, health, and URL (**http://127.0.0.1:8099** or host LAN name). If build failed, do not ask for UI review until fixed or the user accepts running from source instead.
+
+## Safety
+
+- Do not wipe `docker/data` or production DB as part of routine redeploy.
+- Do not commit or bake secrets from `config/settings.yaml` into the image beyond what compose already mounts.
