@@ -32,7 +32,9 @@ vNext core measurement, comparison cohorts, inspector/arena sessions, heatmap, C
 
 | Item | Horizon | Notes | Where written |
 |------|---------|-------|----------------|
-| Live OpenCode driver (`harness=opencode` → 501 / not qualified) | Mid | ADR-006; mock is CI truth | [ADR-006](decisions/ADR-006-opencode-mock-vs-live.md), [CREATIVE_ARENA_RECONCILIATION.md](CREATIVE_ARENA_RECONCILIATION.md) |
+| **Interactive host OpenCode (B0)** — provision + bootstrap + operator TUI | **Near** | Does not require worker image; see wiring plan | [plans/CREATIVE_INTERACTIVE_MVP.md](plans/CREATIVE_INTERACTIVE_MVP.md) |
+| Autonomous live driver (`opencode_driver.run_attempt`, worker loop) | Mid | After B0 or in worker image | [ADR-006](decisions/ADR-006-opencode-mock-vs-live.md), `opencode_driver.py` |
+| API `harness=opencode` today → 501 after qualification | Near | Removed when B0 lands | same |
 | Turnkey **worker image** (Playwright + OpenCode + Chromium, Profile A) | Mid | **Deferred plan**, not started | [plans/DEFERRED-external-runtimes-worker-image.md](plans/DEFERRED-external-runtimes-worker-image.md), [ADR-012](decisions/ADR-012-external-runtimes-worker-image.md) |
 | WP8 acceptance gate (short live test + isolation) | Mid | Blocks “production Creative” claim | [CHECKLIST.md](CHECKLIST.md) WP8 |
 | Challenge **editor** / custom library UI | Near–Mid | Catalog API exists; UI “soon” | UI placeholder; spec §11 user challenges |
