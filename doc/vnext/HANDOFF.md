@@ -209,9 +209,9 @@ docker compose -f docker/docker-compose.yml build benchbase && docker compose -f
 
 1. [ROADMAP.md](ROADMAP.md) — what’s deferred and which horizon  
 2. [CHECKLIST.md](CHECKLIST.md)  
-2. [DECODE_TPS_FRICTION.md](DECODE_TPS_FRICTION.md) · [plans/DECODE_TPS_SIMPLIFY_PLAN.md](plans/DECODE_TPS_SIMPLIFY_PLAN.md)  
-3. [Dashboard spec](../BenchBase_Dashboard_Actionable_Headlines_Spec_v1.0.md) · [plans/DASHBOARD_HEADLINES_D0.md](plans/DASHBOARD_HEADLINES_D0.md)  
-4. [SPEED_DECODE_ROUTE_PROCEDURE.md](SPEED_DECODE_ROUTE_PROCEDURE.md) (**exact suite only**)  
-5. Spec §14 · Addendum A (interpret with natural-primary override above)
+3. [DECODE_TPS_FRICTION.md](DECODE_TPS_FRICTION.md) · [plans/DECODE_TPS_SIMPLIFY_PLAN.md](plans/DECODE_TPS_SIMPLIFY_PLAN.md)  
+4. [Dashboard spec](../BenchBase_Dashboard_Actionable_Headlines_Spec_v1.0.md) · [plans/DASHBOARD_HEADLINES_D0.md](plans/DASHBOARD_HEADLINES_D0.md)  
+5. [SPEED_DECODE_ROUTE_PROCEDURE.md](SPEED_DECODE_ROUTE_PROCEDURE.md) (**exact suite only**)  
+6. Spec §14 · Addendum A (interpret with natural-primary override above)
 
 **End of handoff.**
