@@ -10,7 +10,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from benchbase.api.routes.settings import SettingsUpdate, merge_settings_update
 from benchbase.config import Settings
-from benchbase.creative.opencode_check import install_recipes, run_presence_check
+from benchbase.creative.opencode_check import (
+    discover_opencode_paths,
+    install_recipes,
+    run_presence_check,
+)
 from benchbase.db.models import Base
 from benchbase.db.session import get_db
 from benchbase.main import app
@@ -27,6 +31,20 @@ def test_install_recipes_managed():
     r = install_recipes("install_managed")
     assert r["mode"] == "install_managed"
     assert len(r["steps_help"]) >= 3
+
+
+def test_discover_opencode_paths_reports_checked(monkeypatch):
+    monkeypatch.setattr(
+        "benchbase.creative.opencode_check.shutil.which",
+        lambda _name: "/usr/bin/opencode" if _name == "opencode" else None,
+    )
+    with patch(
+        "benchbase.creative.opencode_check._run_short",
+        return_value=(True, "opencode version 1.0.80"),
+    ):
+        out = discover_opencode_paths(Settings())
+    assert out["creative_opencode_executable"] == "/usr/bin/opencode"
+    assert out["pin_match"] is True
 
 
 def test_presence_check_off():
@@ -75,6 +93,13 @@ async def client(tmp_path, monkeypatch):
         yield ac
     app.dependency_overrides.clear()
     await engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_opencode_detect_api(client):
+    res = await client.get("/api/settings/creative-opencode-detect")
+    assert res.status_code == 200
+    assert "creative_opencode_prefix" in res.json()
 
 
 @pytest.mark.anyio

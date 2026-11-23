@@ -400,31 +400,33 @@ export function SettingsPage() {
                   },
                 ]}
               />
-              {(form.creative_opencode_mode ?? "off") === "use_existing" ? (
-                <TextInput
-                  label="opencode executable (optional)"
-                  placeholder="/path/to/opencode"
-                  value={form.creative_opencode_executable ?? ""}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      creative_opencode_executable: e.currentTarget.value || null,
-                    })
-                  }
-                />
-              ) : null}
-              {(form.creative_opencode_mode ?? "off") === "install_managed" ? (
-                <TextInput
-                  label="npm prefix (optional)"
-                  description="Default: data/tools/opencode under BENCHBASE_DATA_DIR"
-                  value={form.creative_opencode_prefix ?? ""}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      creative_opencode_prefix: e.currentTarget.value || null,
-                    })
-                  }
-                />
+              {(form.creative_opencode_mode ?? "off") === "use_existing" ||
+              (form.creative_opencode_mode ?? "off") === "install_managed" ? (
+                <>
+                  <TextInput
+                    label="OpenCode executable"
+                    description="Auto-detected from PATH or ~/.local/bin. Override only if the worker differs."
+                    placeholder="Filled by host scan when OpenCode is found"
+                    value={form.creative_opencode_executable ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        creative_opencode_executable: e.currentTarget.value || null,
+                      })
+                    }
+                  />
+                  <TextInput
+                    label="BenchBase OpenCode prefix"
+                    description="Managed installs use data/tools/opencode — we scan and fill when present."
+                    value={form.creative_opencode_prefix ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        creative_opencode_prefix: e.currentTarget.value || null,
+                      })
+                    }
+                  />
+                </>
               ) : null}
               <CreativeOpenCodeSetup
                 form={form}

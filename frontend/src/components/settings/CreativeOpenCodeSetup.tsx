@@ -78,6 +78,13 @@ export function CreativeOpenCodeSetup({
     enabled: Boolean(form.creative_arena_enabled),
   });
 
+  const detectQuery = useQuery({
+    queryKey: ["creative-opencode-detect"],
+    queryFn: () => api.settings.creativeOpencodeDetect(),
+    enabled: Boolean(form.creative_arena_enabled),
+    staleTime: 120_000,
+  });
+
   const checkMutation = useMutation({
     mutationFn: () => api.settings.creativeOpencodeCheck(),
   });
@@ -88,6 +95,13 @@ export function CreativeOpenCodeSetup({
   const checkSteps = checkData?.steps ?? [];
   const qualified = Boolean(checkData?.qualified);
   const suggested = checkData?.suggested_settings;
+  const detectPaths = {
+    creative_opencode_executable: detectQuery.data?.creative_opencode_executable ?? undefined,
+    creative_opencode_prefix: detectQuery.data?.creative_opencode_prefix ?? undefined,
+  };
+  const hasDetectPaths = Boolean(
+    detectPaths.creative_opencode_executable || detectPaths.creative_opencode_prefix,
+  );
 
   const checkById = useMemo(() => {
     const m = new Map<string, (typeof checkSteps)[0]>();
@@ -111,10 +125,18 @@ export function CreativeOpenCodeSetup({
         .
       </Text>
 
+      {detectQuery.data?.creative_opencode_executable ? (
+        <Alert color="teal" title="OpenCode already on this host">
+          Found <code>{detectQuery.data.creative_opencode_executable}</code>
+          {detectQuery.data.version ? ` (v${detectQuery.data.version})` : ""} via{" "}
+          {detectQuery.data.detected_via}. Use <strong>Use detected installs</strong> in the scan card
+          above, or enable a harness mode and save.
+        </Alert>
+      ) : null}
       {mode === "off" ? (
         <Alert color="yellow" title="Mock runs work without OpenCode">
-          Mock attempts do not need OpenCode. Enable <strong>Use existing</strong> or{" "}
-          <strong>BenchBase managed</strong> before live harness attempts.
+          Mock attempts do not need OpenCode. If we detected a CLI above, you can enable it with one
+          click; otherwise use the install steps below.
         </Alert>
       ) : null}
 
@@ -167,15 +189,19 @@ export function CreativeOpenCodeSetup({
         >
           Run OpenCode presence check
         </Button>
-        {suggested && Object.keys(suggested).length > 0 ? (
+        {hasDetectPaths || (suggested && Object.keys(suggested).length > 0) ? (
           <Button
             variant="light"
             onClick={() =>
               onApplySuggested({
                 creative_opencode_prefix:
-                  suggested.creative_opencode_prefix ?? form.creative_opencode_prefix,
+                  suggested?.creative_opencode_prefix ??
+                  detectPaths.creative_opencode_prefix ??
+                  form.creative_opencode_prefix,
                 creative_opencode_executable:
-                  suggested.creative_opencode_executable ?? form.creative_opencode_executable,
+                  suggested?.creative_opencode_executable ??
+                  detectPaths.creative_opencode_executable ??
+                  form.creative_opencode_executable,
               })
             }
           >

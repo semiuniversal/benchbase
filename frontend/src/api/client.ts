@@ -727,6 +727,17 @@ export const api = {
       request<CreativePlaywrightCheckResult>("/settings/creative-playwright-check", {
         method: "POST",
       }),
+    creativeOpencodeDetect: () =>
+      request<{
+        creative_opencode_executable: string | null;
+        creative_opencode_prefix: string | null;
+        detected_via?: string;
+        version?: string | null;
+        pin?: string;
+        pin_match?: boolean;
+        hostname?: string;
+        note?: string;
+      }>("/settings/creative-opencode-detect"),
     creativeOpencodeRecipes: (mode?: string) => {
       const q = mode ? `?mode=${encodeURIComponent(mode)}` : "";
       return request<CreativePlaywrightRecipes & { pinned_version?: string }>(

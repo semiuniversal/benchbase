@@ -74,6 +74,65 @@ def _resolve_executable(settings: Settings) -> tuple[str | None, str]:
     return None, "opencode not on PATH"
 
 
+def discover_opencode_paths(settings: Settings | None = None) -> dict[str, Any]:
+    """Lightweight scan for OpenCode CLI (PATH, managed prefix, ~/.local/bin)."""
+    s = settings or load_settings()
+    checked: list[str] = []
+    executable: str | None = None
+    source = "not found"
+
+    found = shutil.which("opencode")
+    if found:
+        executable = found
+        source = "path"
+        checked.append(found)
+
+    prefix = managed_opencode_prefix(s)
+    managed = prefix / "bin" / "opencode"
+    checked.append(str(managed))
+    if managed.is_file():
+        if not executable:
+            executable = str(managed)
+            source = "managed_prefix"
+
+    local_bin = Path.home() / ".local" / "bin" / "opencode"
+    checked.append(str(local_bin))
+    if local_bin.is_file() and not executable:
+        executable = str(local_bin)
+        source = "local_bin"
+
+    if s.creative_opencode_executable:
+        cfg = Path(s.creative_opencode_executable).expanduser()
+        checked.append(str(cfg))
+        if cfg.is_file() and not executable:
+            executable = str(cfg.resolve())
+            source = "settings"
+
+    version: str | None = None
+    version_raw = ""
+    if executable:
+        ok, out = _run_short([executable, "--version"])
+        version_raw = out if ok else ""
+        if ok:
+            version = _parse_version(out)
+
+    return {
+        "creative_opencode_executable": executable,
+        "creative_opencode_prefix": str(prefix),
+        "detected_via": source,
+        "version": version,
+        "version_raw": version_raw,
+        "pin": PINNED_OPENCODE_VERSION,
+        "pin_match": version == PINNED_OPENCODE_VERSION if version else False,
+        "hostname": _hostname(),
+        "checked_locations": checked,
+        "note": (
+            "Detection runs on the BenchBase API/worker process host. "
+            "If Creative runs elsewhere, run benchbase creative-opencode-check on that host."
+        ),
+    }
+
+
 def install_recipes(mode: str) -> dict[str, Any]:
     mode = normalize_opencode_mode(mode)
     data_dir_hint = '${BENCHBASE_DATA_DIR:-"./docker/data"}'
@@ -188,7 +247,12 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
     mode = normalize_opencode_mode(s.creative_opencode_mode)
     recipes = install_recipes(mode if mode != "off" else "install_managed")
     steps: list[dict[str, Any]] = []
-    suggested: dict[str, str] = {"creative_opencode_prefix": str(managed_opencode_prefix(s))}
+    discovered = discover_opencode_paths(s)
+    suggested: dict[str, str] = {
+        k: v
+        for k, v in discovered.items()
+        if k.startswith("creative_") and isinstance(v, str) and v
+    }
 
     if mode == "off":
         return {
@@ -255,7 +319,7 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
         )
     )
 
-    if s.creative_opencode_executable and exe:
+    if exe:
         suggested["creative_opencode_executable"] = exe
 
     prefix = managed_opencode_prefix(s)

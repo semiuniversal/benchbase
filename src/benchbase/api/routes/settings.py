@@ -371,3 +371,14 @@ async def creative_opencode_check():
     from benchbase.creative.opencode_check import run_presence_check
 
     return run_presence_check(load_settings())
+
+
+@router.get(
+    "/creative-opencode-detect",
+    operation_id="detect_creative_opencode_paths",
+    summary="Auto-detect OpenCode CLI and managed prefix",
+)
+async def creative_opencode_detect():
+    from benchbase.creative.opencode_check import discover_opencode_paths
+
+    return discover_opencode_paths(load_settings())

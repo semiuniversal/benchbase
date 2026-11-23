@@ -2,55 +2,16 @@
 
 from __future__ import annotations
 
-import shutil
 from typing import Any
 
 from benchbase.config import Settings, load_settings
-from benchbase.creative.opencode_check import _parse_version, _run_short
-from benchbase.creative.opencode_driver import PINNED_OPENCODE_VERSION
-from benchbase.creative.opencode_policy import managed_opencode_prefix
+from benchbase.creative.opencode_check import discover_opencode_paths
 from benchbase.creative.playwright_check import (
     _cli_version,
     _hostname,
     _python_package_present,
     discover_playwright_paths,
 )
-
-
-def discover_opencode_paths(settings: Settings | None = None) -> dict[str, Any]:
-    """Find opencode CLI without requiring Settings mode."""
-    s = settings or load_settings()
-    executable: str | None = None
-    source = "not found"
-    if s.creative_opencode_executable:
-        p = s.creative_opencode_executable.strip()
-        if p:
-            executable = p
-            source = "settings"
-    if not executable:
-        found = shutil.which("opencode")
-        if found:
-            executable = found
-            source = "path"
-    prefix = managed_opencode_prefix(s)
-    managed = prefix / "bin" / "opencode"
-    if managed.is_file():
-        if not executable:
-            executable = str(managed)
-            source = "managed_prefix"
-    version: str | None = None
-    if executable:
-        ok, out = _run_short([executable, "--version"])
-        if ok:
-            version = _parse_version(out)
-    return {
-        "creative_opencode_executable": executable,
-        "creative_opencode_prefix": str(prefix) if prefix.is_dir() else str(prefix),
-        "detected_via": source,
-        "version": version,
-        "pin": PINNED_OPENCODE_VERSION,
-        "pin_match": version == PINNED_OPENCODE_VERSION if version else False,
-    }
 
 
 def scan_creative_stack(settings: Settings | None = None) -> dict[str, Any]:
@@ -121,11 +82,19 @@ def scan_creative_stack(settings: Settings | None = None) -> dict[str, Any]:
             }
         )
     if oc.get("creative_opencode_executable") and s.creative_opencode_mode == "off":
+        via = oc.get("detected_via")
+        mode_pick = "install_managed" if via == "managed_prefix" else "use_existing"
+        reason = "We found an OpenCode CLI on this host."
+        if oc.get("version") and not oc.get("pin_match"):
+            reason += (
+                f" Installed v{oc['version']} (BenchBase live pin is {oc.get('pin')}); "
+                "you can still use it for exploration."
+            )
         suggestions.append(
             {
                 "field": "creative_opencode_mode",
-                "value": "use_existing",
-                "reason": "We found an OpenCode CLI on this host.",
+                "value": mode_pick,
+                "reason": reason,
             }
         )
 
