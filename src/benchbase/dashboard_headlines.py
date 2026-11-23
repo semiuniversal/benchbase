@@ -12,7 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from benchbase.batch_scheduler import batch_status_dict
-from benchbase.db.models import Model, ModelStatus, Run, RunStatus
+from benchbase.config import load_settings
+from benchbase.db.models import (
+    CreativeAttempt,
+    CreativeChallengeRevision,
+    Model,
+    ModelStatus,
+    Run,
+    RunStatus,
+)
 
 MAX_HEADLINES = 8
 COMPLETED_LOOKBACK_DAYS = 7
@@ -21,7 +29,9 @@ _PRIORITY = {
     "benchmark.running": 400,
     "benchmark.queued": 350,
     "benchmark.interrupted": 300,
+    "creative.review_pending": 280,
     "benchmark.completed": 200,
+    "creative.completed": 180,
 }
 
 _TYPE_LABEL = {
@@ -29,6 +39,8 @@ _TYPE_LABEL = {
     "benchmark.queued": "QUEUED",
     "benchmark.interrupted": "INTERRUPTED",
     "benchmark.completed": "RESULT",
+    "creative.review_pending": "REVIEW",
+    "creative.completed": "CREATIVE",
 }
 
 
@@ -314,6 +326,131 @@ def select_headlines(
     return items[:MAX_HEADLINES]
 
 
+def _creative_telemetry(attempt: CreativeAttempt) -> dict[str, Any]:
+    if not attempt.telemetry_json:
+        return {}
+    try:
+        data = json.loads(attempt.telemetry_json)
+    except (json.JSONDecodeError, TypeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _creative_has_artifact(attempt: CreativeAttempt, telem: dict[str, Any]) -> bool:
+    sc = telem.get("scorecard")
+    if isinstance(sc, dict):
+        if sc.get("preview_ready") or sc.get("has_artifact"):
+            return True
+    return attempt.status == "completed"
+
+
+def _headline_from_creative(
+    attempt: CreativeAttempt,
+    challenge_title: str,
+    *,
+    htype: str,
+    now: datetime,
+) -> dict[str, Any]:
+    telem = _creative_telemetry(attempt)
+    model = telem.get("model_name") or "model"
+    title = f"{challenge_title} — {model}"
+    occurred = attempt.created_at or now
+    if htype == "creative.review_pending":
+        subtitle = "Completed — needs a rating"
+        tab = "rating"
+    else:
+        age = _format_age(occurred, now=now)
+        subtitle = f"Rated{(' · ' + age) if age else ''}"
+        tab = "preview"
+    return {
+        "id": f"creative:{attempt.attempt_uuid}",
+        "type": htype,
+        "type_label": _TYPE_LABEL[htype],
+        "title": title,
+        "subtitle": subtitle,
+        "sourceKind": "creative",
+        "sourceId": attempt.attempt_uuid,
+        "occurredAt": occurred.isoformat() + "Z" if occurred else now.isoformat() + "Z",
+        "updatedAt": occurred.isoformat() + "Z" if occurred else None,
+        "priority": _PRIORITY[htype],
+        "destination": {
+            "routeName": "creative",
+            "query": {"attempt": attempt.attempt_uuid, "tab": tab},
+        },
+    }
+
+
+async def fetch_creative_headlines(db: AsyncSession, *, now: datetime) -> list[dict[str, Any]]:
+    if not load_settings().creative_arena_enabled:
+        import os
+
+        if os.environ.get("BENCHBASE_CREATIVE_ARENA", "").lower() not in ("1", "true", "yes"):
+            return []
+
+    cutoff = now - timedelta(days=COMPLETED_LOOKBACK_DAYS)
+    rows = (
+        await db.execute(
+            select(CreativeAttempt, CreativeChallengeRevision.title)
+            .join(
+                CreativeChallengeRevision,
+                CreativeAttempt.challenge_revision_id == CreativeChallengeRevision.id,
+            )
+            .where(CreativeAttempt.status == "completed")
+            .order_by(CreativeAttempt.created_at.desc())
+            .limit(100)
+        )
+    ).all()
+
+    items: list[dict[str, Any]] = []
+    for attempt, challenge_title in rows:
+        created = attempt.created_at
+        if created and created < cutoff:
+            continue
+        telem = _creative_telemetry(attempt)
+        if not _creative_has_artifact(attempt, telem):
+            continue
+        if attempt.rating is None:
+            items.append(
+                _headline_from_creative(
+                    attempt,
+                    challenge_title,
+                    htype="creative.review_pending",
+                    now=now,
+                )
+            )
+        else:
+            items.append(
+                _headline_from_creative(
+                    attempt,
+                    challenge_title,
+                    htype="creative.completed",
+                    now=now,
+                )
+            )
+    return items
+
+
+def merge_headlines(*groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    items: list[dict[str, Any]] = []
+    for group in groups:
+        for h in group:
+            key = h.get("id") or f"{h.get('type')}:{h.get('sourceId')}"
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append(h)
+    items.sort(
+        key=lambda h: (
+            -h["priority"],
+            -(datetime.fromisoformat(h["updatedAt"].replace("Z", "")).timestamp()
+              if h.get("updatedAt")
+              else 0),
+        ),
+    )
+    return items[:MAX_HEADLINES]
+
+
 async def fetch_dashboard_headlines(db: AsyncSession) -> dict[str, Any]:
     archived_ids = (
         await db.execute(select(Model.id).where(Model.status == ModelStatus.ARCHIVED))
@@ -332,7 +469,10 @@ async def fetch_dashboard_headlines(db: AsyncSession) -> dict[str, Any]:
 
     groups = build_run_groups(runs)
     batch = await batch_status_dict()
-    headlines = select_headlines(groups, batch=batch)
+    now = _utcnow()
+    benchmark_h = select_headlines(groups, batch=batch, now=now)
+    creative_h = await fetch_creative_headlines(db, now=now)
+    headlines = merge_headlines(benchmark_h, creative_h)
     return {
         "headlines": headlines,
         "generated_at": _utcnow().isoformat() + "Z",

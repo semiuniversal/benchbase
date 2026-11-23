@@ -87,10 +87,11 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done
 ## WP8 — Creative Arena product
 
 - [x] `volcano-skunk-v1` fixture
-- [x] Creative Arena routes + UI (feature-flagged)
-- [x] Read-only source viewer API + static preview routes
-- [x] PATCH rating/notes persistence API
+- [~] Creative Arena routes + UI (feature-flagged) — **Phase A mock-complete**: tabs, scorecard, D2 dashboard, download, cancel
+- [x] Read-only source viewer API + static preview routes (+ CSP headers)
+- [x] PATCH rating/notes persistence API (+ rating UI)
 - [ ] Owner: isolated preview sandbox (Kasm/liminal) — static preview only until chosen
+- [ ] WP8 acceptance gate: live OpenCode short test + worker isolation for untrusted code
 
 ## WP9 — Integration and sharing
 

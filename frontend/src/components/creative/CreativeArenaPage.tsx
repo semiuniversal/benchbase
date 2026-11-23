@@ -2,22 +2,27 @@ import {
   Badge,
   Button,
   Card,
-  Code,
   Grid,
   Group,
   Loader,
+  Rating,
   ScrollArea,
+  SegmentedControl,
   Select,
+  SimpleGrid,
   Stack,
+  Tabs,
   Text,
+  Textarea,
   Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { buildModelMaps, ModelDot, modelColor } from "../models/ModelColor";
+import { CreativeSourceViewer } from "./CreativeSourceViewer";
 
 type CreativeEvent = {
   kind: string;
@@ -26,6 +31,33 @@ type CreativeEvent = {
   path?: string;
   ts?: number;
 };
+
+type Challenge = { id: string; title: string; prompt_sha256?: string };
+
+type GalleryRow = {
+  attempt_uuid: string;
+  challenge_id?: string;
+  status: string;
+  model_name?: string;
+  created_at?: string;
+  rating?: number | null;
+  preview_ready?: boolean;
+  duration_s?: number | null;
+  one_shot_outcome?: string | null;
+  notes?: string | null;
+};
+
+type AttemptDetail = {
+  attempt_uuid: string;
+  status: string;
+  scorecard?: Record<string, unknown>;
+  preview_ready?: boolean;
+  rating?: number | null;
+  notes?: string | null;
+};
+
+type DetailTab = "preview" | "source" | "transcript" | "rating";
+type PageTab = "challenges" | "run" | "gallery";
 
 async function creativeFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/creative${path}`, {
@@ -36,7 +68,10 @@ async function creativeFetch<T>(path: string, init?: RequestInit): Promise<T> {
     const detail = await res.text();
     throw new Error(detail || res.statusText);
   }
-  return res.json();
+  if (res.headers.get("content-type")?.includes("application/json")) {
+    return res.json();
+  }
+  return res.text() as Promise<T>;
 }
 
 function eventLine(e: CreativeEvent): string {
@@ -45,28 +80,70 @@ function eventLine(e: CreativeEvent): string {
   return `${e.kind}: ${tool}${path}${e.message ?? ""}`;
 }
 
-type GalleryRow = {
-  attempt_uuid: string;
-  challenge_id?: string;
-  status: string;
-  model_name?: string;
-  created_at?: string;
-};
+function formatMetric(value: unknown, suffix = ""): string {
+  if (value === null || value === undefined) return "unknown";
+  return `${value}${suffix}`;
+}
 
 export function CreativeArenaPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const pageTab = (searchParams.get("page") as PageTab) || "run";
+  const attemptFromUrl = searchParams.get("attempt");
+  const tabFromUrl = (searchParams.get("tab") as DetailTab) || "preview";
+
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [modelName, setModelName] = useState<string | null>(null);
-  const [attemptUuid, setAttemptUuid] = useState<string | null>(null);
+  const [attemptUuid, setAttemptUuid] = useState<string | null>(attemptFromUrl);
+  const [detailTab, setDetailTab] = useState<DetailTab>(tabFromUrl);
   const [events, setEvents] = useState<CreativeEvent[]>([]);
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
-  const [fileContent, setFileContent] = useState<string>("");
+  const [fileContent, setFileContent] = useState("");
+  const [ratingDraft, setRatingDraft] = useState<number>(0);
+  const [notesDraft, setNotesDraft] = useState("");
   const logEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
+  const setPage = useCallback(
+    (page: PageTab) => {
+      const next = new URLSearchParams(searchParams);
+      next.set("page", page);
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+
+  const openAttempt = useCallback(
+    (uuid: string, tab: DetailTab = "preview") => {
+      setAttemptUuid(uuid);
+      setDetailTab(tab);
+      setEvents([]);
+      setSelectedFile(null);
+      setFileContent("");
+      const next = new URLSearchParams(searchParams);
+      next.set("attempt", uuid);
+      next.set("tab", tab);
+      next.set("page", "run");
+      setSearchParams(next, { replace: true });
+      void queryClient.invalidateQueries({ queryKey: ["creative-attempt", uuid] });
+    },
+    [queryClient, searchParams, setSearchParams],
+  );
+
+  useEffect(() => {
+    if (attemptFromUrl && attemptFromUrl !== attemptUuid) {
+      setAttemptUuid(attemptFromUrl);
+    }
+  }, [attemptFromUrl, attemptUuid]);
+
+  useEffect(() => {
+    if (tabFromUrl && tabFromUrl !== detailTab) {
+      setDetailTab(tabFromUrl);
+    }
+  }, [tabFromUrl, detailTab]);
+
   const challenges = useQuery({
     queryKey: ["creative-challenges"],
-    queryFn: () => creativeFetch<{ id: string; title: string }[]>("/challenges"),
+    queryFn: () => creativeFetch<Challenge[]>("/challenges"),
     retry: false,
   });
 
@@ -77,12 +154,10 @@ export function CreativeArenaPage() {
 
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
   const modelMaps = useMemo(() => buildModelMaps(models.data ?? []), [models.data]);
-
   const runningModels = useMemo(
     () => (models.data ?? []).filter((m) => m.is_active || m.status === "active"),
     [models.data],
   );
-
   const modelOptions = useMemo(
     () =>
       runningModels.map((m) => ({
@@ -93,7 +168,6 @@ export function CreativeArenaPage() {
   );
 
   const modelIdFromUrl = searchParams.get("model_id");
-
   useEffect(() => {
     if (modelIdFromUrl && models.data?.length) {
       const picked = models.data.find((m) => String(m.id) === modelIdFromUrl);
@@ -103,51 +177,47 @@ export function CreativeArenaPage() {
       }
     }
     if (modelName && runningModels.some((m) => m.name === modelName)) return;
-    if (runningModels.length === 0) {
-      setModelName(null);
-      return;
-    }
     setModelName(runningModels[0]?.name ?? null);
   }, [modelName, runningModels, modelIdFromUrl, models.data]);
 
-  const attemptStatus = useQuery({
+  const attemptDetail = useQuery({
     queryKey: ["creative-attempt", attemptUuid],
-    queryFn: () => creativeFetch<{ status: string }>(`/attempts/${attemptUuid}`),
+    queryFn: () => creativeFetch<AttemptDetail>(`/attempts/${attemptUuid}`),
     enabled: Boolean(attemptUuid),
-    refetchInterval: (q) => (q.state.data?.status === "completed" ? false : 2000),
+    refetchInterval: (q) =>
+      q.state.data?.status === "completed" || q.state.data?.status === "failed" ? false : 2000,
   });
+
+  useEffect(() => {
+    const r = attemptDetail.data?.rating;
+    if (r != null) setRatingDraft(r);
+    if (attemptDetail.data?.notes != null) setNotesDraft(attemptDetail.data.notes ?? "");
+  }, [attemptDetail.data?.rating, attemptDetail.data?.notes, attemptUuid]);
 
   const fileList = useQuery({
     queryKey: ["creative-files", attemptUuid],
     queryFn: () => creativeFetch<{ files: string[] }>(`/attempts/${attemptUuid}/source`),
     enabled: Boolean(attemptUuid),
-    refetchInterval: attemptStatus.data?.status === "completed" ? false : 1500,
+    refetchInterval: attemptDetail.data?.status === "completed" ? false : 1500,
   });
 
   useEffect(() => {
     if (!attemptUuid) return;
     const es = new EventSource(`/api/creative/attempts/${attemptUuid}/events`);
-    es.onmessage = (ev) => {
+    const push = (data: string) => {
       try {
-        const row = JSON.parse(ev.data) as CreativeEvent;
+        const row = JSON.parse(data) as CreativeEvent;
         setEvents((prev) => [...prev, row]);
         void queryClient.invalidateQueries({ queryKey: ["creative-files", attemptUuid] });
       } catch {
         /* ignore */
       }
     };
-    es.addEventListener("creative", (ev) => {
-      try {
-        const row = JSON.parse((ev as MessageEvent).data) as CreativeEvent;
-        setEvents((prev) => [...prev, row]);
-        void queryClient.invalidateQueries({ queryKey: ["creative-files", attemptUuid] });
-      } catch {
-        /* ignore */
-      }
-    });
+    es.onmessage = (ev) => push(ev.data);
+    es.addEventListener("creative", (ev) => push((ev as MessageEvent).data));
     es.addEventListener("done", () => {
       void queryClient.invalidateQueries({ queryKey: ["creative-attempt", attemptUuid] });
-      void queryClient.invalidateQueries({ queryKey: ["creative-files", attemptUuid] });
+      void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
       es.close();
     });
     return () => es.close();
@@ -173,36 +243,12 @@ export function CreativeArenaPage() {
     enabled: Boolean(challengeId),
   });
 
-  const attemptOptions = useMemo(() => {
-    return (gallery.data ?? []).map((row) => {
-      const when = row.created_at
-        ? new Date(row.created_at).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })
-        : "";
-      return {
-        value: row.attempt_uuid,
-        label: `${row.model_name ?? "unknown"} · ${row.status}${when ? ` · ${when}` : ""}`,
-      };
-    });
-  }, [gallery.data]);
-
-  useEffect(() => {
-    if (!attemptUuid || !gallery.data) return;
-    if (!gallery.data.some((r) => r.attempt_uuid === attemptUuid)) {
-      setAttemptUuid(null);
-      setEvents([]);
-      setSelectedFile(null);
-      setFileContent("");
-    }
-  }, [challengeId, gallery.data, attemptUuid]);
-
-  const openAttempt = (uuid: string) => {
-    setAttemptUuid(uuid);
-    setEvents([]);
-    setSelectedFile(null);
-    setFileContent("");
-    void queryClient.invalidateQueries({ queryKey: ["creative-attempt", uuid] });
-    void queryClient.invalidateQueries({ queryKey: ["creative-files", uuid] });
-  };
+  const transcript = useQuery({
+    queryKey: ["creative-transcript", attemptUuid],
+    queryFn: () =>
+      creativeFetch<{ events: CreativeEvent[] }>(`/attempts/${attemptUuid}/transcript`),
+    enabled: Boolean(attemptUuid) && detailTab === "transcript",
+  });
 
   const startAttempt = useMutation({
     mutationFn: (seat: string) =>
@@ -211,15 +257,36 @@ export function CreativeArenaPage() {
         body: JSON.stringify({ model_name: seat, harness: "mock" }),
       }),
     onSuccess: (data) => {
-      setAttemptUuid(data.attempt_uuid);
-      setEvents([]);
-      setSelectedFile(null);
-      setFileContent("");
-      void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
+      openAttempt(data.attempt_uuid, "preview");
       notifications.show({ title: "Attempt started", message: data.attempt_uuid, color: "blue" });
     },
     onError: (err: Error) => {
       notifications.show({ title: "Start failed", message: err.message, color: "red" });
+    },
+  });
+
+  const cancelRun = useMutation({
+    mutationFn: (uuid: string) =>
+      creativeFetch(`/attempts/${uuid}/cancel`, { method: "POST" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["creative-attempt", attemptUuid] });
+    },
+  });
+
+  const saveRating = useMutation({
+    mutationFn: () =>
+      creativeFetch(`/attempts/${attemptUuid}/rating`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          rating: ratingDraft > 0 ? ratingDraft : null,
+          notes: notesDraft || null,
+        }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["creative-attempt", attemptUuid] });
+      void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard-headlines"] });
+      notifications.show({ title: "Saved", message: "Rating recorded", color: "green" });
     },
   });
 
@@ -234,159 +301,270 @@ export function CreativeArenaPage() {
     );
   }
 
-  const challengeOptions = useMemo(
-    () =>
-      (challenges.data ?? []).map((c) => ({
-        value: c.id,
-        label: c.title,
-      })),
-    [challenges.data],
-  );
-
+  const challenge = challenges.data?.find((c) => c.id === challengeId);
   const previewUrl = attemptUuid ? `/api/creative/attempts/${attemptUuid}/preview/` : null;
-  const canViewResults = Boolean(
-    previewUrl && (fileList.data?.files ?? []).some((f) => f === "index.html" || f.endsWith("/index.html")),
-  );
-
-  const openResults = () => {
-    if (!previewUrl) return;
-    window.open(previewUrl, "_blank", "noopener,noreferrer");
-  };
+  const canPreview = Boolean(attemptDetail.data?.preview_ready && previewUrl);
+  const sc = attemptDetail.data?.scorecard ?? {};
 
   return (
     <Stack p="md" gap="md">
       <Title order={3}>Creative Arena</Title>
       <Text size="sm" c="dimmed">
-        Monitor the agent here; use View results to open the app in a new tab when ready (later: Kasm on liminal via
-        Caddy). Mock stream until live OpenCode + worker pin (ADR-006).
+        Volcano &amp; Skunk challenge — mock harness until live OpenCode qualifies (ADR-006).
       </Text>
 
-      <Group align="flex-end" grow preventGrowOverflow={false} wrap="wrap">
-        <Select
-          label="Challenge"
-          data={challengeOptions}
-          value={challengeId}
-          onChange={setChallengeId}
-          disabled={challengeOptions.length === 0}
-          searchable={challengeOptions.length > 6}
-          style={{ flex: 1, minWidth: 200 }}
-        />
-        <Select
-          label="Recent attempts"
-          placeholder={attemptOptions.length ? "Choose an attempt" : "No attempts for this challenge"}
-          data={attemptOptions}
-          value={attemptUuid}
-          onChange={(v) => (v ? openAttempt(v) : setAttemptUuid(null))}
-          clearable
-          searchable
-          disabled={attemptOptions.length === 0}
-          style={{ flex: 1, minWidth: 240 }}
-        />
-      </Group>
+      <Tabs value={pageTab} onChange={(v) => v && setPage(v as PageTab)}>
+        <Tabs.List>
+          <Tabs.Tab value="challenges">Challenges</Tabs.Tab>
+          <Tabs.Tab value="run">Run</Tabs.Tab>
+          <Tabs.Tab value="gallery">Gallery</Tabs.Tab>
+        </Tabs.List>
 
-      {models.isLoading ? (
-        <Loader size="sm" />
-      ) : modelOptions.length === 0 ? (
-        <Text c="dimmed">No active models on LiteLLM. Run Discover in Settings, then retry.</Text>
-      ) : (
-        <Group align="flex-end" wrap="wrap">
+        <Tabs.Panel value="challenges" pt="md">
           <Select
-            label="Model seat"
-            data={modelOptions}
-            value={modelName}
-            onChange={setModelName}
-            searchable
-            style={{ flex: 1, minWidth: 280 }}
-            renderOption={({ option }) => (
-              <Group gap="xs">
-                <ModelDot color={modelColor(modelMaps, { name: option.value })} />
-                <span>{option.label}</span>
-              </Group>
-            )}
+            label="Challenge"
+            data={(challenges.data ?? []).map((c) => ({ value: c.id, label: c.title }))}
+            value={challengeId}
+            onChange={setChallengeId}
+            mb="md"
+            style={{ maxWidth: 360 }}
           />
-          <Button
-            disabled={!modelName}
-            loading={startAttempt.isPending}
-            onClick={() => modelName && startAttempt.mutate(modelName)}
-          >
-            Start attempt (mock)
-          </Button>
-          {attemptStatus.data && (
-            <Badge color={attemptStatus.data.status === "completed" ? "green" : "blue"}>
-              {attemptStatus.data.status}
-            </Badge>
-          )}
-          {attemptUuid && (
-            <Button variant="light" disabled={!canViewResults} onClick={openResults}>
-              View results
-            </Button>
-          )}
-        </Group>
-      )}
-
-      {attemptUuid && (
-        <Grid>
-          <Grid.Col span={{ base: 12, md: 4 }}>
-            <Card withBorder padding="sm" h={420}>
-              <Text fw={600} size="sm" mb="xs">
-                Workspace files
+          {challenge ? (
+            <Card withBorder padding="md">
+              <Text fw={600}>{challenge.title}</Text>
+              <Text size="xs" c="dimmed" mt="xs">
+                ID {challenge.id} · sha256 {challenge.prompt_sha256?.slice(0, 16)}…
               </Text>
-              <ScrollArea h={360} type="auto">
-                {(fileList.data?.files ?? []).map((f) => (
-                  <Text
-                    key={f}
-                    size="xs"
-                    component="button"
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      textAlign: "left",
-                      background: selectedFile === f ? "var(--mantine-color-blue-light)" : undefined,
-                      border: 0,
-                      cursor: "pointer",
-                      padding: "4px 6px",
-                      borderRadius: 4,
-                    }}
-                    onClick={() => setSelectedFile(f)}
-                  >
-                    {f}
-                  </Text>
-                ))}
-                {!fileList.data?.files?.length && <Text size="xs" c="dimmed">Waiting for agent…</Text>}
-              </ScrollArea>
+              <Text size="sm" mt="md" style={{ whiteSpace: "pre-wrap" }}>
+                Fixed prompt is stored in corpus; agents receive exact bytes at run start.
+              </Text>
             </Card>
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, md: 8 }}>
-            <Card withBorder padding="sm" h={420}>
-              <Group justify="space-between" mb="xs">
-                <Text fw={600} size="sm">
-                  Agent stream
-                </Text>
-                <Button size="compact-xs" variant="subtle" disabled={!canViewResults} onClick={openResults}>
-                  View results
-                </Button>
-              </Group>
-              <ScrollArea h={300} type="auto">
-                <Stack gap={4}>
-                  {events.map((e, i) => (
-                    <Text key={i} size="xs" ff="monospace">
-                      {eventLine(e)}
-                    </Text>
-                  ))}
-                  <div ref={logEndRef} />
-                </Stack>
-              </ScrollArea>
-              {selectedFile && (
-                <ScrollArea h={80} mt="xs">
-                  <Code block fz="xs">
-                    {fileContent.slice(0, 2000)}
-                  </Code>
-                </ScrollArea>
+          ) : (
+            <Loader size="sm" />
+          )}
+        </Tabs.Panel>
+
+        <Tabs.Panel value="run" pt="md">
+          <Group align="flex-end" wrap="wrap" mb="md">
+            <Select
+              label="Challenge"
+              data={(challenges.data ?? []).map((c) => ({ value: c.id, label: c.title }))}
+              value={challengeId}
+              onChange={setChallengeId}
+              style={{ flex: 1, minWidth: 200 }}
+            />
+            <Select
+              label="Model seat"
+              data={modelOptions}
+              value={modelName}
+              onChange={setModelName}
+              searchable
+              style={{ flex: 1, minWidth: 280 }}
+              renderOption={({ option }) => (
+                <Group gap="xs">
+                  <ModelDot color={modelColor(modelMaps, { name: option.value })} />
+                  <span>{option.label}</span>
+                </Group>
               )}
-            </Card>
-          </Grid.Col>
-        </Grid>
-      )}
+            />
+            <Button
+              disabled={!modelName}
+              loading={startAttempt.isPending}
+              onClick={() => modelName && startAttempt.mutate(modelName)}
+            >
+              Start attempt (mock)
+            </Button>
+            {attemptUuid &&
+            attemptDetail.data &&
+            !["completed", "failed", "cancelled"].includes(attemptDetail.data.status) ? (
+              <Button
+                variant="light"
+                color="red"
+                loading={cancelRun.isPending}
+                onClick={() => cancelRun.mutate(attemptUuid)}
+              >
+                Cancel
+              </Button>
+            ) : null}
+            {attemptDetail.data ? (
+              <Badge color={attemptDetail.data.status === "completed" ? "green" : "blue"}>
+                {attemptDetail.data.status}
+              </Badge>
+            ) : null}
+          </Group>
+
+          {attemptUuid ? (
+            <>
+              <Card withBorder padding="sm" mb="md">
+                <Group gap="lg">
+                  <Text size="xs">
+                    Duration: {formatMetric(sc.duration_s, "s")}
+                  </Text>
+                  <Text size="xs">One-shot: {formatMetric(sc.one_shot_outcome)}</Text>
+                  <Text size="xs">Tokens: {formatMetric(sc.tokens_total)}</Text>
+                  <Text size="xs">Compactions: {formatMetric(sc.compactions)}</Text>
+                </Group>
+              </Card>
+
+              <SegmentedControl
+                mb="sm"
+                value={detailTab}
+                onChange={(v) => {
+                  const t = v as DetailTab;
+                  setDetailTab(t);
+                  const next = new URLSearchParams(searchParams);
+                  next.set("tab", t);
+                  setSearchParams(next, { replace: true });
+                }}
+                data={[
+                  { label: "Preview", value: "preview" },
+                  { label: "Source", value: "source" },
+                  { label: "Transcript", value: "transcript" },
+                  { label: "Rating", value: "rating" },
+                ]}
+              />
+
+              {detailTab === "preview" && (
+                <Stack gap="sm">
+                  <Group>
+                    <Button
+                      variant="light"
+                      disabled={!canPreview}
+                      component="a"
+                      href={previewUrl ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open in new tab
+                    </Button>
+                    <Button
+                      variant="subtle"
+                      component="a"
+                      href={attemptUuid ? `/api/creative/attempts/${attemptUuid}/download` : undefined}
+                    >
+                      Download project
+                    </Button>
+                  </Group>
+                  {canPreview ? (
+                    <iframe
+                      title="preview"
+                      src={previewUrl!}
+                      sandbox="allow-scripts allow-same-origin"
+                      style={{ width: "100%", height: 420, border: "1px solid var(--mantine-color-default-border)" }}
+                    />
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      Preview not ready yet.
+                    </Text>
+                  )}
+                </Stack>
+              )}
+
+              {detailTab === "source" && (
+                <Grid>
+                  <Grid.Col span={{ base: 12, md: 4 }}>
+                    <ScrollArea h={400}>
+                      {(fileList.data?.files ?? []).map((f) => (
+                        <Text
+                          key={f}
+                          size="xs"
+                          component="button"
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            textAlign: "left",
+                            background: selectedFile === f ? "var(--mantine-color-blue-light)" : undefined,
+                            border: 0,
+                            cursor: "pointer",
+                            padding: "4px 6px",
+                          }}
+                          onClick={() => setSelectedFile(f)}
+                        >
+                          {f}
+                        </Text>
+                      ))}
+                    </ScrollArea>
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, md: 8 }}>
+                    <CreativeSourceViewer content={fileContent} path={selectedFile} />
+                  </Grid.Col>
+                </Grid>
+              )}
+
+              {detailTab === "transcript" && (
+                <Grid>
+                  <Grid.Col span={{ base: 12, md: 5 }}>
+                    <ScrollArea h={200} mb="xs">
+                      <Stack gap={4}>
+                        {events.map((e, i) => (
+                          <Text key={`live-${i}`} size="xs" ff="monospace">
+                            {eventLine(e)}
+                          </Text>
+                        ))}
+                        <div ref={logEndRef} />
+                      </Stack>
+                    </ScrollArea>
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, md: 7 }}>
+                    <ScrollArea h={400}>
+                      <Stack gap={4}>
+                        {(transcript.data?.events ?? events).map((e, i) => (
+                          <Text key={i} size="xs" ff="monospace">
+                            {eventLine(e)}
+                          </Text>
+                        ))}
+                      </Stack>
+                    </ScrollArea>
+                  </Grid.Col>
+                </Grid>
+              )}
+
+              {detailTab === "rating" && (
+                <Stack gap="sm" maw={480}>
+                  <Text size="sm">Subjective quality (optional 1–5)</Text>
+                  <Rating value={ratingDraft} onChange={setRatingDraft} />
+                  <Textarea
+                    label="Notes"
+                    value={notesDraft}
+                    onChange={(e) => setNotesDraft(e.currentTarget.value)}
+                    minRows={4}
+                  />
+                  <Button loading={saveRating.isPending} onClick={() => saveRating.mutate()}>
+                    Save rating
+                  </Button>
+                </Stack>
+              )}
+            </>
+          ) : (
+            <Text c="dimmed">Start an attempt or pick one from Gallery.</Text>
+          )}
+        </Tabs.Panel>
+
+        <Tabs.Panel value="gallery" pt="md">
+          <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
+            {(gallery.data ?? []).map((row) => (
+              <Card key={row.attempt_uuid} withBorder padding="md">
+                <Group justify="space-between" mb="xs">
+                  <Text fw={600} size="sm">
+                    {row.model_name ?? "unknown"}
+                  </Text>
+                  <Badge size="sm">{row.status}</Badge>
+                </Group>
+                <Text size="xs" c="dimmed">
+                  {row.created_at ? new Date(row.created_at).toLocaleString() : ""}
+                </Text>
+                <Text size="xs" mt="xs">
+                  {formatMetric(row.duration_s, "s")} · {row.one_shot_outcome ?? "unknown"}
+                  {row.rating ? ` · ★${row.rating}` : " · unrated"}
+                </Text>
+                <Button size="xs" variant="light" mt="md" onClick={() => openAttempt(row.attempt_uuid)}>
+                  Open
+                </Button>
+              </Card>
+            ))}
+          </SimpleGrid>
+        </Tabs.Panel>
+      </Tabs>
     </Stack>
   );
 }

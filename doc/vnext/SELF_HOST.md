@@ -7,6 +7,7 @@
 5. **Alembic:** after backup, `uv run alembic -c alembic.ini stamp head` (see [alembic.md](alembic.md)).
 6. Creative Arena: enable `creative_arena_enabled` after WP7 review; optional worker:
    `docker compose -f docker/docker-compose.worker.yml up -d` (internal network only).
+   Deferred execution: `BENCHBASE_CREATIVE_DEFER_EXEC=1` on API + `uv run benchbase creative-worker`.
 7. OpenCode live: set `BENCHBASE_OPENCODE_LIVE=1` on worker only after pinned short test.
 8. Export/import: `POST /api/export/evaluation-evidence`, `/challenge`, `/creative-artifact`; import with `dry_run` or `persist:true` (stored under `docker/data/imports/`, inert until applied).
 9. Capabilities discovery: `GET /api/capabilities/deployments?ranking_cohort=standard_completed`.

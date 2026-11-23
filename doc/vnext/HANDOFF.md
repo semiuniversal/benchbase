@@ -19,7 +19,7 @@ BenchBase is a **local-model evaluation laboratory**: FastAPI + SQLite + React/M
 | **Benchmarks** | Quantitative tier runs (Smoke / Standard / Thorough) | **Production-ready**; queue, pause/resume, per-axis rerun, progress UI, optional **Speed (exact)** suite |
 | **Compare** | Cohort scorecards, heatmap, work clock, gates, **decode tok/s** radar | **Usable**; decode spoke prefers **natural** profile; low-confidence shown but excluded from strict decode ranking |
 | **Arena** | Side-by-side chat + usage semantics (WP2) | **Usable** |
-| **Creative Arena** | OpenCode challenge + gallery (WP7–8) | **Feature-flagged**; not wired to dashboard (D2) |
+| **Creative Arena** | OpenCode challenge + gallery (WP7–8) | **Phase A mock-complete** (tabs, scorecard, D2); live OpenCode still gated (ADR-006) |
 
 Legacy **Agentic Finalist (OMP)** UI retired ([ADR-010](decisions/ADR-010-retire-agentic-finalist-ui.md)).
 
@@ -113,9 +113,13 @@ Mantine UI → FastAPI (src/benchbase/api)
 
 `tests/test_dashboard_headlines.py` (group consolidation, smoke tier labeling, destination query, priority ordering).
 
+### Shipped (D2)
+
+- **`creative.review_pending`** and **`creative.completed`** when `creative_arena_enabled`
+- Deep link: `/creative?attempt=<uuid>&tab=rating|preview`
+
 ### Not shipped
 
-- D2 Creative review headlines.
 - D3 methodology-aware Compare findings.
 
 ---
@@ -145,7 +149,7 @@ Mantine UI → FastAPI (src/benchbase/api)
 
 ## 8. Creative, evidence, export
 
-Unchanged from prior handoff: Creative behind flag; WP3/WP4/WP9 partial. No dashboard integration for Creative yet.
+Creative Arena **Phase A** (mock harness): gallery/scorecard, Preview/Source/Transcript/Rating tabs, project zip download, cancel, dashboard D2 review headlines. Execution remains in API process for mock; **`benchbase creative-worker`** + `BENCHBASE_CREATIVE_DEFER_EXEC=1` for deferred jobs. Live OpenCode still **501 / NotImplemented** until owner short test (Phase B). See [CREATIVE_ARENA_RECONCILIATION.md](CREATIVE_ARENA_RECONCILIATION.md).
 
 ---
 

@@ -7,7 +7,7 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
-from benchbase.config import DATA_DIR
+from benchbase import config
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENCODE_TEMPLATE = REPO_ROOT / "corpus" / "creative" / "opencode" / "volcano-agent.jsonc"
@@ -17,7 +17,7 @@ CHALLENGE_ID = "volcano-skunk-v1"
 
 
 def attempt_root(attempt_uuid: str, challenge_id: str = CHALLENGE_ID) -> Path:
-    return DATA_DIR / "creative" / challenge_id / attempt_uuid
+    return config.DATA_DIR / "creative" / challenge_id / attempt_uuid
 
 
 def provision_attempt_workspace(

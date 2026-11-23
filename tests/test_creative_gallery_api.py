@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -21,12 +23,19 @@ async def client(tmp_path, monkeypatch):
     db_path = tmp_path / "t.db"
     url = f"sqlite+aiosqlite:///{db_path}"
     monkeypatch.setenv("BENCHBASE_DB_URL", url)
-    monkeypatch.setenv("BENCHBASE_DATA_DIR", str(tmp_path / "data"))
+    data_dir = tmp_path / "data"
+    monkeypatch.setenv("BENCHBASE_DATA_DIR", str(data_dir))
     monkeypatch.setenv("BENCHBASE_CREATIVE_ARENA", "1")
+    from benchbase import config
+
+    monkeypatch.setattr(config, "DATA_DIR", data_dir)
     engine = create_async_engine(url)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    import benchbase.db.session as db_session
+
+    monkeypatch.setattr(db_session, "_session_factory", session_factory)
 
     async def override_get_db():
         async with session_factory() as session:
@@ -68,6 +77,11 @@ async def test_list_attempts_after_start(client):
     )
     assert start.status_code == 200
     uuid = start.json()["attempt_uuid"]
+    for _ in range(60):
+        st = (await client.get(f"/api/creative/attempts/{uuid}")).json().get("status")
+        if st in ("completed", "failed", "cancelled"):
+            break
+        await asyncio.sleep(0.1)
     listed = await client.get("/api/creative/attempts?limit=5")
     assert listed.status_code == 200
     rows = listed.json()

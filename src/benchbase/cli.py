@@ -160,6 +160,20 @@ def version():
     typer.echo(f"benchbase {__version__}")
 
 
+@app.command("creative-worker")
+def creative_worker(
+    interval: float = typer.Option(2.0, help="Poll interval for pending attempts (seconds)"),
+    once: bool = typer.Option(False, "--once", help="Process one poll cycle then exit"),
+):
+    """Run creative attempt jobs outside the API process (set BENCHBASE_CREATIVE_DEFER_EXEC=1 on API)."""
+    import asyncio
+
+    from benchbase.creative.worker_loop import run_worker_loop
+
+    console.print("[cyan]Creative worker polling for pending attempts…[/cyan]")
+    asyncio.run(run_worker_loop(interval_s=interval, once=once))
+
+
 @app.command("rescore-speed")
 def rescore_speed(
     apply: bool = typer.Option(

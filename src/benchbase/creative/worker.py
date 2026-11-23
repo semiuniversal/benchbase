@@ -16,10 +16,28 @@ class WorkerLaunchSpec:
 
 
 def validate_workspace_path(root: Path, rel: str) -> Path | None:
+    if not rel or rel.startswith("/") or "\x00" in rel:
+        return None
     try:
+        root_resolved = root.resolve()
         resolved = (root / rel).resolve()
-        if not str(resolved).startswith(str(root.resolve())):
+        if resolved == root_resolved:
+            return None
+        try:
+            resolved.relative_to(root_resolved)
+        except ValueError:
             return None
         return resolved
     except (OSError, ValueError):
         return None
+
+
+PREVIEW_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'self'; "
+    "base-uri 'none'"
+)

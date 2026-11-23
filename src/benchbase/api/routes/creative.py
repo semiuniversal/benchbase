@@ -3,21 +3,25 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import mimetypes
 import uuid
+import zipfile
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from benchbase.config import load_settings
-from benchbase.creative.attempt_tasks import schedule_mock_attempt, terminal_event
-from benchbase.creative.events import stream_events
+from benchbase.creative.attempt_tasks import cancel_attempt, execute_mock_attempt, terminal_event
+from benchbase.creative.events import replay, stream_events
+from benchbase.creative.scorecard import build_scorecard
+from benchbase.creative.worker import PREVIEW_CSP, validate_workspace_path
 from benchbase.creative.workspace import provision_attempt_workspace
 from benchbase.db.models import CreativeAttempt, CreativeChallengeRevision, Model, ModelStatus
 from benchbase.db.session import get_db
@@ -83,6 +87,68 @@ async def _require_active_model(db: AsyncSession, model_name: str) -> Model:
     return row
 
 
+def _parse_telemetry(raw: str | None) -> dict:
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _scorecard_for_attempt(attempt: CreativeAttempt) -> dict:
+    telem = _parse_telemetry(attempt.telemetry_json)
+    sc = telem.get("scorecard")
+    if isinstance(sc, dict):
+        return sc
+    if attempt.workspace_path:
+        return build_scorecard(
+            Path(attempt.workspace_path),
+            status=attempt.status,
+            harness=telem.get("harness", "mock"),
+        )
+    return {}
+
+
+def _summarize_attempt(row: CreativeAttempt, challenge_id: str | None = None) -> dict:
+    telem = _parse_telemetry(row.telemetry_json)
+    sc = _scorecard_for_attempt(row)
+    return {
+        "attempt_uuid": row.attempt_uuid,
+        "challenge_id": challenge_id,
+        "status": row.status,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "model_name": telem.get("model_name"),
+        "harness": telem.get("harness", "mock"),
+        "rating": row.rating,
+        "notes": row.notes,
+        "preview_ready": sc.get("preview_ready", False),
+        "has_artifact": sc.get("has_artifact", False),
+        "duration_s": sc.get("duration_s"),
+        "one_shot_outcome": sc.get("one_shot_outcome"),
+        "tokens_total": sc.get("tokens_total"),
+        "compactions": sc.get("compactions"),
+    }
+
+
+def _detail_attempt(attempt: CreativeAttempt) -> dict:
+    telem = _parse_telemetry(attempt.telemetry_json)
+    sc = _scorecard_for_attempt(attempt)
+    return {
+        "attempt_uuid": attempt.attempt_uuid,
+        "status": attempt.status,
+        "workspace_path": attempt.workspace_path,
+        "telemetry": telem,
+        "scorecard": sc,
+        "preview_ready": sc.get("preview_ready", False),
+        "has_artifact": sc.get("has_artifact", False),
+        "rating": attempt.rating,
+        "notes": attempt.notes,
+        "opencode_version": sc.get("opencode_version"),
+    }
+
+
 async def _get_attempt(db: AsyncSession, attempt_uuid: str) -> CreativeAttempt:
     attempt = (
         await db.execute(
@@ -110,7 +176,11 @@ async def list_challenges():
 
 
 @router.post("/attempts/start")
-async def start_attempt(body: StartAttemptBody, db: AsyncSession = Depends(get_db)):
+async def start_attempt(
+    body: StartAttemptBody,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     if body.harness not in ("mock", "opencode"):
@@ -135,8 +205,21 @@ async def start_attempt(body: StartAttemptBody, db: AsyncSession = Depends(get_d
     db.add(attempt)
     await db.commit()
 
-    schedule_mock_attempt(root, attempt_id, body.model_name)
-    return {"attempt_uuid": attempt_id, "status": "pending", "harness": body.harness}
+    import os
+
+    defer = os.environ.get("BENCHBASE_CREATIVE_DEFER_EXEC", "").lower() in ("1", "true", "yes")
+    inline = os.environ.get("BENCHBASE_CREATIVE_INLINE_EXEC", "").lower() in ("1", "true", "yes")
+    if not defer:
+        if inline:
+            await execute_mock_attempt(root, attempt_id, body.model_name)
+        else:
+            background_tasks.add_task(execute_mock_attempt, root, attempt_id, body.model_name)
+    return {
+        "attempt_uuid": attempt_id,
+        "status": "pending",
+        "harness": body.harness,
+        "queued_for_worker": defer,
+    }
 
 
 @router.post("/attempts/mock")
@@ -166,21 +249,7 @@ async def list_attempts(
     if challenge_id:
         stmt = stmt.where(CreativeChallengeRevision.challenge_id == challenge_id)
     pairs = (await db.execute(stmt)).all()
-    out = []
-    for row, ch_id in pairs:
-        telem = json.loads(row.telemetry_json or "{}")
-        out.append(
-            {
-                "attempt_uuid": row.attempt_uuid,
-                "challenge_id": ch_id,
-                "status": row.status,
-                "created_at": row.created_at.isoformat() if row.created_at else None,
-                "model_name": telem.get("model_name"),
-                "harness": telem.get("harness", "mock"),
-                "rating": row.rating,
-            }
-        )
-    return out
+    return [_summarize_attempt(row, ch_id) for row, ch_id in pairs]
 
 
 @router.get("/attempts/{attempt_uuid}")
@@ -188,12 +257,58 @@ async def get_attempt(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
+    return _detail_attempt(attempt)
+
+
+@router.post("/attempts/{attempt_uuid}/cancel")
+async def cancel_attempt_route(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    attempt = await _get_attempt(db, attempt_uuid)
+    if attempt.status in ("completed", "failed", "cancelled"):
+        raise HTTPException(400, "Attempt already terminal")
+    if not cancel_attempt(attempt_uuid):
+        raise HTTPException(400, "Attempt not running")
+    return {"attempt_uuid": attempt_uuid, "status": "cancelling"}
+
+
+@router.get("/attempts/{attempt_uuid}/transcript")
+async def get_transcript(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    attempt = await _get_attempt(db, attempt_uuid)
+    root = Path(attempt.workspace_path)
+    events = replay(root)
     return {
-        "attempt_uuid": attempt.attempt_uuid,
-        "status": attempt.status,
-        "workspace_path": attempt.workspace_path,
-        "telemetry": json.loads(attempt.telemetry_json or "{}"),
+        "attempt_uuid": attempt_uuid,
+        "events": events,
+        "count": len(events),
     }
+
+
+@router.get("/attempts/{attempt_uuid}/download")
+async def download_project(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    attempt = await _get_attempt(db, attempt_uuid)
+    root = Path(attempt.workspace_path) / "project"
+    if not root.is_dir():
+        raise HTTPException(404, "No project to download")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for path in root.rglob("*"):
+            if not path.is_file() or "node_modules" in path.parts:
+                continue
+            rel = path.relative_to(root).as_posix()
+            zf.write(path, arcname=rel)
+    buf.seek(0)
+    filename = f"creative-{attempt_uuid[:8]}-project.zip"
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/attempts/{attempt_uuid}/events")
@@ -240,8 +355,6 @@ async def list_source(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
 
 @router.get("/attempts/{attempt_uuid}/source/{file_path:path}")
 async def read_source_file(attempt_uuid: str, file_path: str, db: AsyncSession = Depends(get_db)):
-    from benchbase.creative.worker import validate_workspace_path
-
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
@@ -267,7 +380,14 @@ async def preview_index(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
     index = root / "index.html"
     if not index.is_file():
         raise HTTPException(404, "No preview yet")
-    return FileResponse(index, media_type="text/html")
+    return FileResponse(
+        index,
+        media_type="text/html",
+        headers={
+            "Content-Security-Policy": PREVIEW_CSP,
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 class RateAttemptBody(BaseModel):
@@ -293,8 +413,6 @@ async def rate_attempt(
 async def preview_asset(
     attempt_uuid: str, asset_path: str, db: AsyncSession = Depends(get_db)
 ):
-    from benchbase.creative.worker import validate_workspace_path
-
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
@@ -303,4 +421,11 @@ async def preview_asset(
     if target is None or not target.is_file():
         raise HTTPException(404, "Not found")
     media, _ = mimetypes.guess_type(str(target))
-    return FileResponse(target, media_type=media or "application/octet-stream")
+    return FileResponse(
+        target,
+        media_type=media or "application/octet-stream",
+        headers={
+            "Content-Security-Policy": PREVIEW_CSP,
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

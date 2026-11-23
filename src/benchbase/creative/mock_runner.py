@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 
 from benchbase.creative.events import CreativeEvent, emit
@@ -53,12 +54,25 @@ _HTML_STUB = """<!doctype html>
 """
 
 
+async def _sleep_or_cancel(
+    delay_s: float,
+    should_cancel: Callable[[], bool] | None,
+) -> bool:
+    steps = max(1, int(delay_s / 0.05))
+    for _ in range(steps):
+        if should_cancel and should_cancel():
+            return True
+        await asyncio.sleep(delay_s / steps)
+    return bool(should_cancel and should_cancel())
+
+
 async def run_mock_attempt(
     workspace_root: Path,
     attempt_uuid: str,
     *,
     model_name: str,
     delay_s: float = 0.35,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> None:
     project = workspace_root / "project"
     try:
@@ -67,7 +81,8 @@ async def run_mock_attempt(
             attempt_uuid,
             CreativeEvent("phase", message="provision", extra={"model": model_name}),
         )
-        await asyncio.sleep(delay_s)
+        if await _sleep_or_cancel(delay_s, should_cancel):
+            return
 
         await emit(
             workspace_root,
@@ -83,7 +98,8 @@ async def run_mock_attempt(
             '{"name":"volcano-mock","private":true,"type":"module"}',
             encoding="utf-8",
         )
-        await asyncio.sleep(delay_s)
+        if await _sleep_or_cancel(delay_s, should_cancel):
+            return
         await emit(
             workspace_root,
             attempt_uuid,
@@ -100,7 +116,8 @@ async def run_mock_attempt(
                 message="Writing canvas stub (OpenCode would iterate here)",
             ),
         )
-        await asyncio.sleep(delay_s * 2)
+        if await _sleep_or_cancel(delay_s * 2, should_cancel):
+            return
         (project / "index.html").write_text(_HTML_STUB, encoding="utf-8")
         await emit(
             workspace_root,
@@ -117,7 +134,8 @@ async def run_mock_attempt(
                 message="npm install (simulated — worker will run for real)",
             ),
         )
-        await asyncio.sleep(delay_s)
+        if await _sleep_or_cancel(delay_s, should_cancel):
+            return
         await emit(
             workspace_root,
             attempt_uuid,
@@ -138,7 +156,8 @@ async def run_mock_attempt(
                 },
             ),
         )
-        await asyncio.sleep(delay_s)
+        if await _sleep_or_cancel(delay_s, should_cancel):
+            return
         await emit(
             workspace_root,
             attempt_uuid,

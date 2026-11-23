@@ -20,6 +20,8 @@ const TYPE_COLOR: Record<string, string> = {
   "benchmark.queued": "gray",
   "benchmark.interrupted": "orange",
   "benchmark.completed": "green",
+  "creative.review_pending": "violet",
+  "creative.completed": "teal",
 };
 
 function destinationPath(dest: DashboardHeadline["destination"]): string {
@@ -88,7 +90,7 @@ export function DashboardPage() {
         <Stack gap={4}>
           <Title order={2}>Dashboard</Title>
           <Text size="sm" c="dimmed">
-            Actionable benchmark activity — each item opens the exact run or tier set.
+            Actionable benchmark and creative review items — each opens the exact record.
           </Text>
         </Stack>
         <Button
