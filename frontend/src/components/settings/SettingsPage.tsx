@@ -22,6 +22,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type AppSettings, type SettingsUpdatePayload } from "../../api/client";
 import { ConfirmDangerDialog } from "../ConfirmDangerDialog";
+import { CreativeOpenCodeSetup } from "./CreativeOpenCodeSetup";
+import { CreativePlaywrightSetup } from "./CreativePlaywrightSetup";
 
 function buildSettingsPayload(
   form: Partial<AppSettings>,
@@ -320,7 +322,7 @@ export function SettingsPage() {
           <Title order={4}>Features</Title>
           <Switch
             label="Creative Arena"
-            description="Volcano challenge and mock creative attempts (WP8 foundation). Off by default on fresh installs."
+            description="Creative challenges, attempts, gallery, and previews. Off by default on fresh installs."
             checked={Boolean(form.creative_arena_enabled)}
             onChange={(e) =>
               setForm({ ...form, creative_arena_enabled: e.currentTarget.checked })
@@ -365,11 +367,60 @@ export function SettingsPage() {
                 </>
               ) : null}
               {(form.creative_playwright_mode ?? "off") === "install_managed" ? (
-                <Alert color="blue" title="Owner install required">
-                  BenchBase will not install browsers automatically. On the worker host run{" "}
-                  <code>playwright install chromium</code> when you enable live OpenCode (see SELF_HOST.md).
+                <Alert color="blue" title="Owner install — guided below">
+                  BenchBase will not install browsers automatically. Use the setup wizard for
+                  copy-paste commands and step-by-step presence checks.
                 </Alert>
               ) : null}
+              <CreativePlaywrightSetup
+                form={form}
+                onApplySuggested={(patch) => setForm({ ...form, ...patch })}
+              />
+              <Divider my="sm" />
+              <Select
+                label="Agent harness (OpenCode)"
+                description="Mock attempts need no OpenCode. Live harness uses your existing CLI or an isolated BenchBase install—never both unless you choose."
+                value={form.creative_opencode_mode ?? "off"}
+                onChange={(v) => setForm({ ...form, creative_opencode_mode: v ?? "off" })}
+                data={[
+                  { value: "off", label: "Off — mock harness only" },
+                  { value: "use_existing", label: "Use existing OpenCode on this machine" },
+                  {
+                    value: "install_managed",
+                    label: "BenchBase managed (isolated npm prefix)",
+                  },
+                ]}
+              />
+              {(form.creative_opencode_mode ?? "off") === "use_existing" ? (
+                <TextInput
+                  label="opencode executable (optional)"
+                  placeholder="/path/to/opencode"
+                  value={form.creative_opencode_executable ?? ""}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      creative_opencode_executable: e.currentTarget.value || null,
+                    })
+                  }
+                />
+              ) : null}
+              {(form.creative_opencode_mode ?? "off") === "install_managed" ? (
+                <TextInput
+                  label="npm prefix (optional)"
+                  description="Default: data/tools/opencode under BENCHBASE_DATA_DIR"
+                  value={form.creative_opencode_prefix ?? ""}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      creative_opencode_prefix: e.currentTarget.value || null,
+                    })
+                  }
+                />
+              ) : null}
+              <CreativeOpenCodeSetup
+                form={form}
+                onApplySuggested={(patch) => setForm({ ...form, ...patch })}
+              />
             </Stack>
           ) : null}
 

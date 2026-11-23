@@ -35,7 +35,14 @@ type CreativeEvent = {
   ts?: number;
 };
 
-type Challenge = { id: string; title: string; prompt_sha256?: string };
+type Challenge = {
+  id: string;
+  title: string;
+  summary?: string;
+  prompt_sha256?: string;
+  bundled?: boolean;
+  customizable?: boolean;
+};
 
 type GalleryRow = {
   attempt_uuid: string;
@@ -262,7 +269,11 @@ export function CreativeArenaPage() {
     mutationFn: (seat: string) =>
       creativeFetch<{ attempt_uuid: string }>("/attempts/start", {
         method: "POST",
-        body: JSON.stringify({ model_name: seat, harness: "mock" }),
+        body: JSON.stringify({
+          model_name: seat,
+          harness: "mock",
+          challenge_id: challengeId ?? undefined,
+        }),
       }),
     onSuccess: (data) => {
       openAttempt(data.attempt_uuid, "preview");
@@ -329,8 +340,9 @@ export function CreativeArenaPage() {
     <Stack p="md" gap="md">
       <Title order={3}>Creative Arena</Title>
       <Text size="sm" c="dimmed">
-        Volcano &amp; Skunk challenge — mock harness until live OpenCode qualifies (ADR-006). Reviewer
-        preview is interactive (iframe); Playwright is for agents only.
+        Run models against creative challenges: pick a brief, review interactive previews in the
+        iframe, and rate results. The challenge library is expandable—custom prompts and management
+        UI are on the roadmap. Live OpenCode attempts follow the same flow once qualified.
       </Text>
       {playwrightOff ? (
         <Alert color="yellow" title="Agent browser integration off">
@@ -350,24 +362,50 @@ export function CreativeArenaPage() {
         </Tabs.List>
 
         <Tabs.Panel value="challenges" pt="md">
-          <Select
-            label="Challenge"
-            data={(challenges.data ?? []).map((c) => ({ value: c.id, label: c.title }))}
-            value={challengeId}
-            onChange={setChallengeId}
-            mb="md"
-            style={{ maxWidth: 360 }}
-          />
+          <Group justify="space-between" align="flex-end" mb="md" wrap="wrap">
+            <Text size="sm" c="dimmed" maw={520}>
+              Each challenge is an immutable prompt revision. Bundled examples ship with BenchBase;
+              you will soon be able to add your own from here or Settings.
+            </Text>
+            <Button variant="light" disabled title="Challenge editor coming in a future release">
+              Add challenge (soon)
+            </Button>
+          </Group>
+          <SimpleGrid cols={{ base: 1, sm: 2 }} mb="md">
+            {(challenges.data ?? []).map((c) => (
+              <Card
+                key={c.id}
+                withBorder
+                padding="md"
+                style={{
+                  cursor: "pointer",
+                  outline:
+                    challengeId === c.id ? "2px solid var(--mantine-color-blue-6)" : undefined,
+                }}
+                onClick={() => setChallengeId(c.id)}
+              >
+                <Group justify="space-between" mb="xs">
+                  <Text fw={600}>{c.title}</Text>
+                  <Badge size="sm" variant="light" color={c.bundled ? "gray" : "blue"}>
+                    {c.bundled ? "Bundled" : "Custom"}
+                  </Badge>
+                </Group>
+                <Text size="xs" c="dimmed">
+                  {c.id} · sha256 {c.prompt_sha256?.slice(0, 12)}…
+                </Text>
+                {c.summary ? (
+                  <Text size="sm" mt="sm">
+                    {c.summary}
+                  </Text>
+                ) : null}
+              </Card>
+            ))}
+          </SimpleGrid>
           {challenge ? (
-            <Card withBorder padding="md">
-              <Text fw={600}>{challenge.title}</Text>
-              <Text size="xs" c="dimmed" mt="xs">
-                ID {challenge.id} · sha256 {challenge.prompt_sha256?.slice(0, 16)}…
-              </Text>
-              <Text size="sm" mt="md" style={{ whiteSpace: "pre-wrap" }}>
-                Fixed prompt is stored in corpus; agents receive exact bytes at run start.
-              </Text>
-            </Card>
+            <Alert color="blue" title="Prompt immutability">
+              Agents receive the exact prompt bytes at attempt start. Rating and gallery compare runs
+              against the same challenge revision.
+            </Alert>
           ) : (
             <Loader size="sm" />
           )}

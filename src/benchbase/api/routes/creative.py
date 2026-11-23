@@ -1,4 +1,4 @@
-"""Creative Arena API (WP8, feature-flagged)."""
+"""Creative Arena API (feature-flagged)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,11 @@ from sse_starlette.sse import EventSourceResponse
 
 from benchbase.config import load_settings
 from benchbase.creative.attempt_tasks import cancel_attempt, execute_mock_attempt, terminal_event
+from benchbase.creative.challenge_catalog import (
+    default_challenge_id,
+    discover_challenges,
+    get_challenge,
+)
 from benchbase.creative.preview_registry import (
     DEFAULT_STANDALONE_PORT,
     DEFAULT_VIEWPORT,
@@ -34,8 +39,6 @@ from benchbase.db.session import get_db
 
 router = APIRouter()
 REPO = Path(__file__).resolve().parents[4]
-PROMPT_PATH = REPO / "corpus" / "creative" / "volcano-skunk-v1" / "prompt.txt"
-CHALLENGE_ID = "volcano-skunk-v1"
 
 
 def _creative_enabled() -> bool:
@@ -49,32 +52,45 @@ def _creative_enabled() -> bool:
 class StartAttemptBody(BaseModel):
     model_name: str = Field(..., min_length=1)
     harness: str = Field(default="mock", description="mock until OpenCode pin qualifies")
+    challenge_id: str | None = Field(
+        default=None,
+        description="Challenge id from GET /creative/challenges; default first available",
+    )
 
 
 class MockAttemptBody(BaseModel):
     model_name: str = Field(..., min_length=1)
 
 
-async def _ensure_challenge_revision(db: AsyncSession) -> CreativeChallengeRevision:
-    if not PROMPT_PATH.is_file():
-        raise HTTPException(500, "Challenge fixture missing")
-    prompt = PROMPT_PATH.read_text(encoding="utf-8")
-    digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+async def _ensure_challenge_revision(
+    db: AsyncSession, challenge_id: str
+) -> CreativeChallengeRevision:
+    ch = get_challenge(challenge_id)
+    if ch is None:
+        raise HTTPException(404, "Unknown challenge")
+    prompt = ch.prompt_path.read_text(encoding="utf-8")
+    digest = ch.prompt_sha256
+    prompt_rel = str(ch.prompt_path.relative_to(REPO)) if ch.prompt_path.is_relative_to(REPO) else str(ch.prompt_path)
     rev = (
         await db.execute(
             select(CreativeChallengeRevision).where(
-                CreativeChallengeRevision.challenge_id == CHALLENGE_ID
+                CreativeChallengeRevision.challenge_id == challenge_id
             )
         )
     ).scalar_one_or_none()
     if rev is None:
         rev = CreativeChallengeRevision(
-            challenge_id=CHALLENGE_ID,
-            title="Volcano & Skunk",
+            challenge_id=challenge_id,
+            title=ch.title,
             prompt_sha256=digest,
-            prompt_path=str(PROMPT_PATH.relative_to(REPO)),
+            prompt_path=prompt_rel,
         )
         db.add(rev)
+        await db.flush()
+    elif rev.title != ch.title or rev.prompt_sha256 != digest:
+        rev.title = ch.title
+        rev.prompt_sha256 = digest
+        rev.prompt_path = prompt_rel
         await db.flush()
     return rev
 
@@ -203,15 +219,35 @@ def _preview_urls(attempt_uuid: str) -> dict:
 async def list_challenges():
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
-    text = PROMPT_PATH.read_text(encoding="utf-8")
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     return [
         {
-            "id": CHALLENGE_ID,
-            "title": "Volcano & Skunk",
-            "prompt_sha256": digest,
+            "id": ch.id,
+            "title": ch.title,
+            "summary": ch.summary,
+            "prompt_sha256": ch.prompt_sha256,
+            "bundled": ch.bundled,
+            "customizable": ch.customizable,
         }
+        for ch in discover_challenges()
     ]
+
+
+@router.get("/challenges/{challenge_id}")
+async def get_challenge_detail(challenge_id: str):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    ch = get_challenge(challenge_id)
+    if ch is None:
+        raise HTTPException(404, "Unknown challenge")
+    return {
+        "id": ch.id,
+        "title": ch.title,
+        "summary": ch.summary,
+        "prompt_sha256": ch.prompt_sha256,
+        "bundled": ch.bundled,
+        "customizable": ch.customizable,
+        "prompt_excerpt": ch.prompt_path.read_text(encoding="utf-8")[:800],
+    }
 
 
 @router.post("/attempts/start")
@@ -225,15 +261,36 @@ async def start_attempt(
     if body.harness not in ("mock", "opencode"):
         raise HTTPException(400, "harness must be mock or opencode")
     if body.harness == "opencode":
+        from benchbase.creative.opencode_check import run_presence_check
+
+        oc = run_presence_check(load_settings())
+        if not oc.get("qualified"):
+            raise HTTPException(
+                503,
+                "OpenCode is not qualified on this host. Complete Settings → OpenCode setup "
+                "(use_existing or install_managed) and run the presence check. Mock harness "
+                "remains available.",
+            )
         raise HTTPException(
             501,
-            "OpenCode live harness not qualified yet; use mock while skills are translated",
+            "OpenCode live driver not enabled in this build yet; mock harness is available until "
+            "BENCHBASE_OPENCODE_LIVE=1 on the worker after qualification.",
         )
 
     await _require_active_model(db, body.model_name)
-    rev = await _ensure_challenge_revision(db)
+    challenge_id = body.challenge_id or default_challenge_id()
+    if not challenge_id:
+        raise HTTPException(500, "No creative challenges configured")
+    if get_challenge(challenge_id) is None:
+        raise HTTPException(400, "Unknown challenge_id")
+    rev = await _ensure_challenge_revision(db, challenge_id)
     attempt_id = str(uuid.uuid4())
-    root = provision_attempt_workspace(attempt_id, model_name=body.model_name, harness=body.harness)
+    root = provision_attempt_workspace(
+        attempt_id,
+        model_name=body.model_name,
+        challenge_id=challenge_id,
+        harness=body.harness,
+    )
     attempt = CreativeAttempt(
         attempt_uuid=attempt_id,
         challenge_revision_id=rev.id,

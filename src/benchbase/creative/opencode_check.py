@@ -1,0 +1,299 @@
+"""Presence checks and install recipes for OpenCode (ADR-006)."""
+
+from __future__ import annotations
+
+import os
+import platform
+import re
+import shutil
+import socket
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from benchbase.config import Settings, load_settings
+from benchbase.creative.opencode_driver import PINNED_OPENCODE_VERSION
+from benchbase.creative.opencode_policy import (
+    managed_opencode_prefix,
+    normalize_opencode_mode,
+)
+
+StepStatus = Literal["pass", "fail", "skip", "pending"]
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+OPENCODE_TEMPLATE = REPO_ROOT / "corpus" / "creative" / "opencode" / "volcano-agent.jsonc"
+NPM_PACKAGE = "opencode-ai"
+
+
+def _hostname() -> str:
+    try:
+        return socket.gethostname()
+    except OSError:
+        return "unknown"
+
+
+def _run_short(cmd: list[str], *, timeout: float = 20.0) -> tuple[bool, str]:
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except FileNotFoundError:
+        return False, "command not found"
+    except subprocess.TimeoutExpired:
+        return False, "timed out"
+    out = (proc.stdout or proc.stderr or "").strip()
+    if proc.returncode == 0:
+        return True, out[:500] if out else "ok"
+    return False, out[:500] if out else f"exit {proc.returncode}"
+
+
+def _parse_version(text: str) -> str | None:
+    m = re.search(r"(\d+\.\d+\.\d+)", text)
+    return m.group(1) if m else None
+
+
+def _resolve_executable(settings: Settings) -> tuple[str | None, str]:
+    if settings.creative_opencode_executable:
+        p = Path(settings.creative_opencode_executable).expanduser()
+        if p.is_file():
+            return str(p), f"configured {p}"
+    mode = normalize_opencode_mode(settings.creative_opencode_mode)
+    if mode == "install_managed":
+        prefix = managed_opencode_prefix(settings)
+        candidate = prefix / "bin" / "opencode"
+        if candidate.is_file():
+            return str(candidate), f"managed prefix {prefix}"
+    found = shutil.which("opencode")
+    if found:
+        return found, "found on PATH (existing install)"
+    return None, "opencode not on PATH"
+
+
+def install_recipes(mode: str) -> dict[str, Any]:
+    mode = normalize_opencode_mode(mode)
+    data_dir_hint = '${BENCHBASE_DATA_DIR:-"./docker/data"}'
+    prefix_hint = f'{data_dir_hint}/tools/opencode'
+    pin = PINNED_OPENCODE_VERSION
+    host_note = (
+        "Run on the Creative worker host (same machine as benchbase creative-worker). "
+        "Managed install uses an isolated npm prefix under BenchBase data—"
+        "it does not uninstall or overwrite a global OpenCode you already use unless you "
+        "prepend this bin directory to PATH."
+    )
+    base = {"host_note": host_note, "pinned_version": pin, "npm_package": NPM_PACKAGE}
+
+    if mode == "off":
+        return {
+            **base,
+            "mode": "off",
+            "message": "Set use_existing or install_managed to see setup steps.",
+        }
+    if mode == "use_existing":
+        return {
+            **base,
+            "mode": "use_existing",
+            "steps_help": [
+                {
+                    "id": "discover",
+                    "title": "1 — Use your existing OpenCode",
+                    "commands": [
+                        "# Confirm you already have OpenCode (no BenchBase install needed):",
+                        "which opencode",
+                        f"opencode --version  # should report {pin} when live harness is enabled",
+                        "# If the binary lives elsewhere, paste its path into Settings → OpenCode executable",
+                    ],
+                },
+                {
+                    "id": "pin",
+                    "title": "2 — Version pin",
+                    "commands": [
+                        f"# BenchBase Creative live harness targets opencode-ai@{pin}.",
+                        "# Mismatch may work for dev but is unsupported for qualified live runs.",
+                        f"npm list -g {NPM_PACKAGE} 2>/dev/null || true",
+                    ],
+                },
+            ],
+        }
+    return {
+        **base,
+        "mode": "install_managed",
+        "steps_help": [
+            {
+                "id": "prefix",
+                "title": "1 — Isolated prefix under BenchBase",
+                "commands": [
+                    f"export BENCHBASE_DATA_DIR={data_dir_hint}",
+                    f"export BENCHBASE_OPENCODE_PREFIX=\"$BENCHBASE_DATA_DIR/tools/opencode\"",
+                    'mkdir -p "$BENCHBASE_OPENCODE_PREFIX"',
+                    "# Requires Node.js + npm on the worker host",
+                    "node --version && npm --version",
+                ],
+            },
+            {
+                "id": "npm_install",
+                "title": f"2 — Install OpenCode {pin} (BenchBase umbrella)",
+                "commands": [
+                    f"npm install --prefix \"$BENCHBASE_OPENCODE_PREFIX\" {NPM_PACKAGE}@{pin}",
+                    'export PATH="$BENCHBASE_OPENCODE_PREFIX/bin:$PATH"',
+                ],
+            },
+            {
+                "id": "cli",
+                "title": "3 — Verify CLI",
+                "commands": [
+                    '"$BENCHBASE_OPENCODE_PREFIX/bin/opencode" --version',
+                    f'benchbase creative-opencode-check  # or Settings → Run presence check',
+                ],
+            },
+            {
+                "id": "worker",
+                "title": "4 — Worker env (when going live)",
+                "commands": [
+                    "# After qualification, on worker only:",
+                    "export BENCHBASE_OPENCODE_LIVE=1",
+                    'export PATH="$BENCHBASE_OPENCODE_PREFIX/bin:$PATH"',
+                    "uv run benchbase creative-worker",
+                ],
+            },
+        ],
+    }
+
+
+def _step(
+    step_id: str,
+    title: str,
+    status: StepStatus,
+    detail: str,
+    *,
+    install_commands: list[str] | None = None,
+) -> dict[str, Any]:
+    block: dict[str, Any] = {
+        "id": step_id,
+        "title": title,
+        "status": status,
+        "detail": detail,
+    }
+    if install_commands:
+        block["install_commands"] = install_commands
+    return block
+
+
+def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
+    s = settings or load_settings()
+    mode = normalize_opencode_mode(s.creative_opencode_mode)
+    recipes = install_recipes(mode if mode != "off" else "install_managed")
+    steps: list[dict[str, Any]] = []
+    suggested: dict[str, str] = {"creative_opencode_prefix": str(managed_opencode_prefix(s))}
+
+    if mode == "off":
+        return {
+            "mode": mode,
+            "qualified": False,
+            "pinned_version": PINNED_OPENCODE_VERSION,
+            "checked_at": datetime.now(UTC).isoformat(),
+            "host": {
+                "hostname": _hostname(),
+                "platform": platform.platform(),
+                "note": recipes.get("host_note", ""),
+            },
+            "steps": [
+                _step(
+                    "mode",
+                    "OpenCode mode",
+                    "skip",
+                    "Set Agent harness to use_existing or install_managed, then run checks.",
+                )
+            ],
+            "suggested_settings": suggested,
+            "recipes": recipes,
+        }
+
+    template_ok = OPENCODE_TEMPLATE.is_file()
+    steps.append(
+        _step(
+            "corpus_template",
+            "BenchBase OpenCode workspace template",
+            "pass" if template_ok else "fail",
+            str(OPENCODE_TEMPLATE) if template_ok else "missing volcano-agent.jsonc in corpus",
+        )
+    )
+
+    exe, exe_detail = _resolve_executable(s)
+    cli_ok = False
+    cli_detail = exe_detail
+    version = None
+    if exe:
+        cli_ok, out = _run_short([exe, "--version"])
+        cli_detail = out if cli_ok else f"{exe}: {out}"
+        version = _parse_version(out) if cli_ok else None
+    steps.append(
+        _step(
+            "cli",
+            "OpenCode CLI",
+            "pass" if cli_ok else "fail",
+            cli_detail,
+        )
+    )
+
+    pin_ok = version == PINNED_OPENCODE_VERSION if version else False
+    pin_detail = (
+        f"version {version} matches pin {PINNED_OPENCODE_VERSION}"
+        if pin_ok
+        else f"found {version or '?'}; pin is {PINNED_OPENCODE_VERSION}"
+    )
+    steps.append(
+        _step(
+            "version_pin",
+            "Version pin",
+            "pass" if pin_ok else ("fail" if cli_ok else "skip"),
+            pin_detail,
+        )
+    )
+
+    if s.creative_opencode_executable and exe:
+        suggested["creative_opencode_executable"] = exe
+
+    prefix = managed_opencode_prefix(s)
+    managed_bin = prefix / "bin" / "opencode"
+    if mode == "install_managed":
+        managed_ok = managed_bin.is_file()
+        steps.append(
+            _step(
+                "managed_prefix",
+                "BenchBase managed prefix",
+                "pass" if managed_ok else "fail",
+                str(managed_bin) if managed_ok else f"expected {managed_bin}",
+            )
+        )
+        qualified = template_ok and cli_ok and pin_ok and managed_ok
+    else:
+        steps.append(
+            _step(
+                "no_duplicate",
+                "Existing install (no forced reinstall)",
+                "pass" if cli_ok else "fail",
+                "BenchBase will call your PATH/executable; it does not run npm install.",
+            )
+        )
+        qualified = template_ok and cli_ok and pin_ok
+
+    return {
+        "mode": mode,
+        "qualified": qualified,
+        "pinned_version": PINNED_OPENCODE_VERSION,
+        "checked_at": datetime.now(UTC).isoformat(),
+        "host": {
+            "hostname": _hostname(),
+            "platform": platform.platform(),
+            "managed_prefix": str(prefix),
+            "note": recipes.get("host_note", ""),
+        },
+        "steps": steps,
+        "suggested_settings": suggested,
+        "recipes": recipes,
+    }

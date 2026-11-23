@@ -9,7 +9,7 @@
    `docker compose -f docker/docker-compose.worker.yml up -d` (internal network only).
    Deferred execution: `BENCHBASE_CREATIVE_DEFER_EXEC=1` on API + `uv run benchbase creative-worker`.
    Standalone preview (retained `project/` on disk): `uv run benchbase creative-preview --attempt <uuid>` or `--project /path/to/project` (default port 18765).
-7. OpenCode live: set `BENCHBASE_OPENCODE_LIVE=1` on worker only after pinned short test.
+7. **OpenCode:** Settings → **OpenCode harness** wizard (`use_existing` vs isolated `install_managed` under `data/tools/opencode`). CLI: `uv run benchbase creative-opencode-check`. Set `BENCHBASE_OPENCODE_LIVE=1` on the worker only after presence check passes.
 8. Export/import: `POST /api/export/evaluation-evidence`, `/challenge`, `/creative-artifact`; import with `dry_run` or `persist:true` (stored under `docker/data/imports/`, inert until applied).
 9. Capabilities discovery: `GET /api/capabilities/deployments?ranking_cohort=standard_completed`.
 10. Mock demo: use synthetic scorecards only; redact endpoints in shared exports.
@@ -23,5 +23,5 @@
 
 - Generated code runs in worker workspace volumes, not on the API container.
 - **Reviewer preview:** static files from frozen workspace (`/api/creative/attempts/{uuid}/preview`) in the UI iframe (ADR-011).
-- **Agent Playwright:** Settings → `creative_playwright_mode` (`off` | `use_existing` | `install_managed`). BenchBase does not auto-install Chromium on your host. For `install_managed`, on the worker machine run `playwright install chromium` when you enable live OpenCode.
+- **Agent Playwright:** Settings → **Creative Arena** setup wizard: copy-paste install commands, then **Run presence check** (Playwright package → CLI → Chromium → launch smoke). CLI on worker host: `uv run benchbase creative-playwright-check` (add `--json` for automation). BenchBase does not auto-install browsers.
 - Optional: `uv run benchbase creative-preview --attempt <uuid>` serves `project/` on port 18765 for debugging outside the main UI.

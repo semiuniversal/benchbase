@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from benchbase.creative.challenge_catalog import default_challenge_id, get_challenge
 from benchbase.db.models import CreativeAttempt, CreativeChallengeRevision
 from benchbase.db.session import get_db
 from benchbase.scoring import compute_model_scorecard
@@ -22,7 +23,6 @@ router = APIRouter()
 
 REPO = Path(__file__).resolve().parents[4]
 IMPORT_DIR = REPO / "docker" / "data" / "imports"
-CHALLENGE_PROMPT = REPO / "corpus" / "creative" / "volcano-skunk-v1" / "prompt.txt"
 
 _SECRET_PATTERNS = [
     re.compile(r"sk-[a-zA-Z0-9]{8,}"),
@@ -65,21 +65,24 @@ async def export_evaluation(body: ExportRequest, db: AsyncSession = Depends(get_
 
 @router.post("/challenge")
 async def export_challenge(db: AsyncSession = Depends(get_db)):
-    if not CHALLENGE_PROMPT.is_file():
+    challenge_id = default_challenge_id()
+    ch = get_challenge(challenge_id) if challenge_id else None
+    if ch is None:
         raise HTTPException(500, "Challenge fixture missing")
-    text = CHALLENGE_PROMPT.read_text(encoding="utf-8")
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    text = ch.prompt_path.read_text(encoding="utf-8")
+    digest = ch.prompt_sha256
     rev = (
         await db.execute(
             select(CreativeChallengeRevision).where(
-                CreativeChallengeRevision.challenge_id == "volcano-skunk-v1"
+                CreativeChallengeRevision.challenge_id == challenge_id
             )
         )
     ).scalar_one_or_none()
     package = {
         "schema_version": "benchbase.export.v1",
         "package_type": "challenge",
-        "challenge_id": "volcano-skunk-v1",
+        "challenge_id": challenge_id,
+        "challenge_title": ch.title,
         "prompt_sha256": digest,
         "prompt": text,
         "revision_id": rev.id if rev else None,

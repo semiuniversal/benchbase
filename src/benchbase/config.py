@@ -34,6 +34,9 @@ _DEFAULTS: dict[str, Any] = {
     "creative_playwright_mode": "off",
     "creative_playwright_executable": None,
     "creative_playwright_browsers_path": None,
+    "creative_opencode_mode": "off",
+    "creative_opencode_executable": None,
+    "creative_opencode_prefix": None,
     "agentic_omp_enabled": False,
     "upstream_adapters_enabled": False,
 }
@@ -81,6 +84,18 @@ class Settings(BaseModel):
     creative_playwright_browsers_path: str | None = Field(
         default=None,
         description="Optional PLAYWRIGHT_BROWSERS_PATH for existing install",
+    )
+    creative_opencode_mode: str = Field(
+        default="off",
+        description="OpenCode harness: off | use_existing | install_managed",
+    )
+    creative_opencode_executable: str | None = Field(
+        default=None,
+        description="Optional opencode binary when use_existing",
+    )
+    creative_opencode_prefix: str | None = Field(
+        default=None,
+        description="Isolated npm prefix for install_managed (default DATA_DIR/tools/opencode)",
     )
     agentic_omp_enabled: bool = False
     upstream_adapters_enabled: bool = False

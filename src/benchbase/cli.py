@@ -206,6 +206,59 @@ def creative_preview(
         httpd.shutdown()
 
 
+@app.command("creative-playwright-check")
+def creative_playwright_check_cmd(
+    json_out: bool = typer.Option(False, "--json", help="Print full JSON report"),
+):
+    """Stepwise Playwright/Chromium presence check for Creative Arena (run on worker host)."""
+    import json
+
+    from benchbase.creative.playwright_check import run_presence_check
+    from benchbase.config import load_settings
+
+    report = run_presence_check(load_settings())
+    if json_out:
+        typer.echo(json.dumps(report, indent=2))
+        raise typer.Exit(0 if report.get("qualified") else 1)
+    console.print(f"[bold]Host[/bold] {report['host'].get('hostname')} — mode {report['mode']}")
+    for step in report.get("steps", []):
+        color = "green" if step["status"] == "pass" else "yellow" if step["status"] == "skip" else "red"
+        console.print(f"[{color}]{step['status'].upper()}[/{color}] {step['title']}: {step['detail']}")
+    if report.get("qualified"):
+        console.print("[green]Qualified[/green] — agent browser checks can run on this host.")
+        raise typer.Exit(0)
+    console.print("[yellow]Not qualified[/yellow] — run install steps from Settings → Creative setup wizard.")
+    raise typer.Exit(1)
+
+
+@app.command("creative-opencode-check")
+def creative_opencode_check_cmd(
+    json_out: bool = typer.Option(False, "--json", help="Print full JSON report"),
+):
+    """OpenCode CLI presence check for Creative Arena (run on worker host)."""
+    import json
+
+    from benchbase.config import load_settings
+    from benchbase.creative.opencode_check import run_presence_check
+
+    report = run_presence_check(load_settings())
+    if json_out:
+        typer.echo(json.dumps(report, indent=2))
+        raise typer.Exit(0 if report.get("qualified") else 1)
+    console.print(
+        f"[bold]Host[/bold] {report['host'].get('hostname')} — mode {report['mode']} "
+        f"(pin {report.get('pinned_version')})"
+    )
+    for step in report.get("steps", []):
+        color = "green" if step["status"] == "pass" else "yellow" if step["status"] == "skip" else "red"
+        console.print(f"[{color}]{step['status'].upper()}[/{color}] {step['title']}: {step['detail']}")
+    if report.get("qualified"):
+        console.print("[green]Qualified[/green] — OpenCode ready for live harness on this host.")
+        raise typer.Exit(0)
+    console.print("[yellow]Not qualified[/yellow] — see Settings → OpenCode harness setup.")
+    raise typer.Exit(1)
+
+
 @app.command("creative-worker")
 def creative_worker(
     interval: float = typer.Option(2.0, help="Poll interval for pending attempts (seconds)"),

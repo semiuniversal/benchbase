@@ -8,16 +8,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from benchbase import config
+from benchbase.creative.challenge_catalog import default_challenge_id, get_challenge
+from benchbase.creative.opencode_policy import opencode_env_for_workspace, opencode_policy_dict
 from benchbase.creative.playwright_policy import playwright_env_for_workspace, playwright_policy_dict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENCODE_TEMPLATE = REPO_ROOT / "corpus" / "creative" / "opencode" / "volcano-agent.jsonc"
 OPENCODE_SKILLS = REPO_ROOT / "corpus" / "creative" / "opencode" / "skills"
-CHALLENGE_PROMPT = REPO_ROOT / "corpus" / "creative" / "volcano-skunk-v1" / "prompt.txt"
-CHALLENGE_ID = "volcano-skunk-v1"
-
-
-def attempt_root(attempt_uuid: str, challenge_id: str = CHALLENGE_ID) -> Path:
+def attempt_root(attempt_uuid: str, challenge_id: str) -> Path:
     return config.DATA_DIR / "creative" / challenge_id / attempt_uuid
 
 
@@ -25,10 +23,13 @@ def provision_attempt_workspace(
     attempt_uuid: str,
     *,
     model_name: str,
-    challenge_id: str = CHALLENGE_ID,
+    challenge_id: str | None = None,
     harness: str = "mock",
 ) -> Path:
-    root = attempt_root(attempt_uuid, challenge_id)
+    cid = challenge_id or default_challenge_id()
+    if not cid:
+        raise ValueError("No creative challenge available")
+    root = attempt_root(attempt_uuid, cid)
     project = root / "project"
     for rel in ("project", "logs", "build", "evidence", "media", "session"):
         (root / rel).mkdir(parents=True, exist_ok=True)
@@ -40,26 +41,30 @@ def provision_attempt_workspace(
         dest_skills = root / ".opencode" / "skills"
         shutil.copytree(OPENCODE_SKILLS, dest_skills, dirs_exist_ok=True)
 
-    if CHALLENGE_PROMPT.is_file():
-        shutil.copy2(CHALLENGE_PROMPT, project / "BRIEF.md")
+    ch = get_challenge(cid)
+    if ch and ch.prompt_path.is_file():
+        shutil.copy2(ch.prompt_path, project / "BRIEF.md")
 
     manifest = {
         "attempt_uuid": attempt_uuid,
-        "challenge_id": challenge_id,
+        "challenge_id": cid,
         "model_name": model_name,
         "harness": harness,
         "created_at": datetime.now(UTC).isoformat(),
         "opencode_template": str(OPENCODE_TEMPLATE.name),
     }
-    policy = playwright_policy_dict()
-    policy_payload = {
-        **policy,
-        "env_for_worker": playwright_env_for_workspace(),
-    }
+    pw_policy = playwright_policy_dict()
+    pw_payload = {**pw_policy, "env_for_worker": playwright_env_for_workspace()}
     (root / "evidence" / "playwright-policy.json").write_text(
-        json.dumps(policy_payload, indent=2), encoding="utf-8"
+        json.dumps(pw_payload, indent=2), encoding="utf-8"
     )
-    manifest["playwright_mode"] = policy["mode"]
+    oc_policy = opencode_policy_dict()
+    oc_payload = {**oc_policy, "env_for_worker": opencode_env_for_workspace()}
+    (root / "evidence" / "opencode-policy.json").write_text(
+        json.dumps(oc_payload, indent=2), encoding="utf-8"
+    )
+    manifest["playwright_mode"] = pw_policy["mode"]
+    manifest["opencode_mode"] = oc_policy["mode"]
     (root / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (root / "logs" / "events.jsonl").touch()
     return root

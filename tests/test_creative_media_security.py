@@ -80,7 +80,10 @@ async def test_media_serve_and_traverse(client, tmp_path, monkeypatch):
     # Inject agent screenshot artifact
     from benchbase.creative.workspace import attempt_root
 
-    media = attempt_root(uuid) / "media"
+    listed = await client.get("/api/creative/attempts?limit=5")
+    row = next(r for r in listed.json() if r["attempt_uuid"] == uuid)
+    challenge_id = row.get("challenge_id") or "volcano-skunk-v1"
+    media = attempt_root(uuid, challenge_id) / "media"
     media.mkdir(parents=True, exist_ok=True)
     (media / "preview.png").write_bytes(b"\x89PNG\r\n\x1a\n")
 

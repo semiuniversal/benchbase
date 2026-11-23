@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from benchbase.config import Settings, load_settings, save_settings
+from benchbase.creative.opencode_policy import normalize_opencode_mode
 from benchbase.creative.playwright_policy import normalize_playwright_mode
 
 router = APIRouter()
@@ -29,6 +30,9 @@ class SettingsOut(BaseModel):
     creative_playwright_mode: str = "off"
     creative_playwright_executable: str | None = None
     creative_playwright_browsers_path: str | None = None
+    creative_opencode_mode: str = "off"
+    creative_opencode_executable: str | None = None
+    creative_opencode_prefix: str | None = None
 
 
 class SettingsUpdate(BaseModel):
@@ -84,7 +88,7 @@ class SettingsUpdate(BaseModel):
     )
     creative_arena_enabled: bool | None = Field(
         default=None,
-        description="Enable Creative Arena routes and UI (mock harness until WP8).",
+        description="Enable Creative Arena routes and UI (model attempts, gallery, previews).",
     )
     creative_playwright_mode: str | None = Field(
         default=None,
@@ -97,6 +101,18 @@ class SettingsUpdate(BaseModel):
     creative_playwright_browsers_path: str | None = Field(
         default=None,
         description="PLAYWRIGHT_BROWSERS_PATH when use_existing.",
+    )
+    creative_opencode_mode: str | None = Field(
+        default=None,
+        description="OpenCode harness: off | use_existing | install_managed (ADR-006).",
+    )
+    creative_opencode_executable: str | None = Field(
+        default=None,
+        description="opencode binary path when use_existing.",
+    )
+    creative_opencode_prefix: str | None = Field(
+        default=None,
+        description="Isolated npm prefix for install_managed.",
     )
 
 
@@ -124,7 +140,17 @@ def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
         update_data["creative_playwright_mode"] = normalize_playwright_mode(
             str(raw_mode) if raw_mode is not None else None
         )
-    for key in ("creative_playwright_executable", "creative_playwright_browsers_path"):
+    if "creative_opencode_mode" in update_data:
+        raw = update_data.get("creative_opencode_mode")
+        update_data["creative_opencode_mode"] = normalize_opencode_mode(
+            str(raw) if raw is not None else None
+        )
+    for key in (
+        "creative_playwright_executable",
+        "creative_playwright_browsers_path",
+        "creative_opencode_executable",
+        "creative_opencode_prefix",
+    ):
         if key in update_data:
             val = update_data.get(key)
             update_data[key] = str(val).strip() if val and str(val).strip() else None
@@ -149,6 +175,9 @@ def settings_to_out(settings: Settings) -> SettingsOut:
         creative_playwright_mode=settings.creative_playwright_mode,
         creative_playwright_executable=settings.creative_playwright_executable,
         creative_playwright_browsers_path=settings.creative_playwright_browsers_path,
+        creative_opencode_mode=settings.creative_opencode_mode,
+        creative_opencode_executable=settings.creative_opencode_executable,
+        creative_opencode_prefix=settings.creative_opencode_prefix,
     )
 
 
@@ -247,3 +276,67 @@ async def restart_litellm_route(
     if isinstance(probe, dict):
         note_probe(probe)
     return result
+
+
+@router.get(
+    "/creative-playwright-recipes",
+    operation_id="get_creative_playwright_recipes",
+    summary="Playwright install copy-paste recipes",
+    description=(
+        "Step-by-step shell commands for owner-managed Playwright/Chromium install "
+        "(ADR-011). Does not run checks."
+    ),
+)
+async def creative_playwright_recipes(
+    mode: str | None = Query(
+        default=None,
+        description="off | use_existing | install_managed; default from saved settings",
+    ),
+):
+    from benchbase.creative.playwright_check import install_recipes
+
+    settings = load_settings()
+    use_mode = mode if mode is not None else settings.creative_playwright_mode
+    return install_recipes(normalize_playwright_mode(use_mode))
+
+
+@router.post(
+    "/creative-playwright-check",
+    operation_id="check_creative_playwright",
+    summary="Playwright + Chromium presence check",
+    description=(
+        "Runs stepwise presence checks on this BenchBase process host (worker host "
+        "if attempts execute elsewhere — run CLI there too). Returns qualified when "
+        "all required steps pass for the selected mode."
+    ),
+)
+async def creative_playwright_check():
+    from benchbase.creative.playwright_check import run_presence_check
+
+    return run_presence_check(load_settings())
+
+
+@router.get(
+    "/creative-opencode-recipes",
+    operation_id="get_creative_opencode_recipes",
+    summary="OpenCode install copy-paste recipes",
+)
+async def creative_opencode_recipes(
+    mode: str | None = Query(default=None),
+):
+    from benchbase.creative.opencode_check import install_recipes
+
+    settings = load_settings()
+    use_mode = mode if mode is not None else settings.creative_opencode_mode
+    return install_recipes(normalize_opencode_mode(use_mode))
+
+
+@router.post(
+    "/creative-opencode-check",
+    operation_id="check_creative_opencode",
+    summary="OpenCode presence check",
+)
+async def creative_opencode_check():
+    from benchbase.creative.opencode_check import run_presence_check
+
+    return run_presence_check(load_settings())

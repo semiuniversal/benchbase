@@ -1,1 +1,1 @@
-"""Creative Arena execution (vNext WP7–WP8)."""
+"""Creative Arena execution (attempt workspaces, mock/live harness)."""

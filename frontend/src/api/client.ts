@@ -185,6 +185,40 @@ export interface AppSettings {
   creative_playwright_mode?: string;
   creative_playwright_executable?: string | null;
   creative_playwright_browsers_path?: string | null;
+  creative_opencode_mode?: string;
+  creative_opencode_executable?: string | null;
+  creative_opencode_prefix?: string | null;
+}
+
+export interface CreativePlaywrightCheckResult {
+  mode: string;
+  qualified: boolean;
+  checked_at: string;
+  host?: {
+    hostname?: string;
+    platform?: string;
+    cwd?: string;
+    browsers_path_checked?: string;
+    note?: string;
+  };
+  steps?: Array<{
+    id: string;
+    title: string;
+    status: "pass" | "fail" | "skip" | "pending";
+    detail: string;
+    install_commands?: string[];
+    verify_commands?: string[];
+  }>;
+  suggested_settings?: Partial<AppSettings>;
+  recipes?: Record<string, unknown>;
+}
+
+export interface CreativePlaywrightRecipes {
+  mode: string;
+  host_note?: string;
+  environment?: string[];
+  steps_help?: Array<{ id: string; title: string; commands: string[] }>;
+  message?: string;
 }
 
 export interface LiteLLMRestartResult {
@@ -668,5 +702,23 @@ export const api = {
         method: "POST",
       });
     },
+    creativePlaywrightRecipes: (mode?: string) => {
+      const q = mode ? `?mode=${encodeURIComponent(mode)}` : "";
+      return request<CreativePlaywrightRecipes>(`/settings/creative-playwright-recipes${q}`);
+    },
+    creativePlaywrightCheck: () =>
+      request<CreativePlaywrightCheckResult>("/settings/creative-playwright-check", {
+        method: "POST",
+      }),
+    creativeOpencodeRecipes: (mode?: string) => {
+      const q = mode ? `?mode=${encodeURIComponent(mode)}` : "";
+      return request<CreativePlaywrightRecipes & { pinned_version?: string }>(
+        `/settings/creative-opencode-recipes${q}`,
+      );
+    },
+    creativeOpencodeCheck: () =>
+      request<CreativePlaywrightCheckResult>("/settings/creative-opencode-check", {
+        method: "POST",
+      }),
   },
 };
