@@ -25,6 +25,7 @@
 | [plans/WP6-evaluator-adapters.md](plans/WP6-evaluator-adapters.md) | Adapter framework |
 | [plans/WP7-creative-execution-foundation.md](plans/WP7-creative-execution-foundation.md) | Worker, OpenCode, mock harness |
 | [plans/WP8-creative-arena-product.md](plans/WP8-creative-arena-product.md) | Volcano challenge, gallery, source view |
+| [plans/CREATIVE_INTERACTIVE_MVP.md](plans/CREATIVE_INTERACTIVE_MVP.md) | **B0:** host OpenCode — provision, preview, interactive handoff |
 | [plans/WP9-integration-sharing.md](plans/WP9-integration-sharing.md) | Provider-neutral, export/import |
 
 ## Branch policy
