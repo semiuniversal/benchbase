@@ -1,13 +1,13 @@
 ---
 name: Creative Browser Check
-description: Headless browser smoke test and screenshot for volcano creative attempts (OpenCode Playwright)
+description: Browser smoke test and screenshot for volcano attempts (prefer OpenCode browser harness; Playwright optional)
 metadata:
   opencode/autoinvoke: false
 ---
 
 ## When to use
 
-After `npm run build` or when validating canvas + sliders in a real browser. Requires OpenCode Playwright or MCP browser tools allowed in `opencode.jsonc`, and BenchBase Settings `creative_playwright_mode` not `off`.
+After `npm run build` or when validating canvas + sliders. **Preferred:** OpenCode **browser harness** enabled on the instance (`browser_*` in `opencode.jsonc`). Legacy: Playwright/MCP if configured; BenchBase `creative_playwright_mode` is optional.
 
 ## Workflow
 
@@ -20,7 +20,7 @@ After `npm run build` or when validating canvas + sliders in a real browser. Req
 
 ## BenchBase policy
 
-Browser binary paths come from the attempt workspace `evidence/playwright-policy.json` (copied from owner Settings). If mode is `off`, skip this skill — BenchBase reviewer preview still works via iframe.
+Configure browser tools in OpenCode; see `evidence/playwright-policy.json` only if using legacy Playwright. BenchBase reviewer preview still works via iframe without any agent browser.
 
 ## Permissions
 

@@ -10,7 +10,7 @@
 | Harness | Mock default; `opencode` returns 501 on API | Live driver + worker process |
 | Execution host | FastAPI in-process (mock only; documented) | `benchbase creative-worker` |
 | Preview (reviewer) | Static serve + iframe 16:10 ([ADR-011](decisions/ADR-011-creative-preview-headless.md)) | Unchanged |
-| Preview (agent) | OpenCode Playwright → `media/preview.png` (Settings-driven) | Live OpenCode |
+| Preview (agent) | OpenCode **browser harness** → `media/preview.png` (instance config; ADR-013). Optional Playwright via Settings | Live OpenCode |
 | Dashboard | D2 `creative.*` when flag on + review UI | Unchanged |
 | WP8 acceptance gate | Mock §11.9 subset tests | Owner short live test |
 

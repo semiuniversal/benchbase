@@ -19,3 +19,4 @@ Creative Arena needs interactive review of retained apps and optional agent-driv
 - **Positive:** Portable self-host; gallery can show real agent screenshots; interactive preview stays simple.
 - **Negative:** Without Playwright configured, agents skip browser checks (degraded validation); owner must opt in to managed install.
 - **Follow-up:** Phase B live OpenCode worker image may document optional `playwright install chromium`.
+- **Amendment (2026-11-23):** For **agent** browser validation, prefer OpenCode **browser harness** over Playwright/MCP where possible ([ADR-013](ADR-013-opencode-browser-harness.md)). BenchBase Playwright Settings remain optional; reviewer iframe rule unchanged.

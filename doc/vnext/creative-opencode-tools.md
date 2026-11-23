@@ -9,10 +9,13 @@ BenchBase vNext uses **OpenCode only** as the creative harness (spec §11.1). Zo
 | Edit project files | Workspace file tools | `action: edit`, resource `project/**` → `allow` | Sandboxed attempt dir only |
 | Install / build | Terminal (`npm`, `vite`) | `action: shell`, allowlist `npm *`, `npx *`, deny `git push *` | Worker container, no host socket |
 | Read-only inspection | Read files | `action: read`, `project/**` → `allow` | UI source viewer (existing) |
-| Browser / visual check | Playwright headless (agent only) | OpenCode **skill** `creative-browser-check` or MCP `mcp_playwright_*` | Worker / OpenCode; paths from Settings |
-| Screenshots | Playwright capture | `media/preview.png` + `logs/browser-check.txt` | Agent during attempt; gallery reads PNG only |
+| Browser / visual check | OpenCode **browser harness** (preferred) | `browser_*` in `opencode.jsonc`; optional skill `creative-browser-check` | Operator OpenCode config ([ADR-013](decisions/ADR-013-opencode-browser-harness.md)) |
+| Legacy / optional | Playwright headless or MCP | `mcp_playwright_*`, BenchBase `creative_playwright_mode` | Not required for B0 interactive |
+| Screenshots | Browser harness or Playwright | `media/preview.png` + `logs/browser-check.txt` | Agent during attempt; gallery reads PNG only |
 
-Playwright policy is configured in BenchBase **Settings** (`creative_playwright_mode`). Reviewers use the **iframe** static preview, not headless Chromium. Re-authorize ZooCode browser habits as:
+**Preferred:** configure OpenCode **browser harness** on the execution host (token-efficient; works well on remote servers). BenchBase **Settings** Playwright wizards are optional legacy helpers, not the default path.
+
+Reviewers use the **iframe** static preview, not agent browser tools. Re-authorize ZooCode browser habits as:
 
 1. An OpenCode **skill** definition (documented tool IDs + permission rules), or  
 2. An MCP server with scoped `tool.use` rules (`mcp_playwright_*` → `ask` / `allow` in sandbox).
@@ -61,5 +64,5 @@ See spec §11.5. Implemented in `benchbase.creative.workspace.provision_attempt_
 ## Open questions (owner)
 
 - Exact OpenCode version pin for revenant worker image  
-- Whether Playwright runs inside worker via MCP or bundled skill  
+- Browser harness vs legacy Playwright on owner instances ([ADR-013](decisions/ADR-013-opencode-browser-harness.md))  
 - Kasm is not a BenchBase dependency (ADR-011); optional owner tooling only

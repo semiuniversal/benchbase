@@ -14,7 +14,7 @@ BenchBase **must**:
 3. **Offer a restartable preview surface** — reviewer can reload the app while files on disk evolve
 4. **Hand off execution to OpenCode** — model endpoint, env, cwd, and automation artifacts; **no requirement** that BenchBase embed the agent chat
 
-The **operator** installs OpenCode and (optionally) Playwright on the **execution host** (Profile B). They run OpenCode **interactively**, guide the agent, and intervene when it stalls. Autonomous “fire and forget” harness runs are **out of scope** for this MVP.
+The **operator** installs OpenCode on the **execution host** (Profile B) and configures **browser harness** inside OpenCode ([ADR-013](../decisions/ADR-013-opencode-browser-harness.md)). Playwright via BenchBase Settings is optional legacy, not required. They run OpenCode **interactively**, guide the agent, and intervene when it stalls. Autonomous “fire and forget” harness runs are **out of scope** for this MVP.
 
 ## Fit vs current tree
 
@@ -41,7 +41,7 @@ flowchart LR
   end
   subgraph tierB [Operator host Profile B]
     OC[OpenCode TUI / CLI]
-    PW[Playwright optional]
+    BH[OpenCode browser harness]
     Dev[npm run dev optional]
   end
   UI --> API
@@ -50,7 +50,7 @@ flowchart LR
   UI -->|bootstrap command| OC
   OC --> Store
   OC --> Dev
-  PW --> Store
+  BH --> Store
   Prev -->|iframe| UI
 ```
 
@@ -86,7 +86,7 @@ Require qualified OpenCode on host (existing presence check); **remove HTTP 501*
 ### W2 — Creative Arena “Run OpenCode” panel
 
 - Show bootstrap command (copy), workspace path, link to preview tab
-- Short checklist: OpenCode check green, Playwright optional
+- Short checklist: OpenCode check green; browser harness configured in OpenCode (not BenchBase)
 - “Mark complete” / “Abandon” → finalize scorecard from disk state (events optional)
 - Transcript tab: tail `logs/events.jsonl` if present; else pointer to OpenCode session logs when we discover path
 
@@ -125,7 +125,7 @@ If OpenCode can append to `logs/events.jsonl` or BenchBase watches `project/` mt
 - Embedded OpenCode chat in BenchBase UI
 - Unattended multi-hour runs without operator
 - Kasm / remote desktop
-- Automatic Playwright capture without operator approving tool use in OpenCode
+- BenchBase-managed browser harness install (use OpenCode instance config)
 
 ## Relationship to ROADMAP horizons
 
