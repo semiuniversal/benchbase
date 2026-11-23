@@ -220,6 +220,10 @@ export interface CreativePlaywrightRecipes {
   environment?: string[];
   steps_help?: Array<{ id: string; title: string; commands: string[] }>;
   message?: string;
+  latest_version?: string;
+  install_target?: string;
+  minimum_tested_version?: string;
+  pinned_version?: string;
 }
 
 export interface LiteLLMRestartResult {
@@ -741,9 +745,7 @@ export const api = {
       }>("/settings/creative-opencode-detect"),
     creativeOpencodeRecipes: (mode?: string) => {
       const q = mode ? `?mode=${encodeURIComponent(mode)}` : "";
-      return request<CreativePlaywrightRecipes & { pinned_version?: string }>(
-        `/settings/creative-opencode-recipes${q}`,
-      );
+      return request<CreativePlaywrightRecipes>(`/settings/creative-opencode-recipes${q}`);
     },
     creativeOpencodeCheck: () =>
       request<CreativePlaywrightCheckResult>("/settings/creative-opencode-check", {
