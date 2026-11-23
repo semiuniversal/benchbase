@@ -702,6 +702,23 @@ export const api = {
         method: "POST",
       });
     },
+    creativeStackScan: () =>
+      request<{
+        hostname?: string;
+        findings?: Array<{ id: string; label: string; found: boolean; detail: string }>;
+        auto_fill?: Partial<AppSettings>;
+        suggestions?: Array<{ field: string; value: string; reason: string }>;
+        note?: string;
+      }>("/settings/creative-stack-scan"),
+    creativePlaywrightDetect: () =>
+      request<{
+        creative_playwright_browsers_path: string | null;
+        creative_playwright_executable: string | null;
+        hostname?: string;
+        checked_locations?: string[];
+        chromium_binary?: string | null;
+        note?: string;
+      }>("/settings/creative-playwright-detect"),
     creativePlaywrightRecipes: (mode?: string) => {
       const q = mode ? `?mode=${encodeURIComponent(mode)}` : "";
       return request<CreativePlaywrightRecipes>(`/settings/creative-playwright-recipes${q}`);

@@ -119,6 +119,60 @@ def _cli_version() -> tuple[bool, str]:
     return False, "No `playwright` on PATH and `python -m playwright` failed"
 
 
+def discover_playwright_paths(settings: Settings | None = None) -> dict[str, Any]:
+    """Lightweight scan for Playwright browser cache + Chromium binary (no launch)."""
+    s = settings or load_settings()
+    checked: list[str] = []
+    browser_roots: list[Path] = []
+    if s.creative_playwright_browsers_path:
+        browser_roots.append(Path(s.creative_playwright_browsers_path).expanduser())
+    env = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
+    if env:
+        browser_roots.append(Path(env).expanduser())
+    default = _default_browsers_path()
+    if default not in browser_roots:
+        browser_roots.append(default)
+
+    browsers_path: str | None = None
+    executable: str | None = None
+    chrome_hit: Path | None = None
+    for root in browser_roots:
+        checked.append(str(root))
+        if not root.is_dir():
+            continue
+        hit = _find_chromium_under(root)
+        if hit:
+            chrome_hit = hit
+            browsers_path = str(root.resolve())
+            executable = str(hit.resolve())
+            break
+
+    if not executable:
+        for name in (
+            "chromium",
+            "chromium-browser",
+            "google-chrome",
+            "google-chrome-stable",
+            "chrome",
+        ):
+            found = shutil.which(name)
+            if found:
+                executable = found
+                break
+
+    return {
+        "creative_playwright_browsers_path": browsers_path,
+        "creative_playwright_executable": executable,
+        "hostname": _hostname(),
+        "checked_locations": checked,
+        "chromium_binary": str(chrome_hit) if chrome_hit else None,
+        "note": (
+            "Detection runs on the BenchBase API/worker process host. "
+            "If Creative runs on another machine, run creative-playwright-check there."
+        ),
+    }
+
+
 def _executable_check(path: str | None) -> tuple[bool, str]:
     if not path:
         return False, "No executable path configured"
@@ -248,11 +302,13 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
     mode = normalize_playwright_mode(s.creative_playwright_mode)
     recipes = install_recipes(mode if mode != "off" else "install_managed")
     steps: list[dict[str, Any]] = []
-    suggested: dict[str, str] = {}
-
+    discovered = discover_playwright_paths(s)
+    suggested: dict[str, str] = {
+        k: v
+        for k, v in discovered.items()
+        if k.startswith("creative_") and isinstance(v, str) and v
+    }
     browsers_root = _resolve_browsers_path(s)
-    if browsers_root.is_dir():
-        suggested["creative_playwright_browsers_path"] = str(browsers_root.resolve())
 
     if mode == "off":
         return {
@@ -338,6 +394,7 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
     )
     if ch_ok and chromium_path:
         suggested["creative_playwright_browsers_path"] = str(browsers_root.resolve())
+        suggested["creative_playwright_executable"] = str(chromium_path.resolve())
 
     launch_ok = False
     launch_detail = "skipped (fix package and browser files first)"

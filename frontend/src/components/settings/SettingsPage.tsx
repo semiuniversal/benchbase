@@ -24,6 +24,7 @@ import { api, type AppSettings, type SettingsUpdatePayload } from "../../api/cli
 import { ConfirmDangerDialog } from "../ConfirmDangerDialog";
 import { CreativeOpenCodeSetup } from "./CreativeOpenCodeSetup";
 import { CreativePlaywrightSetup } from "./CreativePlaywrightSetup";
+import { CreativeStackScan } from "./CreativeStackScan";
 
 function buildSettingsPayload(
   form: Partial<AppSettings>,
@@ -330,6 +331,11 @@ export function SettingsPage() {
           />
           {form.creative_arena_enabled ? (
             <Stack gap="xs" mt="xs">
+              <CreativeStackScan
+                enabled={Boolean(form.creative_arena_enabled)}
+                form={form}
+                onApply={(patch) => setForm({ ...form, ...patch })}
+              />
               <Select
                 label="Agent browser (Playwright)"
                 description="OpenCode agents may use headless Chromium during attempts. Reviewers always use the iframe static preview."
@@ -347,18 +353,21 @@ export function SettingsPage() {
                   <code>media/preview.png</code>. Interactive preview from retained source still works.
                 </Alert>
               ) : null}
-              {(form.creative_playwright_mode ?? "off") === "use_existing" ? (
+              {(form.creative_playwright_mode ?? "off") === "use_existing" ||
+              (form.creative_playwright_mode ?? "off") === "install_managed" ? (
                 <>
                   <TextInput
-                    label="Chromium executable (optional)"
-                    placeholder="/path/to/chromium"
+                    label="Chromium executable"
+                    description="Auto-detected when possible. Override only if the worker host differs from this server."
+                    placeholder="Filled by host scan when Chromium is found"
                     value={form.creative_playwright_executable ?? ""}
                     onChange={(e) =>
                       setForm({ ...form, creative_playwright_executable: e.currentTarget.value || null })
                     }
                   />
                   <TextInput
-                    label="PLAYWRIGHT_BROWSERS_PATH (optional)"
+                    label="PLAYWRIGHT_BROWSERS_PATH"
+                    description="Usually ~/.cache/ms-playwright — we scan and fill this for you."
                     value={form.creative_playwright_browsers_path ?? ""}
                     onChange={(e) =>
                       setForm({ ...form, creative_playwright_browsers_path: e.currentTarget.value || null })

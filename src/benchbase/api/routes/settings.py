@@ -300,6 +300,37 @@ async def creative_playwright_recipes(
     return install_recipes(normalize_playwright_mode(use_mode))
 
 
+@router.get(
+    "/creative-playwright-detect",
+    operation_id="detect_creative_playwright_paths",
+    summary="Auto-detect Playwright browsers path and Chromium binary",
+    description=(
+        "Scans PLAYWRIGHT_BROWSERS_PATH, ~/.cache/ms-playwright, and common chromium "
+        "binaries on this host. Used to pre-fill Settings; override only when the worker "
+        "differs from the API container."
+    ),
+)
+async def creative_playwright_detect():
+    from benchbase.creative.playwright_check import discover_playwright_paths
+
+    return discover_playwright_paths(load_settings())
+
+
+@router.get(
+    "/creative-stack-scan",
+    operation_id="scan_creative_stack",
+    summary="Scan host for Playwright, Chromium, and OpenCode",
+    description=(
+        "Runs automatically-friendly discovery for owners who may already have tools "
+        "installed. Returns paths to pre-fill Settings and optional mode suggestions."
+    ),
+)
+async def creative_stack_scan():
+    from benchbase.creative.stack_scan import scan_creative_stack
+
+    return scan_creative_stack(load_settings())
+
+
 @router.post(
     "/creative-playwright-check",
     operation_id="check_creative_playwright",
