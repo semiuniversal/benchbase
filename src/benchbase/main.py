@@ -97,9 +97,21 @@ async def lifespan(app: FastAPI):
         await stack.enter_async_context(mcp.session_manager.run())
         reset_all_run_tracking()
         await init_db()
+        from sqlalchemy import select
+
+        from benchbase.creative.preview_registry import ensure_bootstrapped, reconcile_from_workspaces
+        from benchbase.db.models import CreativeAttempt
+
+        ensure_bootstrapped()
         factory = get_session_factory()
         async with factory() as db:
             await ensure_control_models(db)
+            rows = (
+                await db.execute(
+                    select(CreativeAttempt.attempt_uuid, CreativeAttempt.workspace_path)
+                )
+            ).all()
+            reconcile_from_workspaces([(uuid, ws) for uuid, ws in rows])
             await db.commit()
             status = await get_scorer_status_map(db)
             needs = any(v == "unknown" for k, v in status.items() if k != "speed")

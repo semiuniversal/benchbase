@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +19,12 @@ from sse_starlette.sse import EventSourceResponse
 
 from benchbase.config import load_settings
 from benchbase.creative.attempt_tasks import cancel_attempt, execute_mock_attempt, terminal_event
+from benchbase.creative.preview_registry import (
+    DEFAULT_STANDALONE_PORT,
+    DEFAULT_VIEWPORT,
+    ensure_bootstrapped,
+    register_project,
+)
 from benchbase.creative.events import replay, stream_events
 from benchbase.creative.scorecard import build_scorecard
 from benchbase.creative.worker import PREVIEW_CSP, validate_workspace_path
@@ -158,6 +164,29 @@ async def _get_attempt(db: AsyncSession, attempt_uuid: str) -> CreativeAttempt:
     if not attempt or not attempt.workspace_path:
         raise HTTPException(404, "Attempt not found")
     return attempt
+
+
+def _project_root(attempt: CreativeAttempt) -> Path:
+    ensure_bootstrapped()
+    root = Path(attempt.workspace_path) / "project"
+    if not root.is_dir():
+        raise HTTPException(404, "No project")
+    register_project(attempt.attempt_uuid, root)
+    return root
+
+
+def _preview_urls(attempt_uuid: str) -> dict:
+    base = f"/api/creative/attempts/{attempt_uuid}/preview"
+    return {
+        "app_url": f"{base}/",
+        "window_url": f"{base}/window",
+        "viewport": DEFAULT_VIEWPORT,
+        "standalone": {
+            "command": f"benchbase creative-preview --attempt {attempt_uuid}",
+            "default_host": "127.0.0.1",
+            "default_port": DEFAULT_STANDALONE_PORT,
+        },
+    }
 
 
 @router.get("/challenges")
@@ -370,13 +399,45 @@ async def read_source_file(attempt_uuid: str, file_path: str, db: AsyncSession =
     }
 
 
+@router.get("/attempts/{attempt_uuid}/preview/urls")
+async def preview_urls(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    await _get_attempt(db, attempt_uuid)
+    return _preview_urls(attempt_uuid)
+
+
+@router.get("/attempts/{attempt_uuid}/preview/window")
+async def preview_window(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    attempt = await _get_attempt(db, attempt_uuid)
+    _project_root(attempt)
+    app_src = f"/api/creative/attempts/{attempt_uuid}/preview/"
+    html = f"""<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<title>Creative preview {attempt_uuid[:8]}</title>
+<style>html,body{{margin:0;height:100%;background:#0f172a}}iframe{{border:0;width:100%;height:100%}}</style>
+</head><body>
+<iframe title="app" src="{app_src}" sandbox="allow-scripts allow-same-origin"></iframe>
+</body></html>"""
+    return HTMLResponse(
+        html,
+        headers={
+            "Content-Security-Policy": "default-src 'none'; frame-src 'self'; style-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.get("/attempts/{attempt_uuid}/preview")
 @router.get("/attempts/{attempt_uuid}/preview/")
 async def preview_index(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
-    root = Path(attempt.workspace_path) / "project"
+    root = _project_root(attempt)
     index = root / "index.html"
     if not index.is_file():
         raise HTTPException(404, "No preview yet")
@@ -416,7 +477,7 @@ async def preview_asset(
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
-    root = Path(attempt.workspace_path) / "project"
+    root = _project_root(attempt)
     target = validate_workspace_path(root, asset_path)
     if target is None or not target.is_file():
         raise HTTPException(404, "Not found")

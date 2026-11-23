@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { buildModelMaps, ModelDot, modelColor } from "../models/ModelColor";
+import { CreativePreviewPanel } from "./CreativePreviewPanel";
 import { CreativeSourceViewer } from "./CreativeSourceViewer";
 
 type CreativeEvent = {
@@ -302,8 +303,19 @@ export function CreativeArenaPage() {
   }
 
   const challenge = challenges.data?.find((c) => c.id === challengeId);
-  const previewUrl = attemptUuid ? `/api/creative/attempts/${attemptUuid}/preview/` : null;
-  const canPreview = Boolean(attemptDetail.data?.preview_ready && previewUrl);
+  const previewUrls = useQuery({
+    queryKey: ["creative-preview-urls", attemptUuid],
+    queryFn: () =>
+      creativeFetch<{
+        app_url: string;
+        window_url: string;
+        standalone?: { command?: string };
+      }>(`/attempts/${attemptUuid}/preview/urls`),
+    enabled: Boolean(attemptUuid),
+  });
+  const appUrl = previewUrls.data?.app_url ?? null;
+  const windowUrl = previewUrls.data?.window_url ?? null;
+  const canPreview = Boolean(attemptDetail.data?.preview_ready && appUrl);
   const sc = attemptDetail.data?.scorecard ?? {};
 
   return (
@@ -424,40 +436,14 @@ export function CreativeArenaPage() {
                 ]}
               />
 
-              {detailTab === "preview" && (
-                <Stack gap="sm">
-                  <Group>
-                    <Button
-                      variant="light"
-                      disabled={!canPreview}
-                      component="a"
-                      href={previewUrl ?? undefined}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Open in new tab
-                    </Button>
-                    <Button
-                      variant="subtle"
-                      component="a"
-                      href={attemptUuid ? `/api/creative/attempts/${attemptUuid}/download` : undefined}
-                    >
-                      Download project
-                    </Button>
-                  </Group>
-                  {canPreview ? (
-                    <iframe
-                      title="preview"
-                      src={previewUrl!}
-                      sandbox="allow-scripts allow-same-origin"
-                      style={{ width: "100%", height: 420, border: "1px solid var(--mantine-color-default-border)" }}
-                    />
-                  ) : (
-                    <Text size="sm" c="dimmed">
-                      Preview not ready yet.
-                    </Text>
-                  )}
-                </Stack>
+              {detailTab === "preview" && attemptUuid && (
+                <CreativePreviewPanel
+                  attemptUuid={attemptUuid}
+                  appUrl={appUrl ?? ""}
+                  windowUrl={windowUrl ?? ""}
+                  canPreview={canPreview}
+                  standaloneCommand={previewUrls.data?.standalone?.command}
+                />
               )}
 
               {detailTab === "source" && (

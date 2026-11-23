@@ -160,6 +160,52 @@ def version():
     typer.echo(f"benchbase {__version__}")
 
 
+@app.command("creative-preview")
+def creative_preview(
+    attempt: str | None = typer.Option(
+        None, "--attempt", help="Creative attempt UUID (project = workspace/project)"
+    ),
+    project: Path | None = typer.Option(
+        None, "--project", help="Serve this directory directly (must contain index.html)",
+    ),
+    host: str = typer.Option("127.0.0.1", help="Bind host"),
+    port: int = typer.Option(18765, help="Bind port"),
+):
+    """Persistent static server for one creative project (retained files on disk)."""
+    import asyncio
+
+    from benchbase.creative.preview_standalone import resolve_project_for_attempt, serve_project
+    from benchbase.db.session import init_db
+
+    async def _root() -> Path:
+        await init_db()
+        if project is not None:
+            return project.resolve()
+        if attempt:
+            return await resolve_project_for_attempt(attempt)
+        raise typer.BadParameter("Specify --attempt or --project")
+
+    try:
+        root = asyncio.run(_root())
+    except (FileNotFoundError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
+
+    index = root / "index.html"
+    if not index.is_file():
+        console.print(f"[yellow]Warning: no index.html in {root}[/yellow]")
+
+    httpd = serve_project(root, host=host, port=port)
+    url = f"http://{host}:{port}/"
+    console.print(f"[green]Serving[/green] {root}")
+    console.print(f"Open [link={url}]{url}[/link] (Ctrl+C to stop)")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        console.print("[dim]Stopped.[/dim]")
+        httpd.shutdown()
+
+
 @app.command("creative-worker")
 def creative_worker(
     interval: float = typer.Option(2.0, help="Poll interval for pending attempts (seconds)"),
