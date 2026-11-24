@@ -69,6 +69,24 @@ function statusColor(status: string) {
   return "gray";
 }
 
+/** Match server `infer_quant_label` (base_model.py) when DB field is empty. */
+function modelQuantLabel(m: ModelRecord): string {
+  const explicit = m.quantization?.trim();
+  if (explicit) return explicit;
+  const hay = m.name.toLowerCase();
+  if (/fp16|bf16|f16/.test(hay)) return "fp16";
+  if (/q8|int8/.test(hay)) return "q8";
+  if (/q6/.test(hay)) return "q6";
+  if (/q5/.test(hay)) return "q5";
+  if (/nvfp4|fp4/.test(hay)) return "fp4";
+  if (/q4|int4|autoround/.test(hay)) return "q4";
+  if (/q3/.test(hay)) return "q3";
+  if (/q2/.test(hay)) return "q2";
+  return "(unknown)";
+}
+
+const QUANT_FILTER_ORDER = ["fp16", "q8", "q6", "q5", "fp4", "q4", "q3", "q2", "(unknown)"];
+
 function overallSummary(entry: ScorecardEntry | undefined): string {
   if (!entry || (entry.overall_rank == null && entry.borda_score <= 0)) return "—";
   const ordinal =
@@ -632,6 +650,7 @@ export function ModelsPage() {
   const [showUnreachable, setShowUnreachable] = useState(false);
   const [colorFilter, setColorFilter] = useState<string[]>([]);
   const [familyFilter, setFamilyFilter] = useState<string[]>([]);
+  const [quantFilter, setQuantFilter] = useState<string[]>([]);
   const [contextRange, setContextRange] = useState<[number, number]>([0, 0]);
   const [sortBySpeed, setSortBySpeed] = useState(false);
   const focusId = searchParams.get("model_id");
@@ -735,6 +754,23 @@ export function ModelsPage() {
     );
   }, [models.data]);
 
+  const quantOptions = useMemo(() => {
+    const labels = new Set<string>();
+    for (const m of models.data ?? []) {
+      labels.add(modelQuantLabel(m));
+    }
+    const rank = (label: string) => {
+      const i = QUANT_FILTER_ORDER.indexOf(label);
+      return i >= 0 ? i : QUANT_FILTER_ORDER.length;
+    };
+    return Array.from(labels).sort((a, b) => {
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      return a.localeCompare(b, undefined, { sensitivity: "base" });
+    });
+  }, [models.data]);
+
   const colorOptions = useMemo(
     () =>
       MODEL_COLOR_PALETTE.map((c) => ({
@@ -769,6 +805,9 @@ export function ModelsPage() {
       if (familyFilter.length > 0 && !familyFilter.includes(family)) {
         return false;
       }
+      if (quantFilter.length > 0 && !quantFilter.includes(modelQuantLabel(m))) {
+        return false;
+      }
       if (contextFilterActive) {
         if (m.context_window == null) return false;
         if (m.context_window < contextRange[0] || m.context_window > contextRange[1]) {
@@ -779,6 +818,7 @@ export function ModelsPage() {
       return (
         m.name.toLowerCase().includes(needle) ||
         (m.base_model ?? "").toLowerCase().includes(needle) ||
+        modelQuantLabel(m).toLowerCase().includes(needle) ||
         (m.notes ?? "").toLowerCase().includes(needle)
       );
     });
@@ -805,6 +845,7 @@ export function ModelsPage() {
     showUnreachable,
     colorFilter,
     familyFilter,
+    quantFilter,
     contextFilterActive,
     contextRange,
     sortBySpeed,
@@ -870,7 +911,7 @@ export function ModelsPage() {
           <Group align="flex-end" wrap="wrap" grow>
             <TextInput
               label="Search"
-              placeholder="Name, family, notes…"
+              placeholder="Name, family, quant, notes…"
               value={q}
               onChange={(e) => setQ(e.currentTarget.value)}
             />
@@ -894,6 +935,16 @@ export function ModelsPage() {
               data={familyOptions}
               value={familyFilter}
               onChange={setFamilyFilter}
+              searchable
+              clearable
+            />
+            <MultiSelect
+              label="Quantization"
+              placeholder="All quant types"
+              description="From registry field or inferred from model name"
+              data={quantOptions}
+              value={quantFilter}
+              onChange={setQuantFilter}
               searchable
               clearable
             />
