@@ -33,7 +33,10 @@ class LiteLLMClient:
         return inference_openai_v1_root(self.base_url)
 
     def _headers(self) -> dict[str, str]:
-        headers: dict[str, str] = {"Content-Type": "application/json"}
+        headers: dict[str, str] = {
+            "Content-Type": "application/json",
+            "X-Manifold-Consumer": "benchbase",
+        }
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         return headers

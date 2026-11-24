@@ -9,8 +9,13 @@ from benchbase.creative.workspace import attempt_root, provision_attempt_workspa
 def test_provision_layout(monkeypatch, tmp_path: Path):
     monkeypatch.setenv("BENCHBASE_DATA_DIR", str(tmp_path))
     from benchbase import config
+    from benchbase.config import Settings
 
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(
+        "benchbase.creative.opencode_policy.load_settings",
+        lambda: Settings(creative_opencode_mode="off"),
+    )
 
     root = provision_attempt_workspace("abc-123", model_name="test-seat", harness="mock")
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
@@ -19,7 +24,7 @@ def test_provision_layout(monkeypatch, tmp_path: Path):
     assert (root / "logs" / "events.jsonl").is_file()
     assert manifest["model_name"] == "test-seat"
     assert (root / "opencode.jsonc").is_file()
-    assert (root / ".opencode" / "skills" / "volcano-build" / "SKILL.md").is_file()
+    assert (root / ".opencode" / "skills" / "interactive-html-lab" / "SKILL.md").is_file()
     assert (root / "project" / "BRIEF.md").is_file()
     policy = json.loads((root / "evidence" / "playwright-policy.json").read_text(encoding="utf-8"))
     assert policy["mode"] == "off"

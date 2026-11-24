@@ -10,7 +10,7 @@ from benchbase.creative.workspace import provision_attempt_workspace
 SKILLS_ROOT = (
     Path(__file__).resolve().parents[1] / "corpus" / "creative" / "opencode" / "skills"
 )
-REQUIRED_SKILL_IDS = ("volcano-build", "creative-shell", "creative-browser-check")
+REQUIRED_SKILL_IDS = ("interactive-html-lab", "creative-shell", "creative-browser-check")
 FRONTMATTER = re.compile(r"^---\s*\n(.+?)\n---", re.DOTALL)
 
 
@@ -39,8 +39,8 @@ def test_volcano_agent_references_skills():
         / "volcano-agent.jsonc"
     ).read_text(encoding="utf-8")
     assert ".opencode/skills" in cfg
-    for skill_id in REQUIRED_SKILL_IDS:
-        assert skill_id in cfg
+    assert "interactive-html-lab" in cfg
+    assert "creative-builder" in cfg
 
 
 def test_workspace_copies_opencode_skills(monkeypatch, tmp_path: Path):

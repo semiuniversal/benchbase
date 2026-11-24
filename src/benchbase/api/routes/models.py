@@ -304,11 +304,8 @@ async def finalist_eligible_models(db: AsyncSession = Depends(get_db)):
 @router.get(
     "/{model_id}/speed-route-check",
     operation_id="check_model_speed_route",
-    summary="Verify LLManifold route allows Speed exact-tg",
-    description=(
-        "BenchBase Speed sends model=Model.name; LLManifold must list min_tokens and "
-        "ignore_eos in route allow. See doc/vnext/SPEED_DECODE_ROUTE_PROCEDURE.md."
-    ),
+    summary="Confirm this model name is a published LLManifold route",
+    description="Speed uses the same route as every other caller.",
 )
 async def check_model_speed_route(model_id: int, db: AsyncSession = Depends(get_db)):
     model = await db.get(Model, model_id)

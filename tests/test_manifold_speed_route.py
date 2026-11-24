@@ -7,18 +7,10 @@ def test_assess_ok_when_allow_complete():
     assert out["ok"] is True
 
 
-def test_assess_fail_shared_route():
+def test_assess_ok_for_a_shared_route_without_allow():
     route = {"name": "seat", "allow": [], "clients": ["hermes", "openwebui", "benchbase"]}
     out = assess_route_card(route, "seat")
-    assert out["ok"] is False
-    assert out["reason"] == "shared_route_strips_forcing"
-
-
-def test_assess_fail_bench_only_missing_allow():
-    route = {"name": "seat", "allow": [], "clients": ["benchbase"]}
-    out = assess_route_card(route, "seat")
-    assert out["ok"] is False
-    assert out["reason"] == "bench_only_missing_allow"
+    assert out["ok"] is True
 
 
 def test_assess_fail_route_missing():

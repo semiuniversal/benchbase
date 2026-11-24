@@ -1,8 +1,6 @@
-"""Verify LLManifold route shape for BenchBase Speed (--exact-tg).
+"""Confirm a BenchBase model name is a published LLManifold route.
 
-Contract: the OpenAI `model` id Speed sends must be a route whose `allow` list
-includes both `min_tokens` and `ignore_eos`. Otherwise the gateway strips forcing
-keys and decode tok/s stays gated. See doc/vnext/SPEED_DECODE_ROUTE_PROCEDURE.md.
+Speed uses the same route as every other caller. There is no separate allow list.
 """
 
 from __future__ import annotations
@@ -13,7 +11,6 @@ import httpx
 
 from benchbase.config import inference_server_origin, load_settings
 
-REQUIRED_ALLOW = frozenset({"min_tokens", "ignore_eos"})
 PROCEDURE_DOC = "doc/vnext/SPEED_DECODE_ROUTE_PROCEDURE.md"
 
 
@@ -37,36 +34,11 @@ def assess_route_card(route: dict[str, Any] | None, model_name: str) -> dict[str
             **base,
             "ok": False,
             "reason": "route_not_listed",
-            "fix_hint": (
-                f'No LLManifold route named "{model_name}". Publish one with '
-                "clients: [benchbase] and allow: [min_tokens, ignore_eos], or rename "
-                "the bench route to match BenchBase Model.name."
-            ),
+            "fix_hint": f'No LLManifold route named "{model_name}".',
         }
-    allow = {str(x) for x in route.get("allow") or []}
-    clients = [str(x) for x in route.get("clients") or []]
-    base["allow"] = sorted(allow)
-    base["clients"] = clients
-    if REQUIRED_ALLOW.issubset(allow):
-        return {**base, "ok": True, "reason": None, "fix_hint": None}
-    if "benchbase" in clients and len(clients) > 1:
-        fix = (
-            f'Route "{model_name}" lists benchbase with other consumers but allow is empty — '
-            "exact-tg is stripped. Split: chat route without benchbase; bench route with "
-            "allow: [min_tokens, ignore_eos] and name == BenchBase Model.name."
-        )
-        return {**base, "ok": False, "reason": "shared_route_strips_forcing", "fix_hint": fix}
-    if clients == ["benchbase"] or clients == ["benchbase",]:
-        fix = (
-            f'Route "{model_name}" is benchbase-only but missing allow keys. '
-            "update_route allow: [min_tokens, ignore_eos]."
-        )
-        return {**base, "ok": False, "reason": "bench_only_missing_allow", "fix_hint": fix}
-    fix = (
-        f'Route "{model_name}" does not allow min_tokens/ignore_eos. '
-        "Speed will not get comparable decode tok/s."
-    )
-    return {**base, "ok": False, "reason": "allow_missing", "fix_hint": fix}
+    base["allow"] = sorted(str(x) for x in route.get("allow") or [])
+    base["clients"] = [str(x) for x in route.get("clients") or []]
+    return {**base, "ok": True, "reason": None, "fix_hint": None}
 
 
 async def fetch_manifold_route(

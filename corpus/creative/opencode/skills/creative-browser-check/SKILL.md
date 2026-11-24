@@ -1,27 +1,29 @@
 ---
 name: Creative Browser Check
-description: Browser smoke test and screenshot for volcano attempts (prefer OpenCode browser harness; Playwright optional)
+description: Detailed browser smoke checklist after build (browser-use on Revenant; optional Playwright legacy)
 metadata:
   opencode/autoinvoke: false
 ---
 
 ## When to use
 
-After `npm run build` or when validating canvas + sliders. **Preferred:** OpenCode **browser harness** enabled on the instance (`browser_*` in `opencode.jsonc`). Legacy: Playwright/MCP if configured; BenchBase `creative_playwright_mode` is optional.
+Supplement to **interactive-html-lab** when you want a explicit checklist (volcano density sliders, FPS labels, etc.). **interactive-html-lab** already triggers browser-use for interactive specs; load this skill for step-by-step verification.
+
+**Preferred:** **browser-use** CLI + **revenant-browser-use** on Revenant. Legacy: OpenCode `browser_*` or Playwright MCP only if configured.
 
 ## Workflow
 
-1. Serve static preview from `project/` or dev server on `127.0.0.1` only (never bind `0.0.0.0` in the worker).
-2. Navigate to the app root; wait until `#root` or canvas is visible.
-3. Snapshot: verify slider labels include "Emitted Particle Density".
-4. Drag density slider; confirm FPS label or particle count changes within 3s.
-5. Save screenshot to `media/preview.png` (attempt workspace only).
-6. Log failures as text in `logs/browser-check.txt`; do not screenshot host paths.
+1. Serve static preview from `project/` or dev server on `127.0.0.1` only.
+2. Open the app root; wait until `#root` or canvas is visible (harness `page_info` / DOM).
+3. Snapshot: verify claimed labels (e.g. slider text from brief).
+4. Drag or click controls; confirm visible or logged state change within a few seconds.
+5. Save screenshot to `media/preview.png` (workspace only).
+6. Log failures in `logs/browser-check.txt`; do not screenshot paths outside the workspace.
 
 ## BenchBase policy
 
-Configure browser tools in OpenCode; see `evidence/playwright-policy.json` only if using legacy Playwright. BenchBase reviewer preview still works via iframe without any agent browser.
+Reviewer preview uses iframe static files; agent browser check is for validation + gallery thumbnail only.
 
 ## Permissions
 
-Uses `tool.use` resources matching `mcp_playwright_*` or `browser_*` as configured on `volcano-builder`. Load this skill explicitly if autoinvoke is off.
+Shell: `browser-use`, `python3 -m http.server`. Skills: **browser-use**, **revenant-browser-use**.

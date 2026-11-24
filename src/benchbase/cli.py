@@ -422,7 +422,7 @@ def verify_speed_routes_cmd(
         help="Check one Model.name; default all active models",
     ),
 ):
-    """Verify LLManifold routes allow exact-tg for BenchBase Speed (see SPEED_DECODE_ROUTE_PROCEDURE.md)."""
+    """Confirm model names are published LLManifold routes."""
     import asyncio
 
     from sqlalchemy import select
@@ -468,7 +468,7 @@ def verify_speed_routes_cmd(
     if failing:
         console.print(f"[red]{failing} failing — see {PROCEDURE_DOC}[/red]")
         raise typer.Exit(code=1)
-    console.print(f"[green]All {len(names)} route(s) ready for Speed exact-tg.[/green]")
+    console.print(f"[green]All {len(names)} route(s) are published.[/green]")
 
 
 controls_app = typer.Typer(help="Negative scoring controls (null/random/echo)")

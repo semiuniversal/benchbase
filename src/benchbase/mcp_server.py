@@ -518,7 +518,7 @@ async def probe_litellm(model: str | None = None) -> Any:
 
 @mcp.tool()
 async def verify_speed_route(model_name: str) -> Any:
-    """Verify LLManifold allow list for BenchBase Speed exact-tg on this Model.name."""
+    """Confirm this model name is a published LLManifold route."""
     from benchbase.manifold_speed_route import verify_benchbase_speed_route
 
     return await verify_benchbase_speed_route(model_name)
