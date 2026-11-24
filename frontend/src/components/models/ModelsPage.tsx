@@ -669,6 +669,7 @@ export function ModelsPage() {
   const [q, setQ] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [showUnreachable, setShowUnreachable] = useState(false);
+  const [visionOnly, setVisionOnly] = useState(false);
   const [colorFilter, setColorFilter] = useState<string[]>([]);
   const [familyFilter, setFamilyFilter] = useState<string[]>([]);
   const [quantFilter, setQuantFilter] = useState<string[]>([]);
@@ -829,6 +830,9 @@ export function ModelsPage() {
       if (quantFilter.length > 0 && !quantFilter.includes(modelQuantLabel(m))) {
         return false;
       }
+      if (visionOnly && !m.supports_vision) {
+        return false;
+      }
       if (contextFilterActive) {
         if (m.context_window == null) return false;
         if (m.context_window < contextRange[0] || m.context_window > contextRange[1]) {
@@ -864,6 +868,7 @@ export function ModelsPage() {
     q,
     showArchived,
     showUnreachable,
+    visionOnly,
     colorFilter,
     familyFilter,
     quantFilter,
@@ -878,12 +883,14 @@ export function ModelsPage() {
     let active = 0;
     let archived = 0;
     let unreachable = 0;
+    let vision = 0;
     for (const m of list) {
+      if (m.supports_vision) vision += 1;
       if (m.status === "archived") archived += 1;
       else if (m.status === "active" || m.is_active) active += 1;
       else unreachable += 1;
     }
-    return { active, archived, unreachable };
+    return { active, archived, unreachable, vision };
   }, [models.data]);
 
   return (
@@ -1013,6 +1020,11 @@ export function ModelsPage() {
               )}
             </Group>
             <Group gap="md">
+              <Checkbox
+                label={`Supports vision (${counts.vision})`}
+                checked={visionOnly}
+                onChange={(e) => setVisionOnly(e.currentTarget.checked)}
+              />
               <Checkbox
                 label={`Show unreachable (${counts.unreachable})`}
                 checked={showUnreachable}
