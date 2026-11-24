@@ -14,6 +14,7 @@ import {
   Stack,
   Table,
   Text,
+  TextInput,
   Title,
   Tooltip,
 } from "@mantine/core";
@@ -320,6 +321,36 @@ export function BenchmarksPage() {
     () => visibleRunGroups.filter((g) => !isFinalistGroup(g)),
     [visibleRunGroups],
   );
+
+  const [modelSearch, setModelSearch] = useState(
+    () => searchParams.get("model_q") ?? "",
+  );
+
+  useEffect(() => {
+    setModelSearch(searchParams.get("model_q") ?? "");
+  }, [searchParams]);
+
+  const modelMapEarly = useMemo(
+    () => Object.fromEntries((models.data ?? []).map((m) => [m.id, m.name])),
+    [models.data],
+  );
+
+  const filteredRunGroups = useMemo(() => {
+    const needle = modelSearch.trim().toLowerCase();
+    if (!needle) return runGroups;
+    return runGroups.filter((g) =>
+      (modelMapEarly[g.model_id] ?? "").toLowerCase().includes(needle),
+    );
+  }, [runGroups, modelSearch, modelMapEarly]);
+
+  const setModelSearchInUrl = (value: string) => {
+    setModelSearch(value);
+    const next = new URLSearchParams(searchParams);
+    const trimmed = value.trim();
+    if (trimmed) next.set("model_q", trimmed);
+    else next.delete("model_q");
+    setSearchParams(next, { replace: true });
+  };
 
   const launchableSuites = useMemo(
     () => (suites.data ?? []).filter((s) => s.runner_class !== "agentic"),
@@ -854,12 +885,19 @@ export function BenchmarksPage() {
       </Card>
 
       <Card withBorder shadow="sm">
-        <Title order={4} mb="sm">
-          Runs
-        </Title>
+        <Group justify="space-between" align="flex-end" mb="sm" wrap="wrap">
+          <Title order={4}>Runs</Title>
+          <TextInput
+            placeholder="Filter by model name…"
+            value={modelSearch}
+            onChange={(e) => setModelSearchInUrl(e.currentTarget.value)}
+            w={280}
+            size="sm"
+          />
+        </Group>
         {runs.isLoading ? (
           <Loader />
-        ) : runGroups.length > 0 ? (
+        ) : filteredRunGroups.length > 0 ? (
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
@@ -872,7 +910,7 @@ export function BenchmarksPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {runGroups.map((group) => {
+              {filteredRunGroups.map((group) => {
                 const scores = axisScores(group, suiteMap);
                 return (
                   <Table.Tr key={group.key}>
@@ -1057,6 +1095,8 @@ export function BenchmarksPage() {
               })}
             </Table.Tbody>
           </Table>
+        ) : runGroups.length > 0 ? (
+          <Text c="dimmed">No runs match this model filter.</Text>
         ) : (
           <Text c="dimmed">No benchmark runs yet. Select a model and tier above to get started.</Text>
         )}

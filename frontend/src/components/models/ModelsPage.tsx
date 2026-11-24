@@ -24,6 +24,7 @@ import {
   IconArchive,
   IconDownload,
   IconFlask,
+  IconListCheck,
   IconRestore,
   IconRefresh,
   IconRocket,
@@ -82,6 +83,7 @@ function ModelCard({
   expanded,
   onToggle,
   score,
+  hasBenchmarks,
 }: {
   model: ModelRecord;
   detail?: ModelDetail;
@@ -89,6 +91,7 @@ function ModelCard({
   expanded: boolean;
   onToggle: () => void;
   score?: ScorecardEntry;
+  hasBenchmarks: boolean;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -263,6 +266,27 @@ function ModelCard({
           </Stack>
         </Group>
         <Group gap={6}>
+          <Tooltip
+            label={
+              hasBenchmarks
+                ? "View benchmark runs for this model"
+                : "No benchmark runs yet"
+            }
+          >
+            <Button
+              size="xs"
+              variant="light"
+              leftSection={<IconListCheck size={14} />}
+              disabled={!hasBenchmarks}
+              onClick={() =>
+                navigate(
+                  `/benchmarks?model_q=${encodeURIComponent(model.name)}`,
+                )
+              }
+            >
+              Benchmarks
+            </Button>
+          </Tooltip>
           <Tooltip
             label={
               model.status === "active"
@@ -603,6 +627,16 @@ export function ModelsPage() {
   const queryClient = useQueryClient();
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
+  const benchmarkRuns = useQuery({
+    queryKey: ["runs"],
+    queryFn: () => api.benchmarks.runs(),
+    staleTime: 30_000,
+  });
+  const modelIdsWithRuns = useMemo(() => {
+    const ids = new Set<number>();
+    for (const r of benchmarkRuns.data ?? []) ids.add(r.model_id);
+    return ids;
+  }, [benchmarkRuns.data]);
   const scorecard = useQuery({
     queryKey: ["model-scorecard"],
     queryFn: api.results.modelScorecard,
@@ -779,6 +813,7 @@ export function ModelsPage() {
               detailLoading={detail.isFetching && expandedId === m.id}
               expanded={expandedId === m.id}
               score={scoreByName.get(m.name)}
+              hasBenchmarks={modelIdsWithRuns.has(m.id)}
               onToggle={() => {
                 const next = expandedId === m.id ? null : m.id;
                 setExpandedId(next);
