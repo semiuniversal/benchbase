@@ -7,6 +7,7 @@ import {
   Checkbox,
   Code,
   ColorSwatch,
+  Divider,
   Group,
   Loader,
   Modal,
@@ -26,7 +27,9 @@ import {
   IconAlertTriangle,
   IconArchive,
   IconBolt,
+  IconChevronUp,
   IconDownload,
+  IconX,
   IconFlask,
   IconListCheck,
   IconRestore,
@@ -351,8 +354,13 @@ function ModelCard({
               Creative
             </Button>
           </Tooltip>
-          <Button size="xs" variant="subtle" onClick={onToggle}>
-            {expanded ? "Hide" : "Details"}
+          <Button
+            size="xs"
+            variant={expanded ? "light" : "subtle"}
+            leftSection={expanded ? <IconChevronUp size={14} /> : undefined}
+            onClick={onToggle}
+          >
+            {expanded ? "Close" : "Details"}
           </Button>
           <Tooltip label={archived ? "Unarchive" : "Archive"}>
             <ActionIcon
@@ -417,6 +425,20 @@ function ModelCard({
 
       {expanded && (
         <Stack gap="md" mt="md">
+          <Divider />
+          <Group justify="space-between" align="center">
+            <Text size="sm" fw={600}>
+              Model details
+            </Text>
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<IconX size={14} />}
+              onClick={onToggle}
+            >
+              Close
+            </Button>
+          </Group>
           {detailLoading && <Loader size="sm" />}
           {detail && (
             <>
@@ -949,14 +971,17 @@ export function ModelsPage() {
             />
           </Group>
           {contextBounds && contextBounds.min < contextBounds.max && (
-            <Stack gap={6}>
+            <Stack gap={6} pb="xs">
               <Group justify="space-between" align="center">
                 <Text size="sm" fw={500}>
                   Context window
                 </Text>
                 <Text size="xs" c="dimmed">
-                  {contextBounds.min.toLocaleString()} – {contextBounds.max.toLocaleString()} in
-                  registry
+                  Registry {contextBounds.min.toLocaleString()} –{" "}
+                  {contextBounds.max.toLocaleString()}
+                  {contextFilterActive
+                    ? ` · showing ${contextRange[0].toLocaleString()} – ${contextRange[1].toLocaleString()}`
+                    : ""}
                 </Text>
               </Group>
               <RangeSlider
@@ -967,10 +992,7 @@ export function ModelsPage() {
                 value={contextRange}
                 onChange={(v) => setContextRange(v as [number, number])}
                 label={(v) => v.toLocaleString()}
-                marks={[
-                  { value: contextBounds.min, label: contextBounds.min.toLocaleString() },
-                  { value: contextBounds.max, label: contextBounds.max.toLocaleString() },
-                ]}
+                mb="lg"
               />
             </Stack>
           )}
