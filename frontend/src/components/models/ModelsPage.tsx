@@ -25,6 +25,7 @@ import {
   IconDownload,
   IconFlask,
   IconRestore,
+  IconRefresh,
   IconRocket,
   IconTrash,
 } from "@tabler/icons-react";
@@ -599,10 +600,39 @@ export function ModelsPage() {
     focusId ? Number(focusId) : null,
   );
 
+  const queryClient = useQueryClient();
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
+  const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
   const scorecard = useQuery({
     queryKey: ["model-scorecard"],
     queryFn: api.results.modelScorecard,
+  });
+
+  const hasProxyUrl = Boolean(settings.data?.litellm_base_url?.trim());
+
+  const discoverMutation = useMutation({
+    mutationFn: api.models.discover,
+    onSuccess: async (data) => {
+      await queryClient.refetchQueries({ queryKey: ["models"] });
+      const unreachable = data.unreachable ?? data.inactive ?? [];
+      const asOf = data.checked_at
+        ? ` as of ${new Date(data.checked_at).toLocaleTimeString()}`
+        : "";
+      notifications.show({
+        title: "Discovery complete",
+        message: `${data.discovered} listed · ${data.active.length} active · ${unreachable.length} unreachable · ${data.archived_skipped ?? 0} archived skipped${asOf}`,
+        color: unreachable.length > 0 ? "yellow" : "green",
+        autoClose: 12000,
+      });
+    },
+    onError: (err: Error) => {
+      notifications.show({
+        title: "Discovery failed",
+        message: err.message,
+        color: "red",
+        autoClose: 10000,
+      });
+    },
   });
   const scoreByName = useMemo(() => {
     const m = new Map<string, ScorecardEntry>();
@@ -676,12 +706,29 @@ export function ModelsPage() {
         <div>
           <Title order={2}>Models</Title>
           <Text size="sm" c="dimmed">
-            Local deployments under test — notes, LiteLLM metadata, and run history.
-            Discover new IDs from Settings.
+            Local deployments under test — notes, proxy metadata, and run history.
           </Text>
         </div>
         <Stack gap="xs" align="flex-end">
           <Group gap="sm">
+            <Tooltip
+              label={
+                hasProxyUrl
+                  ? "Sync model list from your proxy"
+                  : "Set model proxy base URL in Settings first"
+              }
+            >
+              <Button
+                size="sm"
+                variant="light"
+                leftSection={<IconRefresh size={16} />}
+                loading={discoverMutation.isPending}
+                disabled={!hasProxyUrl}
+                onClick={() => discoverMutation.mutate()}
+              >
+                Discover Models
+              </Button>
+            </Tooltip>
             <Button
               size="sm"
               variant="light"
@@ -717,7 +764,7 @@ export function ModelsPage() {
       ) : filtered.length === 0 ? (
         <Text c="dimmed">
           {counts.active === 0
-            ? "No reachable models. Open Settings to Discover / Re-check, or show unreachable."
+            ? "No reachable models. Use Discover Models above, or show unreachable."
             : "No models match this filter."}
         </Text>
       ) : (
