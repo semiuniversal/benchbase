@@ -5,9 +5,11 @@ import {
   Group,
   Popover,
   Text,
+  Tooltip,
   UnstyledButton,
   type MantineColor,
 } from "@mantine/core";
+import { IconEye } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import type { ModelRecord } from "../../api/client";
 
@@ -88,18 +90,33 @@ export function ModelTag({
   size = "sm",
   fw = 500,
   truncate = false,
+  supportsVision = false,
 }: {
   name: string;
   color: MantineColor;
   size?: "xs" | "sm" | "md";
   fw?: number;
   truncate?: boolean;
+  supportsVision?: boolean;
 }) {
+  const eyeSize = size === "md" ? 14 : 12;
   return (
     <Badge variant="light" color={color} size={size === "md" ? "md" : "sm"}>
-      <Text size={size} fw={fw} truncate={truncate} m={0}>
-        {name}
-      </Text>
+      <Group gap={4} wrap="nowrap" align="center">
+        <Text size={size} fw={fw} truncate={truncate} m={0}>
+          {name}
+        </Text>
+        {supportsVision && (
+          <Tooltip label="Vision-capable" withArrow position="top">
+            <IconEye
+              size={eyeSize}
+              stroke={1.75}
+              style={{ flexShrink: 0, opacity: 0.88, display: "block" }}
+              aria-label="Vision-capable"
+            />
+          </Tooltip>
+        )}
+      </Group>
     </Badge>
   );
 }

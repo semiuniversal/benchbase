@@ -255,7 +255,11 @@ function ModelCard({
           />
           <Stack gap={2}>
             <Group gap="md" align="baseline" wrap="wrap">
-              <ModelTag name={model.name} color={modelColor(maps, { id: model.id })} />
+              <ModelTag
+                name={model.name}
+                color={modelColor(maps, { id: model.id })}
+                supportsVision={model.supports_vision}
+              />
               <Text size="sm" c="dimmed">
                 Overall {overallSummary(score)}
               </Text>
@@ -265,11 +269,6 @@ function ModelCard({
               <Badge size="sm" color={statusColor(model.status)} variant="light">
                 {model.status}
               </Badge>
-              {model.supports_vision && (
-                <Badge size="sm" variant="outline">
-                  vision
-                </Badge>
-              )}
               {model.context_window != null && (
                 <Badge size="sm" variant="outline">
                   ctx {model.context_window.toLocaleString()}
