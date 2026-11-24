@@ -13,7 +13,7 @@ import {
   Badge,
   Tooltip,
 } from "@mantine/core";
-import { IconBookmark, IconPhotoPlus, IconSend, IconX } from "@tabler/icons-react";
+import { IconBookmark, IconEye, IconPhotoPlus, IconSend, IconX } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -529,7 +529,7 @@ export function ArenaPage() {
       ?.filter((m) => m.is_active || m.status === "active")
       .map((m) => ({
         value: m.name,
-        label: m.supports_vision ? `${m.name} · vision` : m.name,
+        label: m.name,
       })) ?? [];
 
   const showColumns = selected.length > 0;
@@ -559,12 +559,20 @@ export function ArenaPage() {
           value={selected}
           onChange={setSelected}
           maxValues={MAX_MODELS}
-          renderOption={({ option }) => (
-            <Group gap="xs">
-              <ModelDot color={modelColor(modelMaps, { name: option.value })} />
-              <span>{option.label}</span>
-            </Group>
-          )}
+          renderOption={({ option }) => {
+            const rec = modelMaps.byName[option.value];
+            return (
+              <Group gap="xs" wrap="nowrap" style={{ width: "100%" }}>
+                <ModelDot color={modelColor(modelMaps, { name: option.value })} />
+                <span style={{ flex: 1, minWidth: 0 }}>{option.label}</span>
+                {rec?.supports_vision && (
+                  <Tooltip label="Vision-capable">
+                    <IconEye size={15} stroke={1.75} style={{ flexShrink: 0, opacity: 0.75 }} />
+                  </Tooltip>
+                )}
+              </Group>
+            );
+          }}
         />
 
         {images.length > 0 && (

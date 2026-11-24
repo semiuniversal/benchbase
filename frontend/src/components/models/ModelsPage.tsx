@@ -6,10 +6,13 @@ import {
   Card,
   Checkbox,
   Code,
+  ColorSwatch,
   Group,
   Loader,
   Modal,
+  MultiSelect,
   NumberInput,
+  RangeSlider,
   Stack,
   Table,
   Text,
@@ -22,6 +25,7 @@ import { notifications } from "@mantine/notifications";
 import {
   IconAlertTriangle,
   IconArchive,
+  IconBolt,
   IconDownload,
   IconFlask,
   IconListCheck,
@@ -46,7 +50,14 @@ import {
   formatTeff,
   TEFF_GLOSSARY,
 } from "./agenticScoreFormat";
-import { buildModelMaps, modelColor, ModelColorPicker, ModelTag } from "./ModelColor";
+import { headlineDecodeTps } from "../comparison/speedFormat";
+import {
+  buildModelMaps,
+  MODEL_COLOR_PALETTE,
+  modelColor,
+  ModelColorPicker,
+  ModelTag,
+} from "./ModelColor";
 import { DecodeSpeedCard, DecodeSpeedInline } from "../comparison/DecodeSpeedCard";
 import { SpeedPlate } from "../comparison/SpeedPlate";
 import { formatVramGb } from "../comparison/CapacityPlate";
@@ -619,6 +630,10 @@ export function ModelsPage() {
   const [q, setQ] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [showUnreachable, setShowUnreachable] = useState(false);
+  const [colorFilter, setColorFilter] = useState<string[]>([]);
+  const [familyFilter, setFamilyFilter] = useState<string[]>([]);
+  const [contextRange, setContextRange] = useState<[number, number]>([0, 0]);
+  const [sortBySpeed, setSortBySpeed] = useState(false);
   const focusId = searchParams.get("model_id");
   const [expandedId, setExpandedId] = useState<number | null>(
     focusId ? Number(focusId) : null,
@@ -696,6 +711,43 @@ export function ModelsPage() {
     enabled: expandedId != null,
   });
 
+  const contextBounds = useMemo(() => {
+    const values = (models.data ?? [])
+      .map((m) => m.context_window)
+      .filter((v): v is number => v != null && v > 0);
+    if (values.length === 0) return null;
+    return { min: Math.min(...values), max: Math.max(...values) };
+  }, [models.data]);
+
+  useEffect(() => {
+    if (contextBounds) {
+      setContextRange([contextBounds.min, contextBounds.max]);
+    }
+  }, [contextBounds?.min, contextBounds?.max]);
+
+  const familyOptions = useMemo(() => {
+    const families = new Set<string>();
+    for (const m of models.data ?? []) {
+      families.add(m.base_model?.trim() || "(unspecified)");
+    }
+    return Array.from(families).sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: "base" }),
+    );
+  }, [models.data]);
+
+  const colorOptions = useMemo(
+    () =>
+      MODEL_COLOR_PALETTE.map((c) => ({
+        value: c,
+        label: c.charAt(0).toUpperCase() + c.slice(1),
+      })),
+    [],
+  );
+
+  const contextFilterActive =
+    contextBounds != null &&
+    (contextRange[0] > contextBounds.min || contextRange[1] < contextBounds.max);
+
   const filtered = useMemo(() => {
     const list = models.data ?? [];
     const needle = q.trim().toLowerCase();
@@ -710,6 +762,19 @@ export function ModelsPage() {
       } else if (unreachable && !showUnreachable) {
         return false;
       }
+      if (colorFilter.length > 0 && !colorFilter.includes(m.color)) {
+        return false;
+      }
+      const family = m.base_model?.trim() || "(unspecified)";
+      if (familyFilter.length > 0 && !familyFilter.includes(family)) {
+        return false;
+      }
+      if (contextFilterActive) {
+        if (m.context_window == null) return false;
+        if (m.context_window < contextRange[0] || m.context_window > contextRange[1]) {
+          return false;
+        }
+      }
       if (!needle) return true;
       return (
         m.name.toLowerCase().includes(needle) ||
@@ -717,9 +782,34 @@ export function ModelsPage() {
         (m.notes ?? "").toLowerCase().includes(needle)
       );
     });
-    out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    if (sortBySpeed) {
+      out.sort((a, b) => {
+        const sa = headlineDecodeTps(scoreByName.get(a.name)?.speed);
+        const sb = headlineDecodeTps(scoreByName.get(b.name)?.speed);
+        if (sa == null && sb == null) {
+          return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+        }
+        if (sa == null) return 1;
+        if (sb == null) return -1;
+        if (sb !== sa) return sb - sa;
+        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+      });
+    } else {
+      out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    }
     return out;
-  }, [models.data, q, showArchived, showUnreachable]);
+  }, [
+    models.data,
+    q,
+    showArchived,
+    showUnreachable,
+    colorFilter,
+    familyFilter,
+    contextFilterActive,
+    contextRange,
+    sortBySpeed,
+    scoreByName,
+  ]);
 
   const counts = useMemo(() => {
     const list = models.data ?? [];
@@ -771,27 +861,100 @@ export function ModelsPage() {
             >
               Export CSV
             </Button>
-            <TextInput
-              placeholder="Filter models…"
-              value={q}
-              onChange={(e) => setQ(e.currentTarget.value)}
-              w={260}
-            />
-          </Group>
-          <Group gap="md">
-            <Checkbox
-              label={`Show unreachable (${counts.unreachable})`}
-              checked={showUnreachable}
-              onChange={(e) => setShowUnreachable(e.currentTarget.checked)}
-            />
-            <Checkbox
-              label={`Show archived (${counts.archived})`}
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.currentTarget.checked)}
-            />
           </Group>
         </Stack>
       </Group>
+
+      <Card withBorder padding="md">
+        <Stack gap="md">
+          <Group align="flex-end" wrap="wrap" grow>
+            <TextInput
+              label="Search"
+              placeholder="Name, family, notes…"
+              value={q}
+              onChange={(e) => setQ(e.currentTarget.value)}
+            />
+            <MultiSelect
+              label="Color"
+              placeholder="All colors"
+              data={colorOptions}
+              value={colorFilter}
+              onChange={setColorFilter}
+              clearable
+              renderOption={({ option }) => (
+                <Group gap="xs">
+                  <ColorSwatch color={option.value} size={14} />
+                  <span>{option.label}</span>
+                </Group>
+              )}
+            />
+            <MultiSelect
+              label="Model family"
+              placeholder="All families"
+              data={familyOptions}
+              value={familyFilter}
+              onChange={setFamilyFilter}
+              searchable
+              clearable
+            />
+          </Group>
+          {contextBounds && contextBounds.min < contextBounds.max && (
+            <Stack gap={6}>
+              <Group justify="space-between" align="center">
+                <Text size="sm" fw={500}>
+                  Context window
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {contextBounds.min.toLocaleString()} – {contextBounds.max.toLocaleString()} in
+                  registry
+                </Text>
+              </Group>
+              <RangeSlider
+                min={contextBounds.min}
+                max={contextBounds.max}
+                step={Math.max(1024, Math.round((contextBounds.max - contextBounds.min) / 200))}
+                minRange={0}
+                value={contextRange}
+                onChange={(v) => setContextRange(v as [number, number])}
+                label={(v) => v.toLocaleString()}
+                marks={[
+                  { value: contextBounds.min, label: contextBounds.min.toLocaleString() },
+                  { value: contextBounds.max, label: contextBounds.max.toLocaleString() },
+                ]}
+              />
+            </Stack>
+          )}
+          <Group justify="space-between" wrap="wrap">
+            <Group gap="md">
+              <Button
+                size="sm"
+                variant={sortBySpeed ? "filled" : "light"}
+                leftSection={<IconBolt size={16} />}
+                onClick={() => setSortBySpeed((v) => !v)}
+              >
+                Rank by Speed
+              </Button>
+              {sortBySpeed && (
+                <Text size="xs" c="dimmed">
+                  Decode tok/s (fastest first); models without Speed runs sort last.
+                </Text>
+              )}
+            </Group>
+            <Group gap="md">
+              <Checkbox
+                label={`Show unreachable (${counts.unreachable})`}
+                checked={showUnreachable}
+                onChange={(e) => setShowUnreachable(e.currentTarget.checked)}
+              />
+              <Checkbox
+                label={`Show archived (${counts.archived})`}
+                checked={showArchived}
+                onChange={(e) => setShowArchived(e.currentTarget.checked)}
+              />
+            </Group>
+          </Group>
+        </Stack>
+      </Card>
 
       {models.isLoading ? (
         <Loader />
