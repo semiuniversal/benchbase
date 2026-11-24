@@ -6,6 +6,7 @@ import {
   Group,
   Image,
   MultiSelect,
+  Pill,
   Stack,
   Text,
   Textarea,
@@ -13,7 +14,7 @@ import {
   Badge,
   Tooltip,
 } from "@mantine/core";
-import { IconBookmark, IconEye, IconPhotoPlus, IconSend, IconX } from "@tabler/icons-react";
+import { IconBookmark, IconPhotoPlus, IconSend, IconX } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -34,8 +35,8 @@ import {
   buildModelMaps,
   modelColor,
   ModelColumnAccent,
-  ModelDot,
   ModelHeading,
+  ModelTag,
 } from "../models/ModelColor";
 
 const MAX_MODELS = 6;
@@ -166,6 +167,7 @@ interface AttachedImage {
 function ModelColumn({
   modelName,
   modelColorName,
+  supportsVision,
   stream,
   running,
   columnCount,
@@ -173,6 +175,7 @@ function ModelColumn({
 }: {
   modelName: string;
   modelColorName: string;
+  supportsVision: boolean;
   stream: ModelStream | undefined;
   running: boolean;
   columnCount: number;
@@ -218,7 +221,12 @@ function ModelColumn({
             borderBottom: "1px solid var(--mantine-color-default-border)",
           }}
         >
-          <ModelHeading name={modelName} color={color} size="sm" />
+          <ModelHeading
+            name={modelName}
+            color={color}
+            size="sm"
+            supportsVision={supportsVision}
+          />
           {stream?.metrics && (
             <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
               {stream.metrics.output_ttft != null && (
@@ -560,17 +568,41 @@ export function ArenaPage() {
           onChange={setSelected}
           maxValues={MAX_MODELS}
           renderOption={({ option }) => {
-            const rec = modelMaps.byName[option.value];
+            const modelName = String(option.value);
+            const rec = modelMaps.byName[modelName];
+            const color = modelColor(modelMaps, { name: modelName });
             return (
               <Group gap="xs" wrap="nowrap" style={{ width: "100%" }}>
-                <ModelDot color={modelColor(modelMaps, { name: option.value })} />
-                <span style={{ flex: 1, minWidth: 0 }}>{option.label}</span>
-                {rec?.supports_vision && (
-                  <Tooltip label="Vision-capable">
-                    <IconEye size={15} stroke={1.75} style={{ flexShrink: 0, opacity: 0.75 }} />
-                  </Tooltip>
-                )}
+                <ModelTag
+                  name={option.label}
+                  color={color}
+                  size="xs"
+                  truncate
+                  supportsVision={Boolean(rec?.supports_vision)}
+                />
               </Group>
+            );
+          }}
+          renderPill={({ value, onRemove, disabled, reorderProps }) => {
+            const modelName = String(value);
+            const rec = modelMaps.byName[modelName];
+            const color = modelColor(modelMaps, { name: modelName });
+            return (
+              <Pill
+                withRemoveButton
+                onRemove={onRemove}
+                disabled={disabled}
+                {...reorderProps}
+                styles={{ root: { height: "auto", paddingInline: 4, paddingBlock: 2 } }}
+              >
+                <ModelTag
+                  name={modelName}
+                  color={color}
+                  size="xs"
+                  truncate
+                  supportsVision={Boolean(rec?.supports_vision)}
+                />
+              </Pill>
             );
           }}
         />
@@ -714,6 +746,7 @@ export function ArenaPage() {
               key={modelName}
               modelName={modelName}
               modelColorName={modelMaps.byName[modelName]?.color ?? "blue"}
+              supportsVision={Boolean(modelMaps.byName[modelName]?.supports_vision)}
               stream={streams[modelName]}
               running={running}
               columnCount={selected.length}

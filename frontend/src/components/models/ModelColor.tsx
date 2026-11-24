@@ -125,17 +125,30 @@ export function ModelHeading({
   name,
   color,
   size = "sm",
+  supportsVision = false,
 }: {
   name: string;
   color: MantineColor;
   size?: "xs" | "sm" | "md";
+  supportsVision?: boolean;
 }) {
+  const eyeSize = size === "md" ? 14 : size === "xs" ? 11 : 12;
   return (
     <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
       <ModelDot color={color} />
       <Text size={size} fw={700} c={color} truncate title={name}>
         {name}
       </Text>
+      {supportsVision && (
+        <Tooltip label="Vision-capable" withArrow position="top">
+          <IconEye
+            size={eyeSize}
+            stroke={1.75}
+            style={{ flexShrink: 0, opacity: 0.88, display: "block" }}
+            aria-label="Vision-capable"
+          />
+        </Tooltip>
+      )}
     </Group>
   );
 }
