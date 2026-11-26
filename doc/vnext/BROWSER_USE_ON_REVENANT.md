@@ -12,7 +12,7 @@ This is **not** BenchBase Playwright Settings, **not** `@mirsella/browser-mcp`, 
 |-------|--------|--------|
 | `browser-use` CLI + `page_info()` | **Pass** | With `BH_CHROME_PATH=~/.local/bin/bu-chromium` |
 | OpenCode **global skills** | **Installed** | `browser-use`, `interactive-html-lab` under `~/.config/opencode/skills/`; listed in `opencode.jsonc` |
-| Agent ran browser in real attempt | **Not verified** | Still to confirm in a fresh web session |
+| Agent ran browser in real attempt | **Pass** | Manual `_browser-smoke` on Revenant (2026-11-24) |
 | BenchBase provision wires env | **Not yet** | Manual Revenant setup only |
 
 Update this table when you complete an end-to-end attempt.

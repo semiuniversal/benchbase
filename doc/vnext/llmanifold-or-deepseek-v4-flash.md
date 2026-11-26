@@ -114,7 +114,7 @@ availability:
 
 ## Template for other seats (e.g. Prism local quant)
 
-**Mandatory LLManifold policy** (enforced in router + MCP instructions): each BenchBase Speed alias must use `clients: [benchbase]` and `allow: [min_tokens, ignore_eos]`. Shared chat routes strip forcing keys — do not point BenchBase at a hermes/openwebui/benchbase route. Operator docs on revenant: `llmanifold/doc/benchbase-speed-routes.md` (policy) and **`llmanifold/doc/CURSOR_TASK_BENCHBASE_SPEED_ROUTES.md`** (exact `update_route` / `duplicate_route` steps for the LLManifold Cursor session).
+**LLManifold policy:** BenchBase uses the **same published route** as Hermes and Open WebUI (`clients` includes `benchbase`). Speed does not require `allow` or a second alias. See `llmanifold/doc/benchbase-speed-routes.md` and `llmanifold/doc/agent-bench-pipeline.md`.
 
 The upstream must honor forwarded `min_tokens` / `ignore_eos` (vLLM, OpenRouter, **Strata Poly** on Prism, etc.). LLManifold only stops stripping. Failure modes:
 

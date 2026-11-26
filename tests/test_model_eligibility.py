@@ -46,7 +46,7 @@ def test_extract_model_info_fields():
 def test_extract_model_info_llmanifold_v1_models_row():
     """LLManifold advertises context on /v1/models rows (no /model/info)."""
     row = {
-        "id": "glm-5.3-flash-spark",
+        "id": "glm-5.3-flash",
         "object": "model",
         "owned_by": "llmanifold",
         "context_length": 262144,

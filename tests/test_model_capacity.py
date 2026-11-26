@@ -28,6 +28,22 @@ def test_apply_litellm_info_skips_manual_context():
     assert model.context_window == 8192
 
 
+def test_apply_litellm_info_vision_true_and_explicit_false():
+    model = Model(name="seat-v", endpoint_url="http://127.0.0.1:9", color="green")
+    model.supports_vision = False
+    _apply_litellm_info(model, {"supports_vision": True})
+    assert model.supports_vision is True
+    _apply_litellm_info(model, {"supports_vision": False})
+    assert model.supports_vision is False
+
+
+def test_apply_litellm_info_missing_vision_leaves_flag():
+    model = Model(name="seat-v", endpoint_url="http://127.0.0.1:9", color="green")
+    model.supports_vision = True
+    _apply_litellm_info(model, {"context_window": 65536})
+    assert model.supports_vision is True
+
+
 def test_apply_litellm_info_overwrites_discovered_context():
     model = Model(name="seat-a", endpoint_url="http://127.0.0.1:9", color="blue")
     model.context_window = 8192

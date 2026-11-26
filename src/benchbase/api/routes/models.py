@@ -185,7 +185,11 @@ def _model_out(m: Model, *, finalist_eligible: bool | None = None) -> ModelOut:
 def _apply_litellm_info(model: Model, info: dict[str, Any] | None) -> None:
     if not info:
         return
-    model.supports_vision = bool(info.get("supports_vision"))
+    vision = info.get("supports_vision")
+    if vision is True:
+        model.supports_vision = True
+    elif vision is False:
+        model.supports_vision = False
     ctx = info.get("context_window")
     if (
         isinstance(ctx, int)

@@ -119,7 +119,7 @@ class LiteLLMClient:
     def _extract_model_info(
         cls, info: dict[str, Any], row: dict[str, Any]
     ) -> dict[str, Any]:
-        supports_vision = cls._extract_supports_vision(info) or cls._extract_supports_vision(row)
+        supports_vision = cls._resolve_supports_vision(info, row)
         context = cls._first_int(
             info,
             row,
@@ -161,12 +161,14 @@ class LiteLLMClient:
             for k in raw_keys:
                 if k in src and src[k] is not None and k not in raw:
                     raw[k] = src[k]
-        return {
-            "supports_vision": supports_vision,
+        out: dict[str, Any] = {
             "context_window": context,
             "max_output_tokens": max_out,
             "raw": raw,
         }
+        if supports_vision is not None:
+            out["supports_vision"] = supports_vision
+        return out
 
     @staticmethod
     def _first_int(
@@ -183,6 +185,28 @@ class LiteLLMClient:
                     return int(v)
                 if isinstance(v, str) and v.isdigit():
                     return int(v)
+        return None
+
+    @classmethod
+    def _resolve_supports_vision(
+        cls, info: dict[str, Any], row: dict[str, Any]
+    ) -> bool | None:
+        for data in (info, row):
+            if not isinstance(data, dict):
+                continue
+            for container in (
+                data,
+                data.get("model_info") if isinstance(data.get("model_info"), dict) else None,
+            ):
+                if not isinstance(container, dict):
+                    continue
+                sv = container.get("supports_vision")
+                if sv is True:
+                    return True
+                if sv is False:
+                    return False
+        if cls._extract_supports_vision(info) or cls._extract_supports_vision(row):
+            return True
         return None
 
     @staticmethod
