@@ -15,6 +15,7 @@ from benchbase.db.models import Model, Result, Run
 from benchbase.db.session import get_db
 from benchbase.export_scorecard_csv import scorecard_to_csv
 from benchbase.paired_compare import paired_compare_axis, paired_compare_matrix
+from benchbase.revision_compare import compare_revisions
 from benchbase.scoring import compute_model_scorecard, compute_scorecard
 
 router = APIRouter()
@@ -164,6 +165,34 @@ async def paired_compare_all(
     db: AsyncSession = Depends(get_db),
 ):
     return await paired_compare_matrix(db, model_a, model_b)
+
+
+@router.get(
+    "/revision-compare",
+    operation_id="revision_compare",
+    summary="Compare two deployment revisions",
+    description="Authoritative runs on the same logical deployment key; paired items and responsiveness.",
+)
+async def revision_compare(
+    model_name: str = Query(...),
+    revision_a: int = Query(...),
+    revision_b: int = Query(...),
+    run_a: int | None = Query(None),
+    run_b: int | None = Query(None),
+    tier: str | None = Query(None),
+    experiment_id: str | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+):
+    return await compare_revisions(
+        db,
+        model_name=model_name,
+        revision_a=revision_a,
+        revision_b=revision_b,
+        run_a_id=run_a,
+        run_b_id=run_b,
+        tier=tier,
+        experiment_id=experiment_id,
+    )
 
 
 @router.get(

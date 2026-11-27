@@ -145,6 +145,80 @@ async def paired_compare_axis(
     }
 
 
+async def _axis_result_for_run(
+    db: AsyncSession,
+    run_id: int,
+    axis: str,
+) -> Result | None:
+    prefix = f"{axis}:"
+    stmt = (
+        select(Result)
+        .where(Result.run_id == run_id, Result.task_name.startswith(prefix))
+        .options(selectinload(Result.items))
+        .order_by(Result.n_items.desc().nullslast(), Result.id.desc())
+    )
+    rows = (await db.execute(stmt)).scalars().all()
+    for r in rows:
+        if r.items:
+            return r
+    return rows[0] if rows else None
+
+
+async def paired_compare_runs(
+    db: AsyncSession,
+    run_a_id: int,
+    run_b_id: int,
+    axis: str,
+    *,
+    content_hash_a: str | None = None,
+    content_hash_b: str | None = None,
+) -> dict[str, object]:
+    if axis not in RADAR_AXES:
+        return {"error": f"unsupported axis {axis}"}
+    if content_hash_a and content_hash_b and content_hash_a != content_hash_b:
+        return {
+            "run_a_id": run_a_id,
+            "run_b_id": run_b_id,
+            "axis": axis,
+            "verdict": "incompatible_battery",
+            "shared_items": 0,
+            "suite_content_hash_a": content_hash_a,
+            "suite_content_hash_b": content_hash_b,
+            "interpretation": "Suite content hashes differ; paired comparison not valid.",
+        }
+    ra = await _axis_result_for_run(db, run_a_id, axis)
+    rb = await _axis_result_for_run(db, run_b_id, axis)
+    if not ra or not rb:
+        return {
+            "run_a_id": run_a_id,
+            "run_b_id": run_b_id,
+            "axis": axis,
+            "verdict": "insufficient data",
+            "shared_items": 0,
+            "interpretation": "Nonsignificant or insufficient discordant pairs — not equivalence.",
+        }
+    a_map = _item_pass_map(ra.items or [])
+    b_map = _item_pass_map(rb.items or [])
+    shared = set(a_map) & set(b_map)
+    if len(shared) < 5:
+        verdict = "insufficient data"
+    else:
+        verdict = mcnemar_from_items(a_map, b_map)
+    return {
+        "run_a_id": run_a_id,
+        "run_b_id": run_b_id,
+        "axis": axis,
+        "verdict": verdict,
+        "shared_items": len(shared),
+        "interpretation": (
+            "Nonsignificant McNemar is not evidence of equivalence; "
+            "exploratory pairwise comparison with one axis per request."
+        ),
+        "result_a_id": ra.id,
+        "result_b_id": rb.id,
+    }
+
+
 async def paired_compare_matrix(
     db: AsyncSession,
     model_a: str,

@@ -701,6 +701,26 @@ export const api = {
       }>(
         `/results/paired_compare_matrix?model_a=${encodeURIComponent(modelA)}&model_b=${encodeURIComponent(modelB)}`,
       ),
+    revisionCompare: (params: {
+      model_name: string;
+      revision_a: number;
+      revision_b: number;
+      run_a?: number;
+      run_b?: number;
+      tier?: string;
+      experiment_id?: string;
+    }) => {
+      const q = new URLSearchParams({
+        model_name: params.model_name,
+        revision_a: String(params.revision_a),
+        revision_b: String(params.revision_b),
+      });
+      if (params.run_a != null) q.set("run_a", String(params.run_a));
+      if (params.run_b != null) q.set("run_b", String(params.run_b));
+      if (params.tier) q.set("tier", params.tier);
+      if (params.experiment_id) q.set("experiment_id", params.experiment_id);
+      return request<Record<string, unknown>>(`/results/revision-compare?${q}`);
+    },
     /** Server-built CSV (always includes ranking_cohort / cohort_eligible). */
     downloadModelScorecardCsv: async (
       rankingCohort = "standard_completed",
@@ -719,6 +739,42 @@ export const api = {
       a.download = `benchbase-models-${stamp}.csv`;
       a.click();
       URL.revokeObjectURL(url);
+    },
+  },
+  evidence: {
+    deploymentRevisions: (modelName: string, logicalKey?: string) => {
+      const q = new URLSearchParams({ model_name: modelName });
+      if (logicalKey) q.set("logical_key", logicalKey);
+      return request<
+        Array<{
+          id: number;
+          observed_at?: string | null;
+          deployment_fingerprint_hash?: string | null;
+          deployment_completeness?: string | null;
+          deployment_synthetic_legacy?: boolean;
+          logical_deployment_key?: string | null;
+        }>
+      >(`/evidence/deployment-revisions?${q}`);
+    },
+    revisionRuns: (
+      revisionId: number,
+      opts?: { suite_axis?: string; tier?: string; experiment_id?: string },
+    ) => {
+      const q = new URLSearchParams();
+      if (opts?.suite_axis) q.set("suite_axis", opts.suite_axis);
+      if (opts?.tier) q.set("tier", opts.tier);
+      if (opts?.experiment_id) q.set("experiment_id", opts.experiment_id);
+      const qs = q.toString();
+      return request<{
+        revision_id: number;
+        logical_deployment_key?: string | null;
+        runs: Array<{
+          run_id: number;
+          suite_axis?: string | null;
+          authoritative?: boolean;
+          tier?: string;
+        }>;
+      }>(`/evidence/deployment-revisions/${revisionId}/runs${qs ? `?${qs}` : ""}`);
     },
   },
   settings: {

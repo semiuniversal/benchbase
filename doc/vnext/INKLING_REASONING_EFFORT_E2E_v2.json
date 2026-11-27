@@ -1,0 +1,212 @@
+{
+  "experiment": "acceptance_reasoning_effort_e2e_v2",
+  "model": "inkling2-mini-nvfp4-mx8-mastiff",
+  "disqualified_runs": [
+    2903,
+    2904,
+    2905,
+    2906
+  ],
+  "protocol_notes": [
+    "Manifold reasoning_effort changed only between minimal and low batches.",
+    "Runs 2935-2938 recorded deployment_fingerprint_drift (route or upstream moved during capture); deployment_measurement_authority=false \u2014 excluded from authoritative catalogs.",
+    "Run 2937 paused when benchbase container was recreated mid-delivery; resumed to completion.",
+    "Revision-compare rev 28 vs 30 still demonstrates API wiring (descriptive + fingerprint diff)."
+  ],
+  "phases": [
+    {
+      "reasoning_effort": "minimal",
+      "knowledge_run": {
+        "run_id": 2935,
+        "status": "completed",
+        "suite_id": 3,
+        "revision_id": 28,
+        "fingerprint_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+        "deployment_measurement_authority": false,
+        "drift": {
+          "start_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+          "end_hash": "d03cef36dd70f734a1f9b98d1477cbcdda2638a3e6192872513d219fa1378360",
+          "end_revision_id": 29
+        },
+        "experiment_phase": "reasoning_effort=minimal"
+      },
+      "speed_run": {
+        "run_id": 2936,
+        "status": "completed",
+        "suite_id": 2,
+        "revision_id": 28,
+        "fingerprint_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+        "deployment_measurement_authority": false,
+        "drift": {
+          "start_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+          "end_hash": "d03cef36dd70f734a1f9b98d1477cbcdda2638a3e6192872513d219fa1378360",
+          "end_revision_id": 29
+        },
+        "experiment_phase": "reasoning_effort=minimal"
+      }
+    },
+    {
+      "reasoning_effort": "low",
+      "knowledge_run": {
+        "run_id": 2937,
+        "status": "completed",
+        "suite_id": 3,
+        "revision_id": 30,
+        "fingerprint_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+        "deployment_measurement_authority": false,
+        "drift": {
+          "start_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+          "end_hash": "4764643ef2db2cbe5eb6d51eff495532108b6f35001d8551fc357d5abc105139",
+          "end_revision_id": 32
+        },
+        "experiment_phase": "reasoning_effort=low"
+      },
+      "speed_run": {
+        "run_id": 2938,
+        "status": "completed",
+        "suite_id": 2,
+        "revision_id": 30,
+        "fingerprint_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+        "deployment_measurement_authority": false,
+        "drift": {
+          "start_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+          "end_hash": "5f46a48a7ac9c72f89a9f9620b5cdcdc221078adee734f6504bf4d72254fafae",
+          "end_revision_id": 31
+        },
+        "experiment_phase": "reasoning_effort=low"
+      }
+    }
+  ],
+  "revision_compare_pair": {
+    "revision_a": 28,
+    "revision_b": 30
+  },
+  "revision_compare": {
+    "identity": {
+      "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+      "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+      "revision_a": {
+        "id": 28,
+        "deployment_revision_id": 28,
+        "deployment_fingerprint_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+        "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+        "deployment_completeness": "full",
+        "deployment_synthetic_legacy": false
+      },
+      "revision_b": {
+        "id": 30,
+        "deployment_revision_id": 30,
+        "deployment_fingerprint_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+        "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+        "deployment_completeness": "full",
+        "deployment_synthetic_legacy": false
+      },
+      "fingerprint_diff": {
+        "benchmark_overrides": {
+          "value": {
+            "a": {
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=minimal",
+              "prefill_protocol": "uncached_b_v1"
+            },
+            "b": {
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=low",
+              "prefill_protocol": "uncached_b_v1"
+            }
+          }
+        },
+        "inference_policy": {
+          "sampling_fixed": {
+            "a": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            },
+            "b": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "low"
+                },
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1,
+                "temperature": 1,
+                "top_k": 0,
+                "top_p": 1
+              }
+            }
+          },
+          "thinking": {
+            "a": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            },
+            "b": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "low"
+                }
+              }
+            }
+          }
+        },
+        "logical_deployment_key": {
+          "status": "added_in_b"
+        },
+        "model_name": {
+          "status": "added_in_b"
+        },
+        "schema": {
+          "status": "added_in_b"
+        }
+      }
+    },
+    "quality": {
+      "revision_a": {},
+      "revision_b": {}
+    },
+    "paired": {},
+    "responsiveness": {
+      "revision_a": null,
+      "revision_b": null
+    },
+    "runs_selected": {
+      "by_axis_a": {
+        "knowledge": null,
+        "reasoning": null,
+        "math": null,
+        "coding": null,
+        "tool_calling": null,
+        "instruction": null
+      },
+      "by_axis_b": {
+        "knowledge": null,
+        "reasoning": null,
+        "math": null,
+        "coding": null,
+        "tool_calling": null,
+        "instruction": null
+      },
+      "speed_a": null,
+      "speed_b": null
+    },
+    "telemetry": {},
+    "interpretation": "Revision comparison is descriptive and paired-item exploratory; not fleet Borda rank."
+  }
+}

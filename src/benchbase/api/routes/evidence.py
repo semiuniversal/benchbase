@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from benchbase.db.models import DeploymentRevision, EvidenceObservation, Model
 from benchbase.db.session import get_db
 from benchbase.evidence.deployment_scorecard import revisions_for_logical_key, revision_labels
+from benchbase.evidence.revision_runs import list_authoritative_runs, logical_key_from_revision
 from benchbase.evidence.store import artifact_root
 
 router = APIRouter()
@@ -47,6 +48,32 @@ async def list_deployment_revisions(
         }
         for rev in rows
     ]
+
+
+@router.get("/deployment-revisions/{revision_id}/runs")
+async def deployment_revision_runs(
+    revision_id: int,
+    suite_axis: str | None = None,
+    tier: str | None = None,
+    experiment_id: str | None = None,
+    include_non_authoritative: bool = False,
+    db: AsyncSession = Depends(get_db),
+):
+    rev = await db.get(DeploymentRevision, revision_id)
+    if not rev:
+        raise HTTPException(404, "Deployment revision not found")
+    return {
+        "revision_id": revision_id,
+        "logical_deployment_key": logical_key_from_revision(rev),
+        "runs": await list_authoritative_runs(
+            db,
+            revision_id,
+            suite_axis=suite_axis,
+            tier=tier,
+            experiment_id=experiment_id,
+            include_non_authoritative=include_non_authoritative,
+        ),
+    }
 
 
 @router.get("/observations")

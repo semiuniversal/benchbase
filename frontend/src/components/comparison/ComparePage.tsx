@@ -38,6 +38,7 @@ import {
   normalizeDecodeForRadar,
 } from "./speedFormat";
 import { downloadCompareReport } from "./exportCompareReport";
+import { RevisionCompareTab } from "./RevisionCompareTab";
 import { speedIndexExplain } from "./speedIndexCopy";
 
 const RADAR_QUALITY_AXES = [
@@ -72,7 +73,8 @@ type CompareViewMode =
   | "heatmap"
   | "table"
   | "quality_responsiveness"
-  | "performance_hierarchy";
+  | "performance_hierarchy"
+  | "revision_compare";
 
 const AXIS_LABELS: Record<string, string> = {
   knowledge: "Knowledge",
@@ -817,16 +819,23 @@ export function ComparePage() {
             <Tabs.Tab value="table">Table</Tabs.Tab>
             <Tabs.Tab value="quality_responsiveness">Quality vs responsiveness</Tabs.Tab>
             <Tabs.Tab value="performance_hierarchy">Performance hierarchy</Tabs.Tab>
+            <Tabs.Tab value="revision_compare">Revision compare</Tabs.Tab>
           </Tabs.List>
         </Tabs>
       </Group>
+
+      {mode === "revision_compare" && (
+        <RevisionCompareTab
+          models={catalogEntries.map((e) => ({ name: e.model_name }))}
+        />
+      )}
 
       {scorecard.isLoading && <Loader />}
       {!scorecard.isLoading && !hasHistory && (
         <Text c="dimmed">No completed v2 runs yet. Launch a Smoke or Standard tier from Benchmarks.</Text>
       )}
 
-      {hasHistory && (
+      {hasHistory && mode !== "revision_compare" && (
         <>
           <MultiSelect
             label="Models to compare"
