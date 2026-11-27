@@ -1,6 +1,6 @@
-import { Card, Stack, Text, Title } from "@mantine/core";
-import { BarsList } from "@mantine/charts";
-import { useMemo } from "react";
+import { Card, Stack, Text, Title, Tooltip } from "@mantine/core";
+import { BarsList, type BarsListBarData } from "@mantine/charts";
+import { useMemo, type ReactNode } from "react";
 import type { ScorecardEntry } from "../../api/client";
 import {
   decodeThroughputFootnote,
@@ -9,6 +9,24 @@ import {
   workClockEligible,
 } from "./comparePerformanceViews";
 import { formatTokPerSec, headlineDecodeTps } from "./speedFormat";
+
+const barLabelProps = {
+  style: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap" as const,
+    paddingInline: 10,
+    minWidth: 0,
+  },
+};
+
+function barWithTooltip(data: BarsListBarData, defaultBar: ReactNode): ReactNode {
+  return (
+    <Tooltip label={data.name} multiline maw={420} withArrow openDelay={250}>
+      <div style={{ width: "100%" }}>{defaultBar}</div>
+    </Tooltip>
+  );
+}
 
 export function PerformanceHierarchyTab({ entries }: { entries: ScorecardEntry[] }) {
   const throughputBars = useMemo(() => {
@@ -20,6 +38,7 @@ export function PerformanceHierarchyTab({ entries }: { entries: ScorecardEntry[]
           name: entry.model_name,
           value: tps,
           color: seriesColorToken(entry.model_color, i),
+          variant: "filled" as const,
         };
       })
       .filter((b): b is NonNullable<typeof b> => b != null)
@@ -33,12 +52,22 @@ export function PerformanceHierarchyTab({ entries }: { entries: ScorecardEntry[]
         name: entry.model_name,
         value: entry.speed!.sec_per_correct as number,
         color: seriesColorToken(entry.model_color, i),
+        variant: "filled" as const,
       }))
       .sort((a, b) => a.value - b.value);
   }, [entries]);
 
   const footnote = useMemo(() => decodeThroughputFootnote(entries), [entries]);
   const provNote = useMemo(() => measurementProvenanceFootnote(entries), [entries]);
+
+  const barsListCommon = {
+    barTextColor: "white",
+    autoContrast: false,
+    minBarSize: 140,
+    barHeight: 36,
+    getBarProps: () => barLabelProps,
+    renderBar: barWithTooltip,
+  };
 
   return (
     <Card withBorder shadow="sm" padding="md">
@@ -66,9 +95,7 @@ export function PerformanceHierarchyTab({ entries }: { entries: ScorecardEntry[]
               barsLabel="Model"
               valueLabel="Decode tok/s"
               valueFormatter={(v) => formatTokPerSec(v) ?? `${v.toFixed(1)} t/s`}
-              minBarSize={140}
-              barHeight={36}
-              autoContrast
+              {...barsListCommon}
             />
           )}
         </Stack>
@@ -91,9 +118,7 @@ export function PerformanceHierarchyTab({ entries }: { entries: ScorecardEntry[]
               barsLabel="Model"
               valueLabel="Sec/correct"
               valueFormatter={(v) => (v >= 10 ? `${v.toFixed(1)} s` : `${v.toFixed(2)} s`)}
-              minBarSize={140}
-              barHeight={36}
-              autoContrast
+              {...barsListCommon}
             />
           )}
         </Stack>

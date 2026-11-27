@@ -53,6 +53,7 @@ import {
   formatTeff,
   TEFF_GLOSSARY,
 } from "./agenticScoreFormat";
+import { suggestFamilyFromRouterName } from "../comparison/modelFamilyLabel";
 import { headlineDecodeTps } from "../comparison/speedFormat";
 import {
   buildModelMaps,
@@ -129,20 +130,29 @@ function ModelCard({
   const queryClient = useQueryClient();
   const maps = buildModelMaps([model]);
   const [notes, setNotes] = useState(model.notes ?? "");
+  const [family, setFamily] = useState(model.base_model ?? "");
   const [contextWindow, setContextWindow] = useState<number | "">(
     model.context_window ?? "",
   );
   const [vramGb, setVramGb] = useState<number | "">(model.vram_gb ?? "");
 
+  const familySuggestion = useMemo(
+    () => suggestFamilyFromRouterName(model.name),
+    [model.name],
+  );
+
   useEffect(() => {
     setNotes(detail?.model.notes ?? model.notes ?? "");
+    setFamily(detail?.model.base_model ?? model.base_model ?? "");
     setContextWindow(detail?.model.context_window ?? model.context_window ?? "");
     setVramGb(detail?.model.vram_gb ?? model.vram_gb ?? "");
   }, [
     detail?.model.notes,
+    detail?.model.base_model,
     detail?.model.context_window,
     detail?.model.vram_gb,
     model.notes,
+    model.base_model,
     model.context_window,
     model.vram_gb,
     model.id,
@@ -154,6 +164,22 @@ function ModelCard({
       queryClient.invalidateQueries({ queryKey: ["models"] });
       queryClient.invalidateQueries({ queryKey: ["model-detail", model.id] });
       notifications.show({ title: "Notes saved", message: model.name, color: "green" });
+    },
+    onError: (e: Error) =>
+      notifications.show({ title: "Save failed", message: e.message, color: "red" }),
+  });
+
+  const saveFamily = useMutation({
+    mutationFn: () => api.models.update(model.id, { base_model: family.trim() }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["models"] });
+      queryClient.invalidateQueries({ queryKey: ["model-detail", model.id] });
+      queryClient.invalidateQueries({ queryKey: ["model-scorecard"] });
+      notifications.show({
+        title: "Model family saved",
+        message: model.name,
+        color: "green",
+      });
     },
     onError: (e: Error) =>
       notifications.show({ title: "Save failed", message: e.message, color: "red" }),
@@ -286,6 +312,11 @@ function ModelCard({
                   {formatVramGb(model.vram_gb)}
                 </Badge>
               )}
+              {model.base_model?.trim() ? (
+                <Badge size="sm" variant="outline" color="grape">
+                  {model.base_model.trim()}
+                </Badge>
+              ) : null}
               {eligible ? (
                 <Badge size="sm" color="teal" variant="light">
                   Creative ready
@@ -510,6 +541,43 @@ function ModelCard({
                   >
                     Thorough {detail.tiers.thorough_completed ? "✓" : "—"}
                   </Badge>
+                </Group>
+              </div>
+
+              <div>
+                <Text size="sm" fw={600}>
+                  Model family
+                </Text>
+                <Text size="xs" c="dimmed" mb={4}>
+                  Short label for Compare charts and filters (e.g. GLM, Inkling, Qwen). Use this
+                  when the router alias is obscure — it overrides automatic name guessing.
+                </Text>
+                <Group align="flex-end" wrap="wrap">
+                  <TextInput
+                    placeholder={`e.g. ${familySuggestion}`}
+                    value={family}
+                    onChange={(e) => setFamily(e.currentTarget.value)}
+                    style={{ flex: 1, minWidth: 200 }}
+                    maxLength={64}
+                  />
+                  <Button
+                    size="xs"
+                    variant="light"
+                    mb={2}
+                    onClick={() => setFamily(familySuggestion)}
+                    disabled={family === familySuggestion}
+                  >
+                    Use suggestion
+                  </Button>
+                  <Button
+                    size="xs"
+                    mb={2}
+                    loading={saveFamily.isPending}
+                    onClick={() => saveFamily.mutate()}
+                    disabled={family === (detail.model.base_model ?? "")}
+                  >
+                    Save family
+                  </Button>
                 </Group>
               </div>
 
