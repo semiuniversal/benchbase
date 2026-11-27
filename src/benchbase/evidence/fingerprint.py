@@ -9,6 +9,25 @@ from typing import Any
 
 FINGERPRINT_SCHEMA = "benchbase.deployment_fingerprint.v1"
 
+# Never hash these inside benchmark_overrides — they are run provenance, not deployment policy.
+_FINGERPRINT_META_EXCLUDE = frozenset(
+    {
+        "deployment_revision_id",
+        "deployment_fingerprint_hash",
+        "deployment_fingerprint_drift",
+        "deployment_measurement_authority",
+        "deployment_fingerprint_snapshot_hash",
+    }
+)
+
+
+def run_overrides_for_fingerprint(meta: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Run metadata keys that affect the deployment fingerprint (excludes provenance)."""
+    if not meta:
+        return None
+    return {k: v for k, v in meta.items() if k not in _FINGERPRINT_META_EXCLUDE}
+
+
 _SECRET_KEYS = frozenset(
     {
         "api_key",

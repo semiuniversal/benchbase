@@ -4,6 +4,7 @@ from benchbase.evidence.fingerprint import (
     build_fingerprint_v1,
     fingerprint_hash,
     logical_deployment_key,
+    run_overrides_for_fingerprint,
 )
 
 
@@ -46,6 +47,15 @@ def test_strip_secrets_in_manifold_route():
     dumped = str(fp)
     assert "sekret" not in dumped
     assert "[redacted]" in dumped
+
+
+def test_provenance_stripped_from_run_overrides():
+    meta = {
+        "eval_mode": "smoke",
+        "deployment_revision_id": 42,
+        "deployment_fingerprint_hash": "deadbeef",
+    }
+    assert run_overrides_for_fingerprint(meta) == {"eval_mode": "smoke"}
 
 
 def test_logical_deployment_key_normalized():

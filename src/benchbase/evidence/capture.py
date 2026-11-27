@@ -14,6 +14,7 @@ from benchbase.evidence.fingerprint import (
     build_fingerprint_v1,
     completeness_from_fingerprint,
     fingerprint_hash,
+    run_overrides_for_fingerprint,
 )
 from benchbase.manifold_speed_route import fetch_manifold_route
 
@@ -50,7 +51,7 @@ async def capture_deployment_revision(
         litellm_info=info,
         operator_meta=op,
         manifold_route=route,
-        run_overrides=run_meta,
+        run_overrides=run_overrides_for_fingerprint(run_meta),
         manifold_error=err,
     )
     h = fingerprint_hash(fp)
@@ -85,4 +86,5 @@ async def attach_revision_to_run_metadata(
     out = dict(meta)
     out["deployment_revision_id"] = revision.id
     out["deployment_fingerprint_hash"] = revision.fingerprint_hash
+    out["deployment_fingerprint_snapshot_hash"] = revision.fingerprint_hash
     return out

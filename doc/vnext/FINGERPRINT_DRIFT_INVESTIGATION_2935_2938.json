@@ -1,0 +1,1284 @@
+{
+  "run_ids": [
+    2935,
+    2936,
+    2937,
+    2938
+  ],
+  "summary": "All four runs record end-of-run drift (28\u219229, 30\u219231). Within-phase field diffs are limited to provenance keys re-injected into `benchmark_overrides` at end capture.",
+  "mechanism": "At `create_run`, `capture_deployment_revision` hashes `run_meta` **before** `attach_revision_to_run_metadata` adds `deployment_revision_id` and `deployment_fingerprint_hash`. At run completion, `_record_deployment_drift` re-captures with the full persisted metadata, so those keys enter `benchmark_overrides` and change the fingerprint hash without an inference change.",
+  "verdict": "**Drift disqualification was over-broad** for same-phase completion: exclusions followed real hash inequality but the delta was metadata self-contamination, not Manifold or engine movement. **Fix:** strip provenance keys from fingerprint run overrides; keep strict drift for substantive `inference_policy` changes. Run 2937 was paused during a BenchBase container recreate (operator protocol violation); that is separate from the canonicalization bug.",
+  "runs": [
+    {
+      "run_id": 2935,
+      "status": "completed",
+      "suite_id": 3,
+      "started_at": "2026-11-27 21:19:00.722796",
+      "completed_at": "2026-11-27 21:19:56.368801",
+      "deployment_revision_id": 28,
+      "metadata": {
+        "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+        "experiment_phase": "reasoning_effort=minimal",
+        "deployment_fingerprint_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+        "deployment_measurement_authority": false,
+        "pause_reason": null,
+        "drift": {
+          "start_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+          "end_hash": "d03cef36dd70f734a1f9b98d1477cbcdda2638a3e6192872513d219fa1378360",
+          "end_revision_id": 29
+        }
+      },
+      "start_revision": {
+        "id": 28,
+        "fingerprint_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+        "fingerprint": {
+          "artifact": {
+            "base_model": {
+              "source": "configured",
+              "status": "configured",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "model_id": {
+              "source": "observed",
+              "status": "unknown",
+              "value": null
+            },
+            "quantization": {
+              "source": "configured",
+              "status": "configured",
+              "value": "nvfp4-mx8"
+            }
+          },
+          "benchmark_overrides": {
+            "source": "configured",
+            "status": "configured",
+            "value": {
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=minimal",
+              "prefill_protocol": "uncached_b_v1"
+            }
+          },
+          "context": {
+            "context_window": {
+              "source": "observed",
+              "status": "observed",
+              "value": 262144
+            },
+            "kv_cache": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            }
+          },
+          "endpoint": {
+            "manifold_fetch_error": null,
+            "manifold_route": {
+              "source": "observed",
+              "status": "observed",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "url_host": {
+              "source": "configured",
+              "status": "configured",
+              "value": "revenant.jackalope-bicolor.ts.net:20004"
+            }
+          },
+          "engine": {
+            "backend_runtime": {
+              "source": "configured",
+              "status": "configured",
+              "value": "basalt"
+            },
+            "upstream": {
+              "source": "observed",
+              "status": "observed",
+              "value": "mastiff"
+            }
+          },
+          "hardware": {
+            "gpu": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "host_label": {
+              "source": "configured",
+              "status": "configured",
+              "value": "mastiff"
+            },
+            "vram_gb": {
+              "source": "observed",
+              "status": "observed",
+              "value": 17.0
+            }
+          },
+          "inference_policy": {
+            "expert_placement": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "sampling_defaults": {
+              "source": "configured",
+              "status": "configured",
+              "value": {
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1.0,
+                "temperature": 1.0,
+                "top_k": 0,
+                "top_p": 1.0
+              }
+            },
+            "sampling_fixed": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            },
+            "speculative_decode": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "thinking": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            }
+          },
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+          "schema": "benchbase.deployment_fingerprint.v1"
+        },
+        "completeness": "full"
+      },
+      "end_revision": {
+        "id": 29,
+        "fingerprint_hash": "d03cef36dd70f734a1f9b98d1477cbcdda2638a3e6192872513d219fa1378360",
+        "fingerprint": {
+          "artifact": {
+            "base_model": {
+              "source": "configured",
+              "status": "configured",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "model_id": {
+              "source": "observed",
+              "status": "unknown",
+              "value": null
+            },
+            "quantization": {
+              "source": "configured",
+              "status": "configured",
+              "value": "nvfp4-mx8"
+            }
+          },
+          "benchmark_overrides": {
+            "source": "configured",
+            "status": "configured",
+            "value": {
+              "deployment_fingerprint_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+              "deployment_revision_id": 28,
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=minimal",
+              "prefill_protocol": "uncached_b_v1"
+            }
+          },
+          "context": {
+            "context_window": {
+              "source": "observed",
+              "status": "observed",
+              "value": 262144
+            },
+            "kv_cache": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            }
+          },
+          "endpoint": {
+            "manifold_fetch_error": null,
+            "manifold_route": {
+              "source": "observed",
+              "status": "observed",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "url_host": {
+              "source": "configured",
+              "status": "configured",
+              "value": "revenant.jackalope-bicolor.ts.net:20004"
+            }
+          },
+          "engine": {
+            "backend_runtime": {
+              "source": "configured",
+              "status": "configured",
+              "value": "basalt"
+            },
+            "upstream": {
+              "source": "observed",
+              "status": "observed",
+              "value": "mastiff"
+            }
+          },
+          "hardware": {
+            "gpu": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "host_label": {
+              "source": "configured",
+              "status": "configured",
+              "value": "mastiff"
+            },
+            "vram_gb": {
+              "source": "observed",
+              "status": "observed",
+              "value": 17.0
+            }
+          },
+          "inference_policy": {
+            "expert_placement": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "sampling_defaults": {
+              "source": "configured",
+              "status": "configured",
+              "value": {
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1.0,
+                "temperature": 1.0,
+                "top_k": 0,
+                "top_p": 1.0
+              }
+            },
+            "sampling_fixed": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            },
+            "speculative_decode": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "thinking": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            }
+          },
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+          "schema": "benchbase.deployment_fingerprint.v1"
+        },
+        "completeness": "full"
+      },
+      "field_diff": [
+        {
+          "path": "benchmark_overrides.value.deployment_fingerprint_hash",
+          "start": null,
+          "end": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+          "classification": "metadata_serialization"
+        },
+        {
+          "path": "benchmark_overrides.value.deployment_revision_id",
+          "start": null,
+          "end": 28,
+          "classification": "metadata_serialization"
+        }
+      ],
+      "meta_replay_note": {
+        "keys_stripped_from_meta": [
+          "deployment_fingerprint_drift",
+          "deployment_fingerprint_hash",
+          "deployment_measurement_authority",
+          "deployment_revision_id"
+        ]
+      }
+    },
+    {
+      "run_id": 2936,
+      "status": "completed",
+      "suite_id": 2,
+      "started_at": "2026-11-27 21:19:56.379558",
+      "completed_at": "2026-11-27 21:20:08.045320",
+      "deployment_revision_id": 28,
+      "metadata": {
+        "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+        "experiment_phase": "reasoning_effort=minimal",
+        "deployment_fingerprint_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+        "deployment_measurement_authority": false,
+        "pause_reason": null,
+        "drift": {
+          "start_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+          "end_hash": "d03cef36dd70f734a1f9b98d1477cbcdda2638a3e6192872513d219fa1378360",
+          "end_revision_id": 29
+        }
+      },
+      "start_revision": {
+        "id": 28,
+        "fingerprint_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+        "fingerprint": {
+          "artifact": {
+            "base_model": {
+              "source": "configured",
+              "status": "configured",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "model_id": {
+              "source": "observed",
+              "status": "unknown",
+              "value": null
+            },
+            "quantization": {
+              "source": "configured",
+              "status": "configured",
+              "value": "nvfp4-mx8"
+            }
+          },
+          "benchmark_overrides": {
+            "source": "configured",
+            "status": "configured",
+            "value": {
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=minimal",
+              "prefill_protocol": "uncached_b_v1"
+            }
+          },
+          "context": {
+            "context_window": {
+              "source": "observed",
+              "status": "observed",
+              "value": 262144
+            },
+            "kv_cache": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            }
+          },
+          "endpoint": {
+            "manifold_fetch_error": null,
+            "manifold_route": {
+              "source": "observed",
+              "status": "observed",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "url_host": {
+              "source": "configured",
+              "status": "configured",
+              "value": "revenant.jackalope-bicolor.ts.net:20004"
+            }
+          },
+          "engine": {
+            "backend_runtime": {
+              "source": "configured",
+              "status": "configured",
+              "value": "basalt"
+            },
+            "upstream": {
+              "source": "observed",
+              "status": "observed",
+              "value": "mastiff"
+            }
+          },
+          "hardware": {
+            "gpu": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "host_label": {
+              "source": "configured",
+              "status": "configured",
+              "value": "mastiff"
+            },
+            "vram_gb": {
+              "source": "observed",
+              "status": "observed",
+              "value": 17.0
+            }
+          },
+          "inference_policy": {
+            "expert_placement": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "sampling_defaults": {
+              "source": "configured",
+              "status": "configured",
+              "value": {
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1.0,
+                "temperature": 1.0,
+                "top_k": 0,
+                "top_p": 1.0
+              }
+            },
+            "sampling_fixed": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            },
+            "speculative_decode": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "thinking": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            }
+          },
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+          "schema": "benchbase.deployment_fingerprint.v1"
+        },
+        "completeness": "full"
+      },
+      "end_revision": {
+        "id": 29,
+        "fingerprint_hash": "d03cef36dd70f734a1f9b98d1477cbcdda2638a3e6192872513d219fa1378360",
+        "fingerprint": {
+          "artifact": {
+            "base_model": {
+              "source": "configured",
+              "status": "configured",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "model_id": {
+              "source": "observed",
+              "status": "unknown",
+              "value": null
+            },
+            "quantization": {
+              "source": "configured",
+              "status": "configured",
+              "value": "nvfp4-mx8"
+            }
+          },
+          "benchmark_overrides": {
+            "source": "configured",
+            "status": "configured",
+            "value": {
+              "deployment_fingerprint_hash": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+              "deployment_revision_id": 28,
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=minimal",
+              "prefill_protocol": "uncached_b_v1"
+            }
+          },
+          "context": {
+            "context_window": {
+              "source": "observed",
+              "status": "observed",
+              "value": 262144
+            },
+            "kv_cache": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            }
+          },
+          "endpoint": {
+            "manifold_fetch_error": null,
+            "manifold_route": {
+              "source": "observed",
+              "status": "observed",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "url_host": {
+              "source": "configured",
+              "status": "configured",
+              "value": "revenant.jackalope-bicolor.ts.net:20004"
+            }
+          },
+          "engine": {
+            "backend_runtime": {
+              "source": "configured",
+              "status": "configured",
+              "value": "basalt"
+            },
+            "upstream": {
+              "source": "observed",
+              "status": "observed",
+              "value": "mastiff"
+            }
+          },
+          "hardware": {
+            "gpu": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "host_label": {
+              "source": "configured",
+              "status": "configured",
+              "value": "mastiff"
+            },
+            "vram_gb": {
+              "source": "observed",
+              "status": "observed",
+              "value": 17.0
+            }
+          },
+          "inference_policy": {
+            "expert_placement": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "sampling_defaults": {
+              "source": "configured",
+              "status": "configured",
+              "value": {
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1.0,
+                "temperature": 1.0,
+                "top_k": 0,
+                "top_p": 1.0
+              }
+            },
+            "sampling_fixed": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            },
+            "speculative_decode": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "thinking": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "minimal"
+                }
+              }
+            }
+          },
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+          "schema": "benchbase.deployment_fingerprint.v1"
+        },
+        "completeness": "full"
+      },
+      "field_diff": [
+        {
+          "path": "benchmark_overrides.value.deployment_fingerprint_hash",
+          "start": null,
+          "end": "b63073da7476d0fd681e2b990d9b35d2c642084a6bac17a54e329986800f3123",
+          "classification": "metadata_serialization"
+        },
+        {
+          "path": "benchmark_overrides.value.deployment_revision_id",
+          "start": null,
+          "end": 28,
+          "classification": "metadata_serialization"
+        }
+      ],
+      "meta_replay_note": {
+        "keys_stripped_from_meta": [
+          "deployment_fingerprint_drift",
+          "deployment_fingerprint_hash",
+          "deployment_measurement_authority",
+          "deployment_revision_id"
+        ]
+      }
+    },
+    {
+      "run_id": 2937,
+      "status": "completed",
+      "suite_id": 3,
+      "started_at": "2026-11-27 21:29:10.104465",
+      "completed_at": "2026-11-27 21:31:18.710256",
+      "deployment_revision_id": 30,
+      "metadata": {
+        "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+        "experiment_phase": "reasoning_effort=low",
+        "deployment_fingerprint_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+        "deployment_measurement_authority": false,
+        "pause_reason": "Interrupted by server restart \u2014 paused with progress kept. Resume when ready.",
+        "drift": {
+          "start_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+          "end_hash": "4764643ef2db2cbe5eb6d51eff495532108b6f35001d8551fc357d5abc105139",
+          "end_revision_id": 32
+        }
+      },
+      "start_revision": {
+        "id": 30,
+        "fingerprint_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+        "fingerprint": {
+          "artifact": {
+            "base_model": {
+              "source": "configured",
+              "status": "configured",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "model_id": {
+              "source": "observed",
+              "status": "unknown",
+              "value": null
+            },
+            "quantization": {
+              "source": "configured",
+              "status": "configured",
+              "value": "nvfp4-mx8"
+            }
+          },
+          "benchmark_overrides": {
+            "source": "configured",
+            "status": "configured",
+            "value": {
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=low",
+              "prefill_protocol": "uncached_b_v1"
+            }
+          },
+          "context": {
+            "context_window": {
+              "source": "observed",
+              "status": "observed",
+              "value": 262144
+            },
+            "kv_cache": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            }
+          },
+          "endpoint": {
+            "manifold_fetch_error": null,
+            "manifold_route": {
+              "source": "observed",
+              "status": "observed",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "url_host": {
+              "source": "configured",
+              "status": "configured",
+              "value": "revenant.jackalope-bicolor.ts.net:20004"
+            }
+          },
+          "engine": {
+            "backend_runtime": {
+              "source": "configured",
+              "status": "configured",
+              "value": "basalt"
+            },
+            "upstream": {
+              "source": "observed",
+              "status": "observed",
+              "value": "mastiff"
+            }
+          },
+          "hardware": {
+            "gpu": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "host_label": {
+              "source": "configured",
+              "status": "configured",
+              "value": "mastiff"
+            },
+            "vram_gb": {
+              "source": "observed",
+              "status": "observed",
+              "value": 17.0
+            }
+          },
+          "inference_policy": {
+            "expert_placement": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "sampling_defaults": {
+              "source": "configured",
+              "status": "configured",
+              "value": {
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1.0,
+                "temperature": 1.0,
+                "top_k": 0,
+                "top_p": 1.0
+              }
+            },
+            "sampling_fixed": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "low"
+                },
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1,
+                "temperature": 1,
+                "top_k": 0,
+                "top_p": 1
+              }
+            },
+            "speculative_decode": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "thinking": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "low"
+                }
+              }
+            }
+          },
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+          "schema": "benchbase.deployment_fingerprint.v1"
+        },
+        "completeness": "full"
+      },
+      "end_revision": {
+        "id": 32,
+        "fingerprint_hash": "4764643ef2db2cbe5eb6d51eff495532108b6f35001d8551fc357d5abc105139",
+        "fingerprint": {
+          "artifact": {
+            "base_model": {
+              "source": "configured",
+              "status": "configured",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "model_id": {
+              "source": "observed",
+              "status": "unknown",
+              "value": null
+            },
+            "quantization": {
+              "source": "configured",
+              "status": "configured",
+              "value": "nvfp4-mx8"
+            }
+          },
+          "benchmark_overrides": {
+            "source": "configured",
+            "status": "configured",
+            "value": {
+              "deployment_fingerprint_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+              "deployment_revision_id": 30,
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=low",
+              "pause_reason": "Interrupted by server restart \u2014 paused with progress kept. Resume when ready.",
+              "prefill_protocol": "uncached_b_v1"
+            }
+          },
+          "context": {
+            "context_window": {
+              "source": "observed",
+              "status": "observed",
+              "value": 262144
+            },
+            "kv_cache": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            }
+          },
+          "endpoint": {
+            "manifold_fetch_error": null,
+            "manifold_route": {
+              "source": "observed",
+              "status": "observed",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "url_host": {
+              "source": "configured",
+              "status": "configured",
+              "value": "revenant.jackalope-bicolor.ts.net:20004"
+            }
+          },
+          "engine": {
+            "backend_runtime": {
+              "source": "configured",
+              "status": "configured",
+              "value": "basalt"
+            },
+            "upstream": {
+              "source": "observed",
+              "status": "observed",
+              "value": "mastiff"
+            }
+          },
+          "hardware": {
+            "gpu": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "host_label": {
+              "source": "configured",
+              "status": "configured",
+              "value": "mastiff"
+            },
+            "vram_gb": {
+              "source": "observed",
+              "status": "observed",
+              "value": 17.0
+            }
+          },
+          "inference_policy": {
+            "expert_placement": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "sampling_defaults": {
+              "source": "configured",
+              "status": "configured",
+              "value": {
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1.0,
+                "temperature": 1.0,
+                "top_k": 0,
+                "top_p": 1.0
+              }
+            },
+            "sampling_fixed": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "low"
+                },
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1,
+                "temperature": 1,
+                "top_k": 0,
+                "top_p": 1
+              }
+            },
+            "speculative_decode": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "thinking": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "low"
+                }
+              }
+            }
+          },
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+          "schema": "benchbase.deployment_fingerprint.v1"
+        },
+        "completeness": "full"
+      },
+      "field_diff": [
+        {
+          "path": "benchmark_overrides.value.deployment_fingerprint_hash",
+          "start": null,
+          "end": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+          "classification": "metadata_serialization"
+        },
+        {
+          "path": "benchmark_overrides.value.deployment_revision_id",
+          "start": null,
+          "end": 30,
+          "classification": "metadata_serialization"
+        },
+        {
+          "path": "benchmark_overrides.value.pause_reason",
+          "start": null,
+          "end": "Interrupted by server restart \u2014 paused with progress kept. Resume when ready.",
+          "classification": "benchmark_request_change"
+        }
+      ],
+      "meta_replay_note": {
+        "keys_stripped_from_meta": [
+          "deployment_fingerprint_drift",
+          "deployment_fingerprint_hash",
+          "deployment_measurement_authority",
+          "deployment_revision_id"
+        ]
+      }
+    },
+    {
+      "run_id": 2938,
+      "status": "completed",
+      "suite_id": 2,
+      "started_at": "2026-11-27 21:29:21.865850",
+      "completed_at": "2026-11-27 21:29:37.293557",
+      "deployment_revision_id": 30,
+      "metadata": {
+        "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+        "experiment_phase": "reasoning_effort=low",
+        "deployment_fingerprint_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+        "deployment_measurement_authority": false,
+        "pause_reason": null,
+        "drift": {
+          "start_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+          "end_hash": "5f46a48a7ac9c72f89a9f9620b5cdcdc221078adee734f6504bf4d72254fafae",
+          "end_revision_id": 31
+        }
+      },
+      "start_revision": {
+        "id": 30,
+        "fingerprint_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+        "fingerprint": {
+          "artifact": {
+            "base_model": {
+              "source": "configured",
+              "status": "configured",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "model_id": {
+              "source": "observed",
+              "status": "unknown",
+              "value": null
+            },
+            "quantization": {
+              "source": "configured",
+              "status": "configured",
+              "value": "nvfp4-mx8"
+            }
+          },
+          "benchmark_overrides": {
+            "source": "configured",
+            "status": "configured",
+            "value": {
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=low",
+              "prefill_protocol": "uncached_b_v1"
+            }
+          },
+          "context": {
+            "context_window": {
+              "source": "observed",
+              "status": "observed",
+              "value": 262144
+            },
+            "kv_cache": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            }
+          },
+          "endpoint": {
+            "manifold_fetch_error": null,
+            "manifold_route": {
+              "source": "observed",
+              "status": "observed",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "url_host": {
+              "source": "configured",
+              "status": "configured",
+              "value": "revenant.jackalope-bicolor.ts.net:20004"
+            }
+          },
+          "engine": {
+            "backend_runtime": {
+              "source": "configured",
+              "status": "configured",
+              "value": "basalt"
+            },
+            "upstream": {
+              "source": "observed",
+              "status": "observed",
+              "value": "mastiff"
+            }
+          },
+          "hardware": {
+            "gpu": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "host_label": {
+              "source": "configured",
+              "status": "configured",
+              "value": "mastiff"
+            },
+            "vram_gb": {
+              "source": "observed",
+              "status": "observed",
+              "value": 17.0
+            }
+          },
+          "inference_policy": {
+            "expert_placement": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "sampling_defaults": {
+              "source": "configured",
+              "status": "configured",
+              "value": {
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1.0,
+                "temperature": 1.0,
+                "top_k": 0,
+                "top_p": 1.0
+              }
+            },
+            "sampling_fixed": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "low"
+                },
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1,
+                "temperature": 1,
+                "top_k": 0,
+                "top_p": 1
+              }
+            },
+            "speculative_decode": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "thinking": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "low"
+                }
+              }
+            }
+          },
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+          "schema": "benchbase.deployment_fingerprint.v1"
+        },
+        "completeness": "full"
+      },
+      "end_revision": {
+        "id": 31,
+        "fingerprint_hash": "5f46a48a7ac9c72f89a9f9620b5cdcdc221078adee734f6504bf4d72254fafae",
+        "fingerprint": {
+          "artifact": {
+            "base_model": {
+              "source": "configured",
+              "status": "configured",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "model_id": {
+              "source": "observed",
+              "status": "unknown",
+              "value": null
+            },
+            "quantization": {
+              "source": "configured",
+              "status": "configured",
+              "value": "nvfp4-mx8"
+            }
+          },
+          "benchmark_overrides": {
+            "source": "configured",
+            "status": "configured",
+            "value": {
+              "deployment_fingerprint_hash": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+              "deployment_revision_id": 30,
+              "eval_mode": "smoke",
+              "experiment_id": "acceptance_reasoning_effort_e2e_v2",
+              "experiment_phase": "reasoning_effort=low",
+              "prefill_protocol": "uncached_b_v1"
+            }
+          },
+          "context": {
+            "context_window": {
+              "source": "observed",
+              "status": "observed",
+              "value": 262144
+            },
+            "kv_cache": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            }
+          },
+          "endpoint": {
+            "manifold_fetch_error": null,
+            "manifold_route": {
+              "source": "observed",
+              "status": "observed",
+              "value": "inkling2-mini-nvfp4-mx8-mastiff"
+            },
+            "url_host": {
+              "source": "configured",
+              "status": "configured",
+              "value": "revenant.jackalope-bicolor.ts.net:20004"
+            }
+          },
+          "engine": {
+            "backend_runtime": {
+              "source": "configured",
+              "status": "configured",
+              "value": "basalt"
+            },
+            "upstream": {
+              "source": "observed",
+              "status": "observed",
+              "value": "mastiff"
+            }
+          },
+          "hardware": {
+            "gpu": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "host_label": {
+              "source": "configured",
+              "status": "configured",
+              "value": "mastiff"
+            },
+            "vram_gb": {
+              "source": "observed",
+              "status": "observed",
+              "value": 17.0
+            }
+          },
+          "inference_policy": {
+            "expert_placement": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "sampling_defaults": {
+              "source": "configured",
+              "status": "configured",
+              "value": {
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1.0,
+                "temperature": 1.0,
+                "top_k": 0,
+                "top_p": 1.0
+              }
+            },
+            "sampling_fixed": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "chat_template_kwargs": {
+                  "reasoning_effort": "low"
+                },
+                "max_tokens": 32768,
+                "min_p": 0,
+                "repetition_penalty": 1,
+                "temperature": 1,
+                "top_k": 0,
+                "top_p": 1
+              }
+            },
+            "speculative_decode": {
+              "source": "unknown",
+              "status": "unknown",
+              "value": null
+            },
+            "thinking": {
+              "chat_template_kwargs": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "reasoning_effort": "low"
+                }
+              }
+            }
+          },
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+          "schema": "benchbase.deployment_fingerprint.v1"
+        },
+        "completeness": "full"
+      },
+      "field_diff": [
+        {
+          "path": "benchmark_overrides.value.deployment_fingerprint_hash",
+          "start": null,
+          "end": "a29b27b6e195af383fbfc24b536992d45a5260101941a1669e32ffedda7e4824",
+          "classification": "metadata_serialization"
+        },
+        {
+          "path": "benchmark_overrides.value.deployment_revision_id",
+          "start": null,
+          "end": 30,
+          "classification": "metadata_serialization"
+        }
+      ],
+      "meta_replay_note": {
+        "keys_stripped_from_meta": [
+          "deployment_fingerprint_drift",
+          "deployment_fingerprint_hash",
+          "deployment_measurement_authority",
+          "deployment_revision_id"
+        ]
+      }
+    }
+  ]
+}
