@@ -1,0 +1,74 @@
+{
+  "experiment": "acceptance_reasoning_effort_e2e_v1",
+  "model": "inkling2-mini-nvfp4-mx8-mastiff",
+  "phases": [
+    {
+      "run_id": 2903,
+      "status": "completed",
+      "experiment_phase": "reasoning_effort=low",
+      "revision_id": 18,
+      "fingerprint_hash": "2d115a16a6f88e2fcd90e28fc0631e7e020927b0e3a01446ce2d19d187629607",
+      "completeness": "full",
+      "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+      "knowledge_score": 91.0,
+      "prefill_tps_mean": null,
+      "drift": {
+        "start_hash": "2d115a16a6f88e2fcd90e28fc0631e7e020927b0e3a01446ce2d19d187629607",
+        "end_hash": "5a11c2bcf89e70d43280e7536e92ec60b6e4eb1f7dc1ba970212ecc90de22ba6",
+        "end_revision_id": 20
+      },
+      "measurement_authority_note": "completed before remediation deploy; authority flag not set despite drift"
+    },
+    {
+      "run_id": 2904,
+      "status": "completed",
+      "experiment_phase": "reasoning_effort=low",
+      "revision_id": 19,
+      "fingerprint_hash": "e053a781bb7ec6c992d03ecc5b390eca99eceda6e49fded916ee7bce3f941130",
+      "completeness": "full",
+      "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+      "knowledge_score": null,
+      "prefill_tps_mean": 15070.967061725989,
+      "drift": {
+        "start_hash": "e053a781bb7ec6c992d03ecc5b390eca99eceda6e49fded916ee7bce3f941130",
+        "end_hash": "c19827cf61ec561e4c278230bd93d1797598ce7d0e82d5d0a540ba5e825c74ec",
+        "end_revision_id": 21
+      },
+      "measurement_authority": true
+    },
+    {
+      "run_id": 2905,
+      "status": "completed",
+      "experiment_phase": "reasoning_effort=minimal",
+      "revision_id": 22,
+      "fingerprint_hash": "ddab64aaf27c39f245a1dc803a02ed6720c01a8633d7cd43f150330cef2da488",
+      "completeness": "full",
+      "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+      "knowledge_score": 93.0,
+      "prefill_tps_mean": null,
+      "drift": {
+        "start_hash": "ddab64aaf27c39f245a1dc803a02ed6720c01a8633d7cd43f150330cef2da488",
+        "end_hash": "83e156bb8fe2a9ab48f912751a882f1f9784c1163fcff94eba75304c5afe79c7",
+        "end_revision_id": 24
+      },
+      "measurement_authority": true
+    },
+    {
+      "run_id": 2906,
+      "status": "completed",
+      "experiment_phase": "reasoning_effort=minimal",
+      "revision_id": 23,
+      "fingerprint_hash": "3db90bfd3e29499a877a6a0f54c41f73d23d2a0afd6b1aebfe9c9eee0583ecb2",
+      "completeness": "full",
+      "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+      "knowledge_score": null,
+      "prefill_tps_mean": 15045.217799355883,
+      "drift": {
+        "start_hash": "3db90bfd3e29499a877a6a0f54c41f73d23d2a0afd6b1aebfe9c9eee0583ecb2",
+        "end_hash": "410783222306b3bed9ff1f820ed7e1eb67f908737be7c14d3f7db36b303818d2",
+        "end_revision_id": 25
+      },
+      "measurement_authority": true
+    }
+  ]
+}

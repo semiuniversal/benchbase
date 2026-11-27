@@ -7,18 +7,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from benchbase.db.models import BenchmarkAxis, BenchmarkSuite, Model, Result, ResultItem, Run, RunStatus
-from benchbase.scoring import QUALITY_AXES
+from benchbase.scoring import RADAR_AXES
 from benchbase.stats import mcnemar_from_items
 from benchbase.work_clock import load_grouped_runs, pick_sitting, sittings_from_runs
 
 
-async def _current_suite_version(db: AsyncSession, axis: str) -> str | None:
+async def _suite_row(db: AsyncSession, axis: str) -> BenchmarkSuite | None:
     try:
         axis_enum = BenchmarkAxis(axis)
     except ValueError:
         return None
     stmt = select(BenchmarkSuite).where(BenchmarkSuite.axis == axis_enum)
-    row = (await db.execute(stmt)).scalar_one_or_none()
+    return (await db.execute(stmt)).scalar_one_or_none()
+
+
+async def _current_suite_version(db: AsyncSession, axis: str) -> str | None:
+    row = await _suite_row(db, axis)
     return row.suite_version if row else None
 
 
@@ -83,8 +87,8 @@ async def paired_compare_axis(
     model_b: str,
     axis: str,
 ) -> dict[str, object]:
-    if axis not in QUALITY_AXES:
-        return {"error": f"unsupported axis {axis}"}
+    if axis not in RADAR_AXES:
+        return {"error": f"unsupported axis {axis} (gate axes excluded from paired compare)"}
     ma = (
         await db.execute(select(Model).where(Model.name == model_a))
     ).scalar_one_or_none()
@@ -97,6 +101,9 @@ async def paired_compare_axis(
     if not ver:
         return {"error": "no current suite version for axis"}
 
+    suite = await _suite_row(db, axis)
+    content_hash = suite.content_hash if suite else None
+
     ra = await _axis_aggregate_result(db, ma, axis, suite_version=ver)
     rb = await _axis_aggregate_result(db, mb, axis, suite_version=ver)
     if not ra or not rb:
@@ -105,21 +112,34 @@ async def paired_compare_axis(
             "model_b": model_b,
             "axis": axis,
             "suite_version": ver,
+            "suite_content_hash": content_hash,
             "verdict": "insufficient data",
             "shared_items": 0,
+            "interpretation": "Nonsignificant or insufficient discordant pairs — not equivalence.",
         }
 
     a_map = _item_pass_map(ra.items or [])
     b_map = _item_pass_map(rb.items or [])
     shared = set(a_map) & set(b_map)
-    verdict = mcnemar_from_items(a_map, b_map)
+    incomplete_pairs = len(shared)
+    if incomplete_pairs < 5:
+        verdict = "insufficient data"
+    else:
+        verdict = mcnemar_from_items(a_map, b_map)
+
     return {
         "model_a": model_a,
         "model_b": model_b,
         "axis": axis,
         "suite_version": ver,
+        "suite_content_hash": content_hash,
         "verdict": verdict,
-        "shared_items": len(shared),
+        "shared_items": incomplete_pairs,
+        "incomplete_pairs_excluded": True,
+        "interpretation": (
+            "Nonsignificant McNemar is not evidence of equivalence; "
+            "exploratory pairwise comparison with one axis per request."
+        ),
         "result_a_id": ra.id,
         "result_b_id": rb.id,
     }
@@ -131,6 +151,6 @@ async def paired_compare_matrix(
     model_b: str,
 ) -> dict[str, object]:
     axes = {}
-    for axis in QUALITY_AXES:
+    for axis in RADAR_AXES:
         axes[axis] = await paired_compare_axis(db, model_a, model_b, axis)
     return {"model_a": model_a, "model_b": model_b, "axes": axes}

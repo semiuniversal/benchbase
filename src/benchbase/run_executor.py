@@ -51,6 +51,7 @@ async def _record_deployment_drift(db, run: Run) -> None:
         "end_hash": end_hash,
         "end_revision_id": revision.id,
     }
+    meta["deployment_measurement_authority"] = False
     run.metadata_json = json.dumps(meta)
 
 

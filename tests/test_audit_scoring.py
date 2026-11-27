@@ -115,13 +115,16 @@ def test_extract_axis_exposes_planned_n_and_coverage():
             task_name="coding:livecodebench",
             score=100.0,
             n_items=11,
-            metrics_json=json.dumps({"planned_n": 40, "successes": 11}),
+            metrics_json=json.dumps(
+                {"planned_n": 40, "successes": 11, "items_attempted": 11}
+            ),
         )
     ]
     primary, _, _, _, _, n_items, planned_n = _extract_axis(
         results, {"primary_prefix": "coding:"}
     )
-    assert primary == 100.0
+    # Primary follows metrics (successes/planned_n), not a stale row score.
+    assert primary == pytest.approx(27.5)
     assert n_items == 11
     assert planned_n == 40
 

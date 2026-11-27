@@ -1072,6 +1072,17 @@ export function ComparePage() {
                               </Badge>
                             )}
                           </Group>
+                          {entry.logical_deployment_key ? (
+                            <Text size="xs" c="dimmed" lineClamp={1}>
+                              {entry.logical_deployment_key}
+                              {entry.deployment_revision_id
+                                ? ` · rev ${entry.deployment_revision_id}`
+                                : ""}
+                              {entry.deployment_completeness
+                                ? ` (${entry.deployment_completeness})`
+                                : ""}
+                            </Text>
+                          ) : null}
                         </Table.Td>
                         <Table.Td>
                           <Group gap="xs">

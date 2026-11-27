@@ -9,11 +9,44 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from benchbase.db.models import EvidenceObservation
+from benchbase.db.models import DeploymentRevision, EvidenceObservation, Model
 from benchbase.db.session import get_db
+from benchbase.evidence.deployment_scorecard import revisions_for_logical_key, revision_labels
 from benchbase.evidence.store import artifact_root
 
 router = APIRouter()
+
+
+@router.get("/deployment-revisions")
+async def list_deployment_revisions(
+    model_name: str,
+    logical_key: str | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    model = (
+        await db.execute(select(Model).where(Model.name == model_name))
+    ).scalar_one_or_none()
+    if not model:
+        raise HTTPException(404, "Model not found")
+    rows = (
+        await db.execute(
+            select(DeploymentRevision)
+            .where(DeploymentRevision.model_id == model.id)
+            .order_by(DeploymentRevision.id.desc())
+        )
+    ).scalars().all()
+    if logical_key:
+        return await revisions_for_logical_key(
+            db, model_id=model.id, logical_key=logical_key
+        )
+    return [
+        {
+            **revision_labels(rev),
+            "id": rev.id,
+            "observed_at": rev.observed_at.isoformat() if rev.observed_at else None,
+        }
+        for rev in rows
+    ]
 
 
 @router.get("/observations")

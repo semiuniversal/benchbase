@@ -480,11 +480,17 @@ def _score_from_items(
             score,
             planned_n,
         )
+    items_attempted = sum(
+        1 for it in items if it.passed is not None or it.raw_answer is not None
+    )
+    if items:
+        items_attempted = max(items_attempted, len(items))
     metrics = {
         "successes": successes,
         "n": planned_n,
         "planned_n": planned_n,
         "scored_n": planned_n,
+        "items_attempted": items_attempted,
         "unparseable": unparseable,
         "scorer_errors": scorer_errors,
         "unparseable_warning": warn,

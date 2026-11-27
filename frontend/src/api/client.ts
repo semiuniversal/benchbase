@@ -354,6 +354,11 @@ export interface ScorecardEntry {
   quality_macro_axes_used?: number;
   quality_macro_complete?: boolean;
   quality_macro_omitted_axes?: string[] | null;
+  logical_deployment_key?: string | null;
+  deployment_revision_id?: number | null;
+  deployment_fingerprint_hash?: string | null;
+  deployment_completeness?: string | null;
+  deployment_synthetic_legacy?: boolean | null;
 }
 
 export interface BatchStatus {

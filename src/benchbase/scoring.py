@@ -27,6 +27,11 @@ from benchbase.decode_tps import (
     suite_forcing,
 )
 from benchbase.speed_gate import VISIBLE_DECODE_PREFIX
+from benchbase.evidence.deployment_scorecard import (
+    load_revision_by_id,
+    revision_labels,
+    run_measurement_authoritative,
+)
 from benchbase.measurement_provenance import attach_speed_provenance
 from benchbase.responsiveness import build_responsiveness_profile
 from benchbase.work_clock import (
@@ -204,6 +209,8 @@ async def compute_model_scorecard(
         axis_runs: dict[str, list[Result]] = {}
         best_tier: str | None = None
         work_clock_group: str | None = None
+        deployment_revision_id: int | None = None
+        deployment_labels: dict[str, Any] = revision_labels(None)
 
         sitting = pick_sitting(sittings_by_model.get(model.name, []))
         if (
@@ -215,6 +222,10 @@ async def compute_model_scorecard(
             for run in group_runs.get(sitting.run_group_id, []):
                 if run.status != RunStatus.COMPLETED or not run.suite:
                     continue
+                if not run_measurement_authoritative(run):
+                    continue
+                if run.deployment_revision_id and deployment_revision_id is None:
+                    deployment_revision_id = run.deployment_revision_id
                 axis = run.suite.axis.value
                 if axis not in QUALITY_AXES:
                     continue
@@ -223,18 +234,30 @@ async def compute_model_scorecard(
                 if run.suite.suite_version == current_versions.get(axis):
                     axis_runs[axis] = list(run.results or [])
 
+        if deployment_revision_id is not None:
+            rev = await load_revision_by_id(db, deployment_revision_id)
+            deployment_labels = revision_labels(rev)
+
         # Speed plate tok/s: latest completed Speed run at current suite version.
         for run in runs:
             if not run.suite or run.suite.axis.value != "speed":
+                continue
+            if not run_measurement_authoritative(run):
                 continue
             suite_versions["speed"] = run.suite.suite_version
             if run.suite.suite_version == current_versions.get("speed"):
                 axis_runs["speed"] = list(run.results or [])
                 all_results.extend(run.results or [])
+                if run.deployment_revision_id and deployment_revision_id is None:
+                    deployment_revision_id = run.deployment_revision_id
+                    rev = await load_revision_by_id(db, deployment_revision_id)
+                    deployment_labels = revision_labels(rev)
             break
 
         for run in runs:
             if not run.suite or run.suite.axis.value != "speed_exact":
+                continue
+            if not run_measurement_authoritative(run):
                 continue
             axis_runs["speed_exact"] = list(run.results or [])
             all_results.extend(run.results or [])
@@ -259,6 +282,7 @@ async def compute_model_scorecard(
             "all_results": all_results,
             "axis_runs": axis_runs,
             "work_clock_group": work_clock_group,
+            **deployment_labels,
         }
 
     work_clocks = await _work_clocks_with_index(db)
@@ -466,6 +490,11 @@ def _build_scorecards(
             "speed": speed,
             "responsiveness": responsiveness,
             "scorer_status": scorer_status,
+            "logical_deployment_key": mdata.get("logical_deployment_key"),
+            "deployment_revision_id": mdata.get("deployment_revision_id"),
+            "deployment_fingerprint_hash": mdata.get("deployment_fingerprint_hash"),
+            "deployment_completeness": mdata.get("deployment_completeness"),
+            "deployment_synthetic_legacy": mdata.get("deployment_synthetic_legacy"),
         })
 
     attach_cohort_metadata(scorecards, ranking_cohort=ranking_cohort)
@@ -532,28 +561,28 @@ def _metrics_bucket(row: Result) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _pool_successes_and_n(rows: list[Result]) -> tuple[int | None, int | None]:
-    """Pool successes/planned_n from aggregate metrics when multiple Result rows exist."""
-    successes = 0
-    planned: int | None = None
-    have_success = False
-    for r in rows:
-        m = _metrics_bucket(r)
-        if m.get("successes") is not None:
-            successes += int(m["successes"])
-            have_success = True
-        pn = m.get("planned_n")
-        if pn is None:
-            pn = m.get("n")
-        if isinstance(pn, (int, float)) and not isinstance(pn, bool):
-            pi = int(pn)
-            if planned is None:
-                planned = pi
-            elif planned != pi:
-                return None, None
-    if not have_success or planned is None or successes > planned:
-        return None, None
-    return successes, planned
+def _items_attempted_count(m: dict[str, Any], row: Result) -> int | None:
+    ia = m.get("items_attempted")
+    if ia is not None:
+        return int(ia)
+    if row.n_items is not None:
+        return int(row.n_items)
+    if m.get("successes") is not None:
+        return int(m["successes"])
+    return None
+
+
+def _pick_canonical_aggregate(rows: list[Result]) -> Result:
+    """One axis row for scorecards — never sum duplicate aggregates."""
+
+    def rank(row: Result) -> tuple[int, int, int]:
+        m = _metrics_bucket(row)
+        planned = int(m.get("planned_n") or m.get("n") or 0)
+        attempted = _items_attempted_count(m, row) or 0
+        complete = 1 if planned and attempted >= planned else 0
+        return (complete, attempted, row.id or 0)
+
+    return max(rows, key=rank)
 
 
 def _extract_axis(
@@ -577,52 +606,51 @@ def _extract_axis(
         if not r.task_name.startswith(cfg["primary_prefix"]):
             continue
         matched.append(r)
+        m = _metrics_bucket(r)
         if r.score is not None:
-            primary_scores.append(r.score)
             details[r.task_name] = r.score
+        elif m.get("successes") is not None and m.get("planned_n"):
+            details[r.task_name] = proportion_score(
+                int(m["successes"]), int(m["planned_n"])
+            )
 
-    primary = _avg(primary_scores)
-
-    scored = [r for r in matched if r.score is not None]
-    ci_low: float | None = None
-    ci_high: float | None = None
-    n_items: int | None = None
-    planned_n: int | None = None
-
-    if len(scored) == 1:
-        r0 = scored[0]
-        if r0.ci_low is not None and r0.ci_high is not None:
-            ci_low, ci_high = r0.ci_low, r0.ci_high
-        m = _metrics_bucket(r0)
-        planned_n = m.get("planned_n") or m.get("n")
-        if planned_n is not None:
-            planned_n = int(planned_n)
-        if r0.n_items is not None:
-            n_items = int(r0.n_items)
-        elif planned_n is not None:
-            n_items = planned_n
-        if primary is not None and (ci_low is None or ci_high is None):
-            succ = m.get("successes")
-            if succ is not None and planned_n:
-                ci_low, ci_high = wilson_interval(int(succ), int(planned_n))
-                primary = proportion_score(int(succ), int(planned_n)) or primary
-    elif len(scored) > 1:
-        successes, planned = _pool_successes_and_n(scored)
-        if successes is not None and planned:
-            planned_n = planned
-            n_items = planned
-            primary = proportion_score(successes, planned)
-            ci_low, ci_high = wilson_interval(successes, planned)
-        else:
-            # Multiple rows without poolable metrics — point estimate only, no fake CI.
-            n_items = int(round(sum((r.n_items or 0) for r in scored) / len(scored))) or None
-    elif primary is not None:
-        n_items = None
-
-    if primary is None and not matched:
+    if not matched:
         return None, {}, 0, None, None, None, None
 
-    return primary, details, len(primary_scores), ci_low, ci_high, n_items, planned_n
+    r0 = _pick_canonical_aggregate(matched) if len(matched) > 1 else matched[0]
+    m = _metrics_bucket(r0)
+    planned_n = m.get("planned_n") or m.get("n")
+    planned_n = int(planned_n) if planned_n is not None else None
+    n_items = _items_attempted_count(m, r0)
+
+    primary: float | None = None
+    ci_low: float | None = None
+    ci_high: float | None = None
+
+    succ = m.get("successes")
+    if succ is not None and planned_n:
+        primary = proportion_score(int(succ), planned_n)
+        if r0.ci_low is not None and r0.ci_high is not None:
+            ci_low, ci_high = r0.ci_low, r0.ci_high
+        else:
+            ci_low, ci_high = wilson_interval(int(succ), planned_n)
+    elif r0.score is not None:
+        primary = float(r0.score)
+        ci_low, ci_high = r0.ci_low, r0.ci_high
+
+    if len(matched) > 1:
+        # Duplicate aggregate rows: single canonical primary; uncertainty unavailable.
+        ci_low, ci_high = None, None
+
+    return (
+        primary,
+        details,
+        len(matched),
+        ci_low,
+        ci_high,
+        n_items,
+        planned_n,
+    )
 
 
 def _prefill_raw_from_speed_results(results: list[Result]) -> list[dict[str, Any]]:
