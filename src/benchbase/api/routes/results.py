@@ -14,6 +14,7 @@ from sqlalchemy.orm import selectinload
 from benchbase.db.models import Model, Result, Run
 from benchbase.db.session import get_db
 from benchbase.export_scorecard_csv import scorecard_to_csv
+from benchbase.paired_compare import paired_compare_axis, paired_compare_matrix
 from benchbase.scoring import compute_model_scorecard, compute_scorecard
 
 router = APIRouter()
@@ -135,6 +136,34 @@ async def model_scorecard(
     if ranking_cohort not in ("standard_completed", "all_eligible"):
         raise HTTPException(400, "ranking_cohort must be standard_completed or all_eligible")
     return await compute_model_scorecard(db, ranking_cohort=ranking_cohort)
+
+
+@router.get(
+    "/paired_compare",
+    operation_id="paired_compare_axis",
+    summary="McNemar paired comparison on one axis",
+    description="Head-to-head verdict for two models on the same suite version and shared items.",
+)
+async def paired_compare(
+    model_a: str = Query(..., description="First model name (A)."),
+    model_b: str = Query(..., description="Second model name (B)."),
+    axis: str = Query(..., description="Quality axis (e.g. knowledge)."),
+    db: AsyncSession = Depends(get_db),
+):
+    return await paired_compare_axis(db, model_a, model_b, axis)
+
+
+@router.get(
+    "/paired_compare_matrix",
+    operation_id="paired_compare_matrix",
+    summary="McNemar paired comparison on all quality axes",
+)
+async def paired_compare_all(
+    model_a: str = Query(...),
+    model_b: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+):
+    return await paired_compare_matrix(db, model_a, model_b)
 
 
 @router.get(

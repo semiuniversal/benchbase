@@ -107,6 +107,9 @@ export function compareReportToCsv(
     "overall_rank_tied",
     "overall_competitors",
     "borda_score",
+    "quality_macro_mean",
+    "quality_macro_axes_used",
+    "quality_macro_complete",
     ...QUALITY_AXES.flatMap((axis) => [
       `${axis}_score`,
       `${axis}_ci_low`,
@@ -132,6 +135,10 @@ export function compareReportToCsv(
     "decode_invalid_reason",
     "ttft_ms",
     "prefill_tps",
+    "prefill_provenance",
+    "decode_provenance",
+    "ttft_provenance",
+    "work_clock_provenance",
     "context_window",
     "vram_gb",
   ];
@@ -162,6 +169,9 @@ export function compareReportToCsv(
       e.overall_rank_tied ?? false,
       e.overall_competitors,
       e.borda_score,
+      e.quality_macro_mean,
+      e.quality_macro_axes_used,
+      e.quality_macro_complete,
     ];
     for (const axis of QUALITY_AXES) {
       const d = e.dimensions[axis];
@@ -190,6 +200,10 @@ export function compareReportToCsv(
       sp?.decode_invalid_reason ?? "",
       sp?.ttft_ms,
       sp?.prefill_tps,
+      sp?.measurement_provenance?.prefill ?? e.responsiveness?.prefill_provenance ?? "",
+      sp?.measurement_provenance?.decode ?? e.responsiveness?.decode_provenance ?? "",
+      sp?.measurement_provenance?.ttft ?? e.responsiveness?.ttft_provenance ?? "",
+      sp?.measurement_provenance?.work_clock ?? e.responsiveness?.work_clock_provenance ?? "",
       e.context_window,
       e.vram_gb,
     );
@@ -306,11 +320,28 @@ export function compareReportToMarkdown(
         );
       }
       if (sp.prefill_tps != null) {
-        lines.push(`  - prefill: ${Math.round(sp.prefill_tps)} tok/s`);
+        const prov = sp.measurement_provenance?.prefill ?? e.responsiveness?.prefill_provenance;
+        lines.push(
+          `  - prefill: ${Math.round(sp.prefill_tps)} tok/s` +
+            (prov ? ` (${prov})` : ""),
+        );
+      }
+      const mp = sp.measurement_provenance ?? e.responsiveness?.measurement_provenance;
+      if (mp) {
+        lines.push(
+          `  - measurement provenance: decode=${mp.decode ?? "—"}; ttft=${mp.ttft ?? "—"}; work_clock=${mp.work_clock ?? "—"}`,
+        );
       }
       if (sp.invalid_reason) {
         lines.push(`  - work clock invalid: ${sp.invalid_reason}`);
       }
+    }
+    if (e.quality_macro_mean != null) {
+      lines.push(`- **Quality macro mean (6 axes):** ${e.quality_macro_mean.toFixed(1)}%`);
+    } else if (e.quality_macro_partial_mean != null) {
+      lines.push(
+        `- **Quality macro partial:** ${e.quality_macro_partial_mean.toFixed(1)}% (${e.quality_macro_axes_used ?? 0}/6 axes)`,
+      );
     }
     for (const axis of [...QUALITY_AXES, ...GATE_AXES]) {
       const d = e.dimensions[axis];

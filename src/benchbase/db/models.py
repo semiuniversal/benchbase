@@ -167,8 +167,14 @@ class Run(Base):
     suite_versions_json: Mapped[Optional[str]] = mapped_column(Text)
     smoke_override: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     metadata_json: Mapped[Optional[str]] = mapped_column(Text)
+    deployment_revision_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("deployment_revisions.id", ondelete="SET NULL"), index=True
+    )
 
     model: Mapped[Model] = relationship(back_populates="runs")
+    deployment_revision: Mapped[Optional["DeploymentRevision"]] = relationship(
+        foreign_keys=[deployment_revision_id],
+    )
     suite: Mapped[BenchmarkSuite] = relationship(back_populates="runs")
     results: Mapped[list[Result]] = relationship(
         back_populates="run", cascade="all, delete-orphan"
@@ -233,6 +239,10 @@ class DeploymentRevision(Base):
         ForeignKey("models.id", ondelete="CASCADE"), nullable=False, index=True
     )
     fingerprint_json: Mapped[Optional[str]] = mapped_column(Text)
+    fingerprint_hash: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    schema_version: Mapped[Optional[str]] = mapped_column(String(64))
+    completeness: Mapped[Optional[str]] = mapped_column(String(32))
+    observed_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime)
     synthetic_legacy: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="0", nullable=False
     )

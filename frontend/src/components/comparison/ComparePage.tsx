@@ -58,6 +58,7 @@ type RadarAxis = (typeof RADAR_AXES)[number];
 type SortKey =
   | "model"
   | "overall"
+  | "quality_macro"
   | "gates"
   | RadarAxis
   | "speed"
@@ -358,8 +359,13 @@ export function ComparePage() {
     const speedRows: { name: string; value: number }[] = [];
     const contextRows: { name: string; value: number }[] = [];
     const vramRows: { name: string; value: number }[] = [];
+    const macroRows: { name: string; value: number }[] = [];
     const gateRows: { name: string; value: number }[] = [];
     for (const entry of catalogEntries) {
+      const macro = entry.quality_macro_mean ?? entry.quality_macro_partial_mean;
+      if (macro != null && macro > 0) {
+        macroRows.push({ name: entry.model_name, value: macro });
+      }
       const decode = headlineDecodeTps(entry.speed);
       if (
         decode != null &&
@@ -394,6 +400,7 @@ export function ComparePage() {
       }
     }
     return {
+      macro: competitionRank(macroRows, true),
       tps: competitionRank(tpsRows, true),
       ttft: competitionRank(ttftRows, false),
       speed: competitionRank(speedRows, false),
@@ -408,6 +415,7 @@ export function ComparePage() {
     const { key, dir } = sort;
     const rankFor = (entry: ScorecardEntry): number | null => {
       if (key === "overall") return entry.overall_rank;
+      if (key === "quality_macro") return metricRanks.macro.get(entry.model_name) ?? null;
       if (key === "speed") return metricRanks.speed.get(entry.model_name) ?? null;
       if (key === "tps") return metricRanks.tps.get(entry.model_name) ?? null;
       if (key === "ttft") return metricRanks.ttft.get(entry.model_name) ?? null;
@@ -430,6 +438,18 @@ export function ComparePage() {
     });
     return list;
   }, [displayedEntries, metricRanks, sort]);
+
+  const pairForMcNemar = useMemo(() => {
+    if (selected.length !== 2) return null;
+    const [a, b] = [...selected].sort((x, y) => x.localeCompare(y));
+    return { a, b };
+  }, [selected]);
+
+  const pairedQuery = useQuery({
+    queryKey: ["paired-compare", pairForMcNemar?.a, pairForMcNemar?.b],
+    queryFn: () => api.results.pairedCompareMatrix(pairForMcNemar!.a, pairForMcNemar!.b),
+    enabled: pairForMcNemar != null,
+  });
 
   const peerSec = useMemo(
     () =>
@@ -985,12 +1005,48 @@ export function ComparePage() {
             <PerformanceHierarchyTab entries={selectedEntries} />
           ) : mode === "table" ? (
             <Card withBorder shadow="sm" padding="md">
+              {pairForMcNemar && (
+                <Stack gap={6} mb="sm">
+                  <Text size="sm" fw={600}>
+                    Paired comparison (McNemar)
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {pairForMcNemar.a} vs {pairForMcNemar.b} — matched items on current suite
+                    versions (not fleet rank).
+                  </Text>
+                  {pairedQuery.isLoading ? (
+                    <Loader size="xs" />
+                  ) : pairedQuery.data?.axes ? (
+                    <Group gap="xs">
+                      {RADAR_QUALITY_AXES.map((axis) => {
+                        const row = pairedQuery.data.axes[axis];
+                        if (!row?.verdict) return null;
+                        return (
+                          <Tooltip
+                            key={axis}
+                            label={
+                              row.shared_items != null
+                                ? `Shared items: ${row.shared_items}`
+                                : row.error ?? ""
+                            }
+                          >
+                            <Badge size="sm" variant="light">
+                              {AXIS_LABELS[axis]}: {row.verdict}
+                            </Badge>
+                          </Tooltip>
+                        );
+                      })}
+                    </Group>
+                  ) : null}
+                </Stack>
+              )}
               <Table.ScrollContainer minWidth={1280}>
                 <Table striped highlightOnHover withTableBorder>
                   <Table.Thead>
                     <Table.Tr>
                       {sortHeader("Model", "model")}
                       {sortHeader("Overall", "overall")}
+                      {sortHeader("Macro %", "quality_macro")}
                       {RADAR_QUALITY_AXES.map((axis) => sortHeader(AXIS_LABELS[axis], axis))}
                       {sortHeader("Gates", "gates")}
                       {sortHeader("Speed", "speed")}
@@ -1028,6 +1084,19 @@ export function ComparePage() {
                               {entry.borda_score > 0 ? `${entry.borda_score} pts` : "no data"}
                             </Text>
                           </Group>
+                        </Table.Td>
+                        <Table.Td>
+                          {entry.quality_macro_mean != null ? (
+                            <Text size="sm">{entry.quality_macro_mean.toFixed(1)}%</Text>
+                          ) : entry.quality_macro_partial_mean != null ? (
+                            <Text size="sm" c="dimmed">
+                              {entry.quality_macro_partial_mean.toFixed(1)}% partial
+                            </Text>
+                          ) : (
+                            <Text c="dimmed" size="sm">
+                              —
+                            </Text>
+                          )}
                         </Table.Td>
                         {RADAR_QUALITY_AXES.map((axis) => {
                           const d = entry.dimensions[axis];

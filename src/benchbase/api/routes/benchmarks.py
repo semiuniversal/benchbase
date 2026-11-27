@@ -180,11 +180,17 @@ async def create_run(body: RunCreate, db: AsyncSession = Depends(get_db)):
     else:
         run_meta = build_run_metadata(body.eval_mode, suite.runner_class)
 
+    from benchbase.evidence.capture import attach_revision_to_run_metadata, capture_deployment_revision
+
+    revision = await capture_deployment_revision(db, model, run_meta=run_meta)
+    run_meta = await attach_revision_to_run_metadata(run_meta, revision)
+
     run = Run(
         model_id=body.model_id,
         suite_id=body.suite_id,
         status=RunStatus.PENDING,
         metadata_json=json.dumps(run_meta),
+        deployment_revision_id=revision.id,
     )
     db.add(run)
     await db.commit()

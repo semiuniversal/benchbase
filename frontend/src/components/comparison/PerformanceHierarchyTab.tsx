@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { ScorecardEntry } from "../../api/client";
 import {
   decodeThroughputFootnote,
+  measurementProvenanceFootnote,
   seriesColorToken,
   workClockEligible,
 } from "./comparePerformanceViews";
@@ -37,6 +38,7 @@ export function PerformanceHierarchyTab({ entries }: { entries: ScorecardEntry[]
   }, [entries]);
 
   const footnote = useMemo(() => decodeThroughputFootnote(entries), [entries]);
+  const provNote = useMemo(() => measurementProvenanceFootnote(entries), [entries]);
 
   return (
     <Card withBorder shadow="sm" padding="md">
@@ -99,6 +101,11 @@ export function PerformanceHierarchyTab({ entries }: { entries: ScorecardEntry[]
         {footnote ? (
           <Text size="xs" c="dimmed">
             {footnote}
+          </Text>
+        ) : null}
+        {provNote ? (
+          <Text size="xs" c="dimmed">
+            {provNote}
           </Text>
         ) : null}
       </Stack>

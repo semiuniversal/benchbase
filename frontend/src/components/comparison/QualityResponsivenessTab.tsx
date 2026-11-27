@@ -1,20 +1,35 @@
-import { Card, Group, Stack, Text, Title } from "@mantine/core";
+import { Card, Group, SegmentedControl, Stack, Text, Title } from "@mantine/core";
 import { ScatterChart } from "@mantine/charts";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { ScorecardEntry } from "../../api/client";
 import { asModelColor, ModelHeading } from "../models/ModelColor";
 import { seriesColorToken } from "./comparePerformanceViews";
 import { formatTokPerSec, headlineDecodeTps } from "./speedFormat";
 
+type QualityYMetric = "borda" | "quality_macro_mean";
+
 export function QualityResponsivenessTab({ entries }: { entries: ScorecardEntry[] }) {
+  const [yMetric, setYMetric] = useState<QualityYMetric>("borda");
+
   const { series, omitted } = useMemo(() => {
     const omitted: { name: string; reason: string }[] = [];
     const series = entries
       .map((entry, i) => {
         const tps = headlineDecodeTps(entry.speed);
-        const borda = entry.borda_score;
-        if (borda <= 0) {
+        const yVal =
+          yMetric === "borda"
+            ? entry.borda_score
+            : entry.quality_macro_mean ?? entry.quality_macro_partial_mean;
+        if (yVal == null) {
+          omitted.push({ name: entry.model_name, reason: "no quality metric" });
+          return null;
+        }
+        if (yMetric === "borda" && yVal <= 0) {
           omitted.push({ name: entry.model_name, reason: "no Borda score on quality axes" });
+          return null;
+        }
+        if (yMetric === "quality_macro_mean" && (yVal == null || yVal <= 0)) {
+          omitted.push({ name: entry.model_name, reason: "no quality macro mean" });
           return null;
         }
         if (tps == null) {
@@ -24,12 +39,17 @@ export function QualityResponsivenessTab({ entries }: { entries: ScorecardEntry[
         return {
           name: entry.model_name,
           color: seriesColorToken(entry.model_color, i),
-          data: [{ decode_tps: tps, borda }],
+          data: [{ decode_tps: tps, quality_y: yVal as number }],
         };
       })
       .filter((s): s is NonNullable<typeof s> => s != null);
     return { series, omitted };
-  }, [entries]);
+  }, [entries, yMetric]);
+
+  const yLabel =
+    yMetric === "borda"
+      ? "Quality Borda points"
+      : "Quality macro mean (%)";
 
   return (
     <Card withBorder shadow="sm" padding="md">
@@ -37,30 +57,39 @@ export function QualityResponsivenessTab({ entries }: { entries: ScorecardEntry[
         <div>
           <Title order={4}>Quality versus responsiveness</Title>
           <Text size="sm" c="dimmed" mt={4}>
-            Borda points (six quality axes, fleet-wide rank) versus measured decode throughput.
-            The upper-right is desirable — strong quality with fast decode. Decode is not part of
-            Borda.
+            Decode throughput (not in Borda) versus a quality summary of your choice. Upper-right
+            is strong quality with fast decode.
           </Text>
         </div>
 
+        <SegmentedControl
+          size="xs"
+          value={yMetric}
+          onChange={(v) => setYMetric(v as QualityYMetric)}
+          data={[
+            { label: "Borda points", value: "borda" },
+            { label: "Macro mean %", value: "quality_macro_mean" },
+          ]}
+        />
+
         {series.length === 0 ? (
           <Text c="dimmed">
-            None of the selected models have both a quality Borda score and decode tok/s. Run
-            Standard tier (including Speed) or adjust your selection.
+            None of the selected models have both the chosen quality metric and decode tok/s.
           </Text>
         ) : (
           <>
             <ScatterChart
               h={420}
               data={series}
-              dataKey={{ x: "decode_tps", y: "borda" }}
+              dataKey={{ x: "decode_tps", y: "quality_y" }}
               xAxisLabel="Decode tokens/sec →"
-              yAxisLabel="Quality Borda points →"
+              yAxisLabel={`${yLabel} →`}
               unit={{ x: " tok/s" }}
-              labels={{ x: "Decode tok/s", y: "Borda points" }}
+              labels={{ x: "Decode tok/s", y: yLabel }}
               valueFormatter={{
                 x: (v) => formatTokPerSec(v) ?? String(v),
-                y: (v) => `${Math.round(v)} pts`,
+                y: (v) =>
+                  yMetric === "borda" ? `${Math.round(v)} pts` : `${v.toFixed(1)}%`,
               }}
               scatterProps={{ shape: "circle" }}
               gridAxis="xy"
@@ -72,14 +101,22 @@ export function QualityResponsivenessTab({ entries }: { entries: ScorecardEntry[
               {series.map((s) => {
                 const entry = entries.find((e) => e.model_name === s.name);
                 const tps = entry ? headlineDecodeTps(entry.speed) : null;
-                const qual = entry?.speed?.decode_tps_qualifier;
+                const qual =
+                  yMetric === "borda"
+                    ? `${entry?.borda_score ?? 0} Borda pts`
+                    : entry?.quality_macro_mean != null
+                      ? `${entry.quality_macro_mean.toFixed(1)}% macro`
+                      : entry?.quality_macro_partial_mean != null
+                        ? `${entry.quality_macro_partial_mean.toFixed(1)}% partial macro`
+                        : "—";
+                const qualDecode = entry?.speed?.decode_tps_qualifier;
                 return (
                   <GroupLegendRow
                     key={s.name}
                     name={s.name}
                     color={asModelColor(entry?.model_color)}
-                    detail={`${formatTokPerSec(tps) ?? "—"} · ${entry?.borda_score ?? 0} Borda pts${
-                      qual ? ` · ${qual}` : ""
+                    detail={`${formatTokPerSec(tps) ?? "—"} · ${qual}${
+                      qualDecode ? ` · ${qualDecode}` : ""
                     }`}
                   />
                 );

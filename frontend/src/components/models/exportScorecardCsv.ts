@@ -62,6 +62,9 @@ export function scorecardToCsv(
     "overall_rank_tied",
     "overall_competitors",
     "borda_score",
+    "quality_macro_mean",
+    "quality_macro_axes_used",
+    "quality_macro_complete",
     ...EXPORT_QUALITY_AXES.flatMap((a) => axisCols(a)),
     "speed_index",
     "speed_index_reference",
@@ -111,6 +114,9 @@ export function scorecardToCsv(
       e.overall_rank_tied ?? false,
       e.overall_competitors,
       e.borda_score,
+      e.quality_macro_mean,
+      e.quality_macro_axes_used,
+      e.quality_macro_complete,
     ];
     for (const axis of EXPORT_QUALITY_AXES) {
       const d = e.dimensions[axis];

@@ -302,6 +302,29 @@ export interface SpeedPlateData {
   work_clock_index?: number | null;
   work_clock_reference?: string | null;
   work_clock_reference_sec?: number | null;
+  measurement_provenance?: Record<string, string> | null;
+}
+
+export type MeasurementProvenance = "measured" | "estimated" | "unavailable" | "incomparable";
+
+export interface ResponsivenessProfile {
+  ttft_cold_ms?: number | null;
+  ttft_warm_ms?: number | null;
+  ttft_provenance?: MeasurementProvenance | string | null;
+  prefill_uncached_tok_s?: number | null;
+  prefill_effective_tok_s?: number | null;
+  prefill_provenance?: MeasurementProvenance | string | null;
+  decode_sustained_tok_s?: number | null;
+  decode_provenance?: MeasurementProvenance | string | null;
+  sec_per_correct?: number | null;
+  work_clock_provenance?: MeasurementProvenance | string | null;
+  reasoning_tokens_mean?: number | null;
+  latency_p50_tok_s?: number | null;
+  latency_p95_tok_s?: number | null;
+  eta_completion_sec_512?: number | null;
+  eta_completion_sec_2048?: number | null;
+  eta_provenance?: MeasurementProvenance | string | null;
+  measurement_provenance?: Record<string, string> | null;
 }
 
 export interface ScorecardEntry {
@@ -325,6 +348,12 @@ export interface ScorecardEntry {
   work_clock_group?: string | null;
   dimensions: Record<string, DimensionScore>;
   speed?: SpeedPlateData;
+  responsiveness?: ResponsivenessProfile | null;
+  quality_macro_mean?: number | null;
+  quality_macro_partial_mean?: number | null;
+  quality_macro_axes_used?: number;
+  quality_macro_complete?: boolean;
+  quality_macro_omitted_axes?: string[] | null;
 }
 
 export interface BatchStatus {
@@ -655,6 +684,17 @@ export const api = {
     modelScorecardCohort: (rankingCohort: string) =>
       request<ScorecardEntry[]>(
         `/results/model-scorecard?ranking_cohort=${encodeURIComponent(rankingCohort)}`,
+      ),
+    pairedCompareMatrix: (modelA: string, modelB: string) =>
+      request<{
+        model_a: string;
+        model_b: string;
+        axes: Record<
+          string,
+          { verdict?: string; shared_items?: number; suite_version?: string; error?: string }
+        >;
+      }>(
+        `/results/paired_compare_matrix?model_a=${encodeURIComponent(modelA)}&model_b=${encodeURIComponent(modelB)}`,
       ),
     /** Server-built CSV (always includes ranking_cohort / cohort_eligible). */
     downloadModelScorecardCsv: async (

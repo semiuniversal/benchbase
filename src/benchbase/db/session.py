@@ -365,6 +365,25 @@ def _wipe_run_data(connection) -> None:
         connection.execute(text(f"DROP TABLE IF EXISTS {table}"))
 
 
+def _migrate_deployment_revision_columns(connection) -> None:
+    inspector = inspect(connection)
+    if "deployment_revisions" not in inspector.get_table_names():
+        return
+    rev_cols = {col["name"] for col in inspector.get_columns("deployment_revisions")}
+    for name, ddl in (
+        ("fingerprint_hash", "ADD COLUMN fingerprint_hash VARCHAR(64)"),
+        ("schema_version", "ADD COLUMN schema_version VARCHAR(64)"),
+        ("completeness", "ADD COLUMN completeness VARCHAR(32)"),
+        ("observed_at", "ADD COLUMN observed_at DATETIME"),
+    ):
+        if name not in rev_cols:
+            connection.execute(text(f"ALTER TABLE deployment_revisions {ddl}"))
+    if "runs" in inspector.get_table_names():
+        run_cols = {col["name"] for col in inspector.get_columns("runs")}
+        if "deployment_revision_id" not in run_cols:
+            connection.execute(text("ALTER TABLE runs ADD COLUMN deployment_revision_id INTEGER"))
+
+
 def _migrate_models_v2_columns(connection) -> None:
     inspector = inspect(connection)
     if "models" not in inspector.get_table_names():
@@ -408,6 +427,7 @@ async def init_db() -> None:
             await conn.run_sync(_wipe_run_data)
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_migrate_models_v2_columns)
+        await conn.run_sync(_migrate_deployment_revision_columns)
 
     async with get_session_factory()() as session:
         await _assign_missing_model_fields(session)

@@ -29,6 +29,31 @@ from benchbase.runners.run_metadata import parse_run_metadata
 logger = logging.getLogger(__name__)
 
 
+async def _record_deployment_drift(db, run: Run) -> None:
+    """Compare end-of-run fingerprint to run-start hash (investigation signal only)."""
+    meta = parse_run_metadata(run)
+    start_hash = meta.get("deployment_fingerprint_hash")
+    if not start_hash or not run.model:
+        return
+    try:
+        from benchbase.evidence.capture import capture_deployment_revision
+
+        revision = await capture_deployment_revision(db, run.model, run_meta=meta)
+    except Exception:
+        logger.exception("Deployment drift snapshot failed for run #%s", run.id)
+        return
+    end_hash = revision.fingerprint_hash
+    if end_hash == start_hash:
+        return
+    meta = dict(meta)
+    meta["deployment_fingerprint_drift"] = {
+        "start_hash": start_hash,
+        "end_hash": end_hash,
+        "end_revision_id": revision.id,
+    }
+    run.metadata_json = json.dumps(meta)
+
+
 def _stamp_active_wall(run: Run, slice_start: float) -> None:
     """Add wall time since slice_start into metadata active_ms."""
     elapsed_ms = (time.monotonic() - slice_start) * 1000.0
@@ -143,6 +168,7 @@ async def execute_run(run_id: int, runner_cls) -> None:
                     run.status = RunStatus.COMPLETED
                     logger.info("Benchmark run #%d completed", run_id)
                     RunLogManager.log(run_id, "Benchmark completed successfully.")
+                    await _record_deployment_drift(db, run)
                     outcome = "completed"
         except asyncio.CancelledError:
             if is_cancelled(run_id):

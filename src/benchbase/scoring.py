@@ -27,6 +27,8 @@ from benchbase.decode_tps import (
     suite_forcing,
 )
 from benchbase.speed_gate import VISIBLE_DECODE_PREFIX
+from benchbase.measurement_provenance import attach_speed_provenance
+from benchbase.responsiveness import build_responsiveness_profile
 from benchbase.work_clock import (
     EMPTY_CLOCK,
     WORK_CLOCK_AXES,
@@ -303,6 +305,27 @@ def _borda_points(rank: int, competitors: int) -> int:
     return competitors - rank
 
 
+def _quality_macro_fields(dimensions: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    vals: list[float] = []
+    omitted: list[str] = []
+    for axis in RADAR_AXES:
+        dim = dimensions.get(axis) or {}
+        if dim.get("excluded_from_ranking") or dim.get("primary") is None:
+            omitted.append(axis)
+            continue
+        vals.append(float(dim["primary"]))
+    complete = len(vals) == len(RADAR_AXES)
+    mean = round(sum(vals) / len(vals), 2) if vals else None
+    out: dict[str, Any] = {
+        "quality_macro_axes_used": len(vals),
+        "quality_macro_complete": complete,
+        "quality_macro_omitted_axes": omitted or None,
+        "quality_macro_mean": mean if complete else None,
+        "quality_macro_partial_mean": None if complete else mean,
+    }
+    return out
+
+
 def _avg(values: list[float]) -> float | None:
     return round(sum(values) / len(values), 2) if values else None
 
@@ -416,6 +439,13 @@ def _build_scorecards(
             if exact_speed.get("decode_tps") is not None:
                 speed["decode_tps_exact"] = exact_speed["decode_tps"]
                 speed["decode_tps_exact_profile"] = exact_speed.get("decode_tps_profile")
+        prefill_raw = _prefill_raw_from_speed_results(speed_results)
+        speed["measurement_provenance"] = attach_speed_provenance(
+            speed, prefill_raw_rows=prefill_raw
+        )
+        responsiveness = build_responsiveness_profile(
+            speed, prefill_raw_rows=prefill_raw
+        )
         scorecards.append({
             "model_name": model_name,
             "model_color": mdata.get("model_color"),
@@ -434,10 +464,14 @@ def _build_scorecards(
             "work_clock_group": mdata.get("work_clock_group") or speed.get("work_clock_group"),
             "dimensions": dimensions,
             "speed": speed,
+            "responsiveness": responsiveness,
             "scorer_status": scorer_status,
         })
 
     attach_cohort_metadata(scorecards, ranking_cohort=ranking_cohort)
+
+    for sc in scorecards:
+        sc.update(_quality_macro_fields(sc.get("dimensions") or {}))
 
     for dim, cfg in AXIS_CONFIG.items():
         scores = [
@@ -488,6 +522,40 @@ def _build_scorecards(
     return scorecards
 
 
+def _metrics_bucket(row: Result) -> dict[str, Any]:
+    if not row.metrics_json:
+        return {}
+    try:
+        data = json.loads(row.metrics_json)
+    except json.JSONDecodeError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _pool_successes_and_n(rows: list[Result]) -> tuple[int | None, int | None]:
+    """Pool successes/planned_n from aggregate metrics when multiple Result rows exist."""
+    successes = 0
+    planned: int | None = None
+    have_success = False
+    for r in rows:
+        m = _metrics_bucket(r)
+        if m.get("successes") is not None:
+            successes += int(m["successes"])
+            have_success = True
+        pn = m.get("planned_n")
+        if pn is None:
+            pn = m.get("n")
+        if isinstance(pn, (int, float)) and not isinstance(pn, bool):
+            pi = int(pn)
+            if planned is None:
+                planned = pi
+            elif planned != pi:
+                return None, None
+    if not have_success or planned is None or successes > planned:
+        return None, None
+    return successes, planned
+
+
 def _extract_axis(
     results: list[Result], cfg: dict[str, Any]
 ) -> tuple[
@@ -499,48 +567,76 @@ def _extract_axis(
     int | None,
     int | None,
 ]:
+    from benchbase.stats import proportion_score, wilson_interval
+
     primary_scores: list[float] = []
     details: dict[str, Any] = {}
-    ci_lows: list[float] = []
-    ci_highs: list[float] = []
-    n_items_vals: list[int] = []
-    planned_vals: list[int] = []
+    matched: list[Result] = []
 
     for r in results:
         if not r.task_name.startswith(cfg["primary_prefix"]):
             continue
+        matched.append(r)
         if r.score is not None:
             primary_scores.append(r.score)
             details[r.task_name] = r.score
-        if r.ci_low is not None:
-            ci_lows.append(r.ci_low)
-        if r.ci_high is not None:
-            ci_highs.append(r.ci_high)
-        if r.n_items is not None:
-            n_items_vals.append(r.n_items)
-        if r.metrics_json:
-            try:
-                m = json.loads(r.metrics_json)
-            except json.JSONDecodeError:
-                m = {}
-            if isinstance(m, dict):
-                pn = m.get("planned_n")
-                if isinstance(pn, (int, float)) and not isinstance(pn, bool):
-                    planned_vals.append(int(pn))
-                elif r.n_items is not None:
-                    # Legacy rows without planned_n: treat scored n as planned.
-                    planned_vals.append(int(r.n_items))
 
     primary = _avg(primary_scores)
-    ci_low = _avg(ci_lows)
-    ci_high = _avg(ci_highs)
-    n_items = int(round(sum(n_items_vals) / len(n_items_vals))) if n_items_vals else None
-    planned_n = int(round(sum(planned_vals) / len(planned_vals))) if planned_vals else None
-    if primary is not None and (ci_low is None or ci_high is None) and n_items:
-        from benchbase.stats import wilson_interval
-        successes = int(round(primary / 100.0 * n_items))
-        ci_low, ci_high = wilson_interval(successes, n_items)
+
+    scored = [r for r in matched if r.score is not None]
+    ci_low: float | None = None
+    ci_high: float | None = None
+    n_items: int | None = None
+    planned_n: int | None = None
+
+    if len(scored) == 1:
+        r0 = scored[0]
+        if r0.ci_low is not None and r0.ci_high is not None:
+            ci_low, ci_high = r0.ci_low, r0.ci_high
+        m = _metrics_bucket(r0)
+        planned_n = m.get("planned_n") or m.get("n")
+        if planned_n is not None:
+            planned_n = int(planned_n)
+        if r0.n_items is not None:
+            n_items = int(r0.n_items)
+        elif planned_n is not None:
+            n_items = planned_n
+        if primary is not None and (ci_low is None or ci_high is None):
+            succ = m.get("successes")
+            if succ is not None and planned_n:
+                ci_low, ci_high = wilson_interval(int(succ), int(planned_n))
+                primary = proportion_score(int(succ), int(planned_n)) or primary
+    elif len(scored) > 1:
+        successes, planned = _pool_successes_and_n(scored)
+        if successes is not None and planned:
+            planned_n = planned
+            n_items = planned
+            primary = proportion_score(successes, planned)
+            ci_low, ci_high = wilson_interval(successes, planned)
+        else:
+            # Multiple rows without poolable metrics — point estimate only, no fake CI.
+            n_items = int(round(sum((r.n_items or 0) for r in scored) / len(scored))) or None
+    elif primary is not None:
+        n_items = None
+
+    if primary is None and not matched:
+        return None, {}, 0, None, None, None, None
+
     return primary, details, len(primary_scores), ci_low, ci_high, n_items, planned_n
+
+
+def _prefill_raw_from_speed_results(results: list[Result]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for r in results:
+        if not (
+            r.task_name.startswith(SPEED_PREFILL_PREFIX)
+            or r.task_name.startswith("speed:pp")
+        ):
+            continue
+        raw = _parse_metrics_json(r.raw_output_json)
+        if raw:
+            rows.append(raw)
+    return rows
 
 
 def _parse_metrics_json(raw: str | None) -> dict[str, Any]:

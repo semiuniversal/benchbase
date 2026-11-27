@@ -20,6 +20,7 @@ from benchbase.db.models import BenchmarkAxis, BenchmarkSuite, Model, ModelStatu
 from benchbase.db.session import force_run_status, get_session_factory
 from benchbase.run_controller import register_task
 from benchbase.run_executor import execute_run
+from benchbase.evidence.capture import attach_revision_to_run_metadata, capture_deployment_revision
 from benchbase.runners.registry import runner_registry
 
 logger = logging.getLogger(__name__)
@@ -236,6 +237,11 @@ async def start_axis(
     }
 
     async with factory() as db:
+        model_row = await db.get(Model, model_id)
+        if not model_row:
+            raise RuntimeError("Model not found")
+        rev = await capture_deployment_revision(db, model_row, run_meta=meta)
+        meta = await attach_revision_to_run_metadata(meta, rev)
         run = Run(
             model_id=model_id,
             suite_id=suite_id,
@@ -246,6 +252,7 @@ async def start_axis(
             config_json=json.dumps(config_snapshot),
             suite_versions_json=json.dumps({suite.axis.value: suite.suite_version}),
             metadata_json=json.dumps(meta),
+            deployment_revision_id=rev.id,
         )
         db.add(run)
         await db.commit()
@@ -594,6 +601,13 @@ async def start_batch(
     suite_versions = {s.axis.value: s.suite_version for s in ordered}
 
     async with factory() as db:
+        shared_meta = build_run_metadata("batch", ordered[0].runner_class, settings)
+        shared_meta["batch_id"] = batch_id
+        shared_meta["batch_model_id"] = model_id
+        shared_meta["batch_model_name"] = model.name
+        shared_meta["tier"] = run_tier.value
+        revision = await capture_deployment_revision(db, model, run_meta=shared_meta)
+
         for suite in ordered:
             runner_cls = runner_registry.get(suite.runner_class)
             if not runner_cls:
@@ -605,6 +619,7 @@ async def start_batch(
             meta["batch_model_id"] = model_id
             meta["batch_model_name"] = model.name
             meta["tier"] = run_tier.value
+            meta = await attach_revision_to_run_metadata(meta, revision)
 
             run = Run(
                 model_id=model_id,
@@ -616,6 +631,7 @@ async def start_batch(
                 config_json=json.dumps(config_snapshot),
                 suite_versions_json=json.dumps(suite_versions),
                 metadata_json=json.dumps(meta),
+                deployment_revision_id=revision.id,
             )
             db.add(run)
             await db.flush()

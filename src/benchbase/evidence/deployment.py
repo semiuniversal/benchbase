@@ -24,13 +24,17 @@ async def ensure_synthetic_revision(db: AsyncSession, model_id: int) -> Deployme
         return existing
     model = await db.get(Model, model_id)
     fp = {
+        "schema": "benchbase.deployment_fingerprint.legacy_synthetic",
         "model_name": model.name if model else None,
         "endpoint_url": model.endpoint_url if model else None,
         "provenance": "synthetic_legacy_vnext",
+        "completeness": "legacy_incomplete",
     }
     rev = DeploymentRevision(
         model_id=model_id,
         fingerprint_json=json.dumps(fp),
+        completeness="legacy_incomplete",
+        schema_version="benchbase.deployment_fingerprint.legacy_synthetic",
         synthetic_legacy=True,
     )
     db.add(rev)
