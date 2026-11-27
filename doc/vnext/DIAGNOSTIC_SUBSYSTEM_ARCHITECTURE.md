@@ -138,4 +138,14 @@ Verdict enum: `supported` | `rejected` | `neutral` | `inconclusive`.
 
 ---
 
+## Phase 1 closure — backlog (no new tables in v1.1)
+
+| ID | Item |
+|----|------|
+| BL-1 | **Evaluate idempotency:** `POST /evaluate` with `persist=true` always inserts new finding rows; no dedupe on `(rule_id, revision_a, revision_b, experiment_id)`. |
+| BL-2 | **Run overrides on evaluate:** `measurement_anomaly.v1.0` reads run metadata for IDs in `revision_compare.runs_selected` only; default compare picks authoritative runs. Inspecting disqualified runs (e.g. 3024) requires revision-compare `run_a`/`run_b` overrides, not yet forwarded by `POST /evaluate`. |
+| BL-3 | **Finding supersede workflow:** `status=superseded` exists but no API to retire duplicates after re-evaluate. |
+| BL-4 | **Interpretation route validation:** No pre-flight `probe_litellm` on `diagnostic_analytical_route`. |
+| BL-5 | **Deferred rule families** (spec decode, quant, context, prefill replicates, tool patterns) per Appendix B. |
+
 *Document version: 1.1 — approved for limited implementation.*

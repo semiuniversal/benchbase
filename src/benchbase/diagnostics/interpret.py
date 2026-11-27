@@ -76,6 +76,7 @@ async def run_interpretation(
         "schema": "diagnostic.interpretation.v1",
         "analytical_route": route,
         "input_bundle_schema": "diagnostic.interpretation_input.v1",
+        "input_bundle": bundle,
         "text": text,
         "finding_ids": [f.get("id") for f in findings if f.get("id")],
     }
@@ -92,4 +93,17 @@ async def run_interpretation(
     )
     db.add(obs)
     await db.flush()
-    return {"observation_id": obs.id, "text": text, "manifest_path": rel_path}
+    return {
+        "observation_id": obs.id,
+        "text": text,
+        "manifest_path": rel_path,
+        "content_hash": digest,
+        "analytical_route": route.strip(),
+        "input_bundle": bundle,
+        "provenance": {
+            "schema": "diagnostic.interpretation.v1",
+            "deployment_revision_id": revision_b,
+            "item_id": item_id,
+            "evidence_observation_id": obs.id,
+        },
+    }
