@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Badge,
+  Button,
   Card,
   Group,
   Loader,
+  Menu,
   MultiSelect,
   Pill,
   SegmentedControl,
@@ -16,7 +18,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { RadarChart } from "@mantine/charts";
-import { IconTrophy } from "@tabler/icons-react";
+import { IconDownload, IconTrophy } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type ScorecardEntry } from "../../api/client";
 import { asModelColor, ModelHeading, modelColorCss } from "../models/ModelColor";
@@ -32,6 +34,7 @@ import {
   headlineDecodeTps,
   normalizeDecodeForRadar,
 } from "./speedFormat";
+import { downloadCompareReport } from "./exportCompareReport";
 import { speedIndexExplain } from "./speedIndexCopy";
 
 const RADAR_QUALITY_AXES = [
@@ -432,6 +435,20 @@ export function ComparePage() {
   const settingsQuery = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
   const speedIndexBaselineSeat =
     settingsQuery.data?.work_clock_reference_model?.trim() || speedIndexReference || null;
+
+  const runExport = (format: "csv" | "markdown") => {
+    downloadCompareReport(
+      sortedEntries,
+      {
+        generatedAt: new Date(),
+        displayFlags,
+        sortKey: sort.key,
+        sortDir: sort.dir,
+        speedIndexBaselineSeat,
+      },
+      format,
+    );
+  };
 
   const radarModels = useMemo(() => {
     if (groupByFamily) {
@@ -876,6 +893,27 @@ export function ComparePage() {
             >
               Top 5 overall
             </Text>
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <Button
+                  size="compact-sm"
+                  variant="light"
+                  leftSection={<IconDownload size={16} />}
+                  disabled={selected.length === 0}
+                >
+                  Export report
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>Selected models ({selected.length})</Menu.Label>
+                <Menu.Item onClick={() => runExport("csv")}>
+                  CSV (spreadsheet)
+                </Menu.Item>
+                <Menu.Item onClick={() => runExport("markdown")}>
+                  Markdown (table + details)
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
             {mode === "radar" && (
               <>
                 <Switch
