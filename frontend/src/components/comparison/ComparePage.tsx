@@ -12,6 +12,7 @@ import {
   Stack,
   Switch,
   Table,
+  Tabs,
   Text,
   Title,
   Tooltip,
@@ -27,6 +28,8 @@ import { DecodeSpeedCard } from "./DecodeSpeedCard";
 import { SpeedPlate } from "./SpeedPlate";
 import { matchesCompareDisplay, topOverallNames } from "./compareSelection";
 import { HeatmapTab } from "./HeatmapTab";
+import { PerformanceHierarchyTab } from "./PerformanceHierarchyTab";
+import { QualityResponsivenessTab } from "./QualityResponsivenessTab";
 import {
   formatDecodeHeadline,
   formatTtft,
@@ -62,6 +65,13 @@ type SortKey =
   | "ttft"
   | "context"
   | "vram";
+
+type CompareViewMode =
+  | "radar"
+  | "heatmap"
+  | "table"
+  | "quality_responsiveness"
+  | "performance_hierarchy";
 
 const AXIS_LABELS: Record<string, string> = {
   knowledge: "Knowledge",
@@ -277,7 +287,7 @@ export function ComparePage() {
 
   const [selected, setSelected] = useState<string[]>([]);
   const [selectionReady, setSelectionReady] = useState(false);
-  const [mode, setMode] = useState<"table" | "radar" | "heatmap">("radar");
+  const [mode, setMode] = useState<CompareViewMode>("radar");
   const [heatmapMode, setHeatmapMode] = useState<"absolute" | "relative" | "delta">("absolute");
   const [stretch, setStretch] = useState(false);
   const [showBands, setShowBands] = useState(false);
@@ -776,15 +786,19 @@ export function ComparePage() {
             {speedIndexExplain(speedIndexBaselineSeat)}
           </Text>
         </div>
-        <SegmentedControl
+        <Tabs
           value={mode}
-          onChange={(v) => setMode(v as "table" | "radar" | "heatmap")}
-          data={[
-            { label: "Radar", value: "radar" },
-            { label: "Heatmap", value: "heatmap" },
-            { label: "Table", value: "table" },
-          ]}
-        />
+          onChange={(v) => v && setMode(v as CompareViewMode)}
+          keepMounted={false}
+        >
+          <Tabs.List>
+            <Tabs.Tab value="radar">Radar</Tabs.Tab>
+            <Tabs.Tab value="heatmap">Heatmap</Tabs.Tab>
+            <Tabs.Tab value="table">Table</Tabs.Tab>
+            <Tabs.Tab value="quality_responsiveness">Quality vs responsiveness</Tabs.Tab>
+            <Tabs.Tab value="performance_hierarchy">Performance hierarchy</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
       </Group>
 
       {scorecard.isLoading && <Loader />}
@@ -965,6 +979,10 @@ export function ComparePage() {
                 baselineName={selected[0]}
               />
             </Card>
+          ) : mode === "quality_responsiveness" ? (
+            <QualityResponsivenessTab entries={selectedEntries} />
+          ) : mode === "performance_hierarchy" ? (
+            <PerformanceHierarchyTab entries={selectedEntries} />
           ) : mode === "table" ? (
             <Card withBorder shadow="sm" padding="md">
               <Table.ScrollContainer minWidth={1280}>
