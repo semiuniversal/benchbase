@@ -1,0 +1,293 @@
+{
+  "identity": {
+    "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+    "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+    "revision_a": {
+      "id": 33,
+      "deployment_revision_id": 33,
+      "deployment_fingerprint_hash": "3f010a236850d23fa06b8bd8ca97d7fecca780eac22205e1da526eaa523cccb8",
+      "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+      "deployment_completeness": "full",
+      "deployment_synthetic_legacy": false
+    },
+    "revision_b": {
+      "id": 35,
+      "deployment_revision_id": 35,
+      "deployment_fingerprint_hash": "1f96d8db577c6bd9dd17df254867e30f16f05e5dcaa1716f792c1a21727b16b2",
+      "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+      "deployment_completeness": "full",
+      "deployment_synthetic_legacy": false
+    },
+    "fingerprint_diff": {
+      "benchmark_overrides": {
+        "value": {
+          "a": {
+            "eval_mode": "smoke",
+            "experiment_id": "acceptance_reasoning_effort_e2e_v3",
+            "experiment_phase": "reasoning_effort=minimal",
+            "prefill_protocol": "uncached_b_v1"
+          },
+          "b": {
+            "eval_mode": "smoke",
+            "experiment_id": "acceptance_reasoning_effort_e2e_v3",
+            "experiment_phase": "reasoning_effort=low",
+            "prefill_protocol": "uncached_b_v1"
+          }
+        }
+      },
+      "inference_policy": {
+        "sampling_fixed": {
+          "a": {
+            "source": "effective",
+            "status": "effective",
+            "value": {
+              "chat_template_kwargs": {
+                "reasoning_effort": "minimal"
+              }
+            }
+          },
+          "b": {
+            "source": "effective",
+            "status": "effective",
+            "value": {
+              "chat_template_kwargs": {
+                "reasoning_effort": "low"
+              }
+            }
+          }
+        },
+        "thinking": {
+          "a": {
+            "chat_template_kwargs": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "reasoning_effort": "minimal"
+              }
+            }
+          },
+          "b": {
+            "chat_template_kwargs": {
+              "source": "effective",
+              "status": "effective",
+              "value": {
+                "reasoning_effort": "low"
+              }
+            }
+          }
+        }
+      },
+      "logical_deployment_key": {
+        "status": "added_in_b"
+      },
+      "model_name": {
+        "status": "added_in_b"
+      },
+      "schema": {
+        "status": "added_in_b"
+      }
+    }
+  },
+  "quality": {
+    "revision_a": {
+      "knowledge": {
+        "axis": "knowledge",
+        "run_id": 3020,
+        "primary": 93.0,
+        "ci_low": 86.25032899347026,
+        "ci_high": 96.56811756359359,
+        "n_items": 100,
+        "planned_n": 100,
+        "suite_version": "v2",
+        "suite_content_hash": "8309bb7c0c947b29"
+      }
+    },
+    "revision_b": {
+      "knowledge": {
+        "axis": "knowledge",
+        "run_id": 3023,
+        "primary": 93.0,
+        "ci_low": 86.25032899347026,
+        "ci_high": 96.56811756359359,
+        "n_items": 100,
+        "planned_n": 100,
+        "suite_version": "v2",
+        "suite_content_hash": "8309bb7c0c947b29"
+      }
+    }
+  },
+  "paired": {
+    "knowledge": {
+      "run_a_id": 3020,
+      "run_b_id": 3023,
+      "axis": "knowledge",
+      "verdict": "insufficient data",
+      "shared_items": 100,
+      "interpretation": "Nonsignificant McNemar is not evidence of equivalence; exploratory pairwise comparison with one axis per request.",
+      "result_a_id": 3634,
+      "result_b_id": 3651
+    }
+  },
+  "responsiveness": {
+    "revision_a": {
+      "speed": {
+        "decode_tps": 326.75,
+        "decode_tps_32k": null,
+        "decode_tps_profile": "decode-4k-natural-c1-v1",
+        "decode_tps_method": "engine_native_decode_timing",
+        "decode_tps_qualifier": "4K prompt \u00b7 natural stop \u00b7 concurrency 1",
+        "decode_confidence": "high",
+        "decode_forcing": "natural",
+        "decode_comparable_ranking": true,
+        "decode_invalid_reason": null,
+        "decode_repetitions_valid": 5,
+        "decode_repetitions_requested": 5,
+        "decode_samples": [
+          314.91676737786463,
+          326.7479092128838,
+          336.800189338853,
+          306.5517429563937,
+          332.09443704458107
+        ],
+        "visible_decode_tps": 346.25,
+        "output_tps": 346.25,
+        "ttft_ms": 277.71,
+        "prefill_tps": 15081.4,
+        "think_ms": 525.2,
+        "think_tokens": 166.0,
+        "unit_tps": "tok/s",
+        "unit_ms": "ms",
+        "sec_per_correct": null,
+        "suite_wall_s": null,
+        "n_correct": null,
+        "work_clock_tier": null,
+        "invalid_reason": null,
+        "work_clock_group": null,
+        "work_clock_index": null,
+        "work_clock_reference": null,
+        "work_clock_reference_sec": null,
+        "measurement_provenance": {
+          "prefill": "measured",
+          "decode": "measured",
+          "ttft": "measured",
+          "work_clock": "unavailable"
+        }
+      },
+      "responsiveness": {
+        "ttft_cold_ms": 764.3733266741037,
+        "ttft_warm_ms": 763.0759300664067,
+        "ttft_provenance": "estimated",
+        "prefill_uncached_tok_s": 15109.797875290802,
+        "prefill_effective_tok_s": 15081.4,
+        "prefill_provenance": "measured",
+        "decode_sustained_tok_s": 326.75,
+        "decode_provenance": "measured",
+        "sec_per_correct": null,
+        "work_clock_provenance": "unavailable",
+        "reasoning_tokens_mean": 166.0,
+        "latency_p50_tok_s": 326.748,
+        "latency_p95_tok_s": 335.859,
+        "eta_completion_sec_512": 1.567,
+        "eta_completion_sec_2048": 6.268,
+        "eta_provenance": "estimated",
+        "measurement_provenance": {
+          "prefill": "measured",
+          "decode": "measured",
+          "ttft": "measured",
+          "work_clock": "unavailable"
+        }
+      },
+      "run_id": 3022
+    },
+    "revision_b": {
+      "speed": {
+        "decode_tps": 312.8,
+        "decode_tps_32k": null,
+        "decode_tps_profile": "decode-4k-natural-c1-v1",
+        "decode_tps_method": "engine_native_decode_timing",
+        "decode_tps_qualifier": "4K prompt \u00b7 natural stop \u00b7 concurrency 1",
+        "decode_confidence": "high",
+        "decode_forcing": "natural",
+        "decode_comparable_ranking": true,
+        "decode_invalid_reason": null,
+        "decode_repetitions_valid": 5,
+        "decode_repetitions_requested": 5,
+        "decode_samples": [
+          314.9079108040982,
+          307.0287172470918,
+          312.79524909779917,
+          328.6408502724076,
+          310.5748744549712
+        ],
+        "visible_decode_tps": 318.4,
+        "output_tps": 318.4,
+        "ttft_ms": 277.31,
+        "prefill_tps": 15193.75,
+        "think_ms": 699.21,
+        "think_tokens": 221.0,
+        "unit_tps": "tok/s",
+        "unit_ms": "ms",
+        "sec_per_correct": null,
+        "suite_wall_s": null,
+        "n_correct": null,
+        "work_clock_tier": null,
+        "invalid_reason": null,
+        "work_clock_group": null,
+        "work_clock_index": null,
+        "work_clock_reference": null,
+        "work_clock_reference_sec": null,
+        "measurement_provenance": {
+          "prefill": "measured",
+          "decode": "measured",
+          "ttft": "measured",
+          "work_clock": "unavailable"
+        }
+      },
+      "responsiveness": {
+        "ttft_cold_ms": 1030.0183668732643,
+        "ttft_warm_ms": 992.4052599817514,
+        "ttft_provenance": "estimated",
+        "prefill_uncached_tok_s": 15241.48164148989,
+        "prefill_effective_tok_s": 15193.75,
+        "prefill_provenance": "measured",
+        "decode_sustained_tok_s": 312.8,
+        "decode_provenance": "measured",
+        "sec_per_correct": null,
+        "work_clock_provenance": "unavailable",
+        "reasoning_tokens_mean": 221.0,
+        "latency_p50_tok_s": 312.795,
+        "latency_p95_tok_s": 325.894,
+        "eta_completion_sec_512": 1.637,
+        "eta_completion_sec_2048": 6.547,
+        "eta_provenance": "estimated",
+        "measurement_provenance": {
+          "prefill": "measured",
+          "decode": "measured",
+          "ttft": "measured",
+          "work_clock": "unavailable"
+        }
+      },
+      "run_id": 3025
+    }
+  },
+  "runs_selected": {
+    "by_axis_a": {
+      "knowledge": 3020,
+      "reasoning": null,
+      "math": null,
+      "coding": null,
+      "tool_calling": null,
+      "instruction": null
+    },
+    "by_axis_b": {
+      "knowledge": 3023,
+      "reasoning": null,
+      "math": null,
+      "coding": null,
+      "tool_calling": null,
+      "instruction": null
+    },
+    "speed_a": 3022,
+    "speed_b": 3025
+  }
+}

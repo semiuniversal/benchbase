@@ -34,6 +34,7 @@ class SettingsOut(BaseModel):
     creative_opencode_executable: str | None = None
     creative_opencode_prefix: str | None = None
     creative_opencode_version_target: str | None = None
+    diagnostic_analytical_route: str | None = None
 
 
 class SettingsUpdate(BaseModel):
@@ -119,6 +120,10 @@ class SettingsUpdate(BaseModel):
         default=None,
         description="npm install target for opencode-ai (blank = latest from registry).",
     )
+    diagnostic_analytical_route: str | None = Field(
+        default=None,
+        description="Manifold route for draft diagnostic interpretations.",
+    )
 
 
 def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
@@ -185,6 +190,7 @@ def settings_to_out(settings: Settings) -> SettingsOut:
         creative_opencode_executable=settings.creative_opencode_executable,
         creative_opencode_prefix=settings.creative_opencode_prefix,
         creative_opencode_version_target=settings.creative_opencode_version_target,
+        diagnostic_analytical_route=settings.diagnostic_analytical_route,
     )
 
 

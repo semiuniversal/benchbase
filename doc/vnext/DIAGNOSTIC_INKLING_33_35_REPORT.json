@@ -1,0 +1,1830 @@
+{
+  "evaluate": {
+    "revision_compare": {
+      "identity": {
+        "model_name": "inkling2-mini-nvfp4-mx8-mastiff",
+        "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+        "revision_a": {
+          "id": 33,
+          "deployment_revision_id": 33,
+          "deployment_fingerprint_hash": "3f010a236850d23fa06b8bd8ca97d7fecca780eac22205e1da526eaa523cccb8",
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "deployment_completeness": "full",
+          "deployment_synthetic_legacy": false
+        },
+        "revision_b": {
+          "id": 35,
+          "deployment_revision_id": 35,
+          "deployment_fingerprint_hash": "1f96d8db577c6bd9dd17df254867e30f16f05e5dcaa1716f792c1a21727b16b2",
+          "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+          "deployment_completeness": "full",
+          "deployment_synthetic_legacy": false
+        },
+        "fingerprint_diff": {
+          "benchmark_overrides": {
+            "value": {
+              "a": {
+                "eval_mode": "smoke",
+                "experiment_id": "acceptance_reasoning_effort_e2e_v3",
+                "experiment_phase": "reasoning_effort=minimal",
+                "prefill_protocol": "uncached_b_v1"
+              },
+              "b": {
+                "eval_mode": "smoke",
+                "experiment_id": "acceptance_reasoning_effort_e2e_v3",
+                "experiment_phase": "reasoning_effort=low",
+                "prefill_protocol": "uncached_b_v1"
+              }
+            }
+          },
+          "inference_policy": {
+            "sampling_fixed": {
+              "a": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "chat_template_kwargs": {
+                    "reasoning_effort": "minimal"
+                  }
+                }
+              },
+              "b": {
+                "source": "effective",
+                "status": "effective",
+                "value": {
+                  "chat_template_kwargs": {
+                    "reasoning_effort": "low"
+                  }
+                }
+              }
+            },
+            "thinking": {
+              "a": {
+                "chat_template_kwargs": {
+                  "source": "effective",
+                  "status": "effective",
+                  "value": {
+                    "reasoning_effort": "minimal"
+                  }
+                }
+              },
+              "b": {
+                "chat_template_kwargs": {
+                  "source": "effective",
+                  "status": "effective",
+                  "value": {
+                    "reasoning_effort": "low"
+                  }
+                }
+              }
+            }
+          },
+          "logical_deployment_key": {
+            "status": "added_in_b"
+          },
+          "model_name": {
+            "status": "added_in_b"
+          },
+          "schema": {
+            "status": "added_in_b"
+          }
+        }
+      },
+      "quality": {
+        "revision_a": {
+          "knowledge": {
+            "axis": "knowledge",
+            "run_id": 3020,
+            "primary": 93.0,
+            "ci_low": 86.25032899347026,
+            "ci_high": 96.56811756359359,
+            "n_items": 100,
+            "planned_n": 100,
+            "suite_version": "v2",
+            "suite_content_hash": "8309bb7c0c947b29"
+          }
+        },
+        "revision_b": {
+          "knowledge": {
+            "axis": "knowledge",
+            "run_id": 3023,
+            "primary": 93.0,
+            "ci_low": 86.25032899347026,
+            "ci_high": 96.56811756359359,
+            "n_items": 100,
+            "planned_n": 100,
+            "suite_version": "v2",
+            "suite_content_hash": "8309bb7c0c947b29"
+          }
+        }
+      },
+      "paired": {
+        "knowledge": {
+          "run_a_id": 3020,
+          "run_b_id": 3023,
+          "axis": "knowledge",
+          "verdict": "insufficient data",
+          "shared_items": 100,
+          "interpretation": "Nonsignificant McNemar is not evidence of equivalence; exploratory pairwise comparison with one axis per request.",
+          "result_a_id": 3634,
+          "result_b_id": 3651
+        }
+      },
+      "responsiveness": {
+        "revision_a": {
+          "speed": {
+            "decode_tps": 326.75,
+            "decode_tps_32k": null,
+            "decode_tps_profile": "decode-4k-natural-c1-v1",
+            "decode_tps_method": "engine_native_decode_timing",
+            "decode_tps_qualifier": "4K prompt \u00b7 natural stop \u00b7 concurrency 1",
+            "decode_confidence": "high",
+            "decode_forcing": "natural",
+            "decode_comparable_ranking": true,
+            "decode_invalid_reason": null,
+            "decode_repetitions_valid": 5,
+            "decode_repetitions_requested": 5,
+            "decode_samples": [
+              314.91676737786463,
+              326.7479092128838,
+              336.800189338853,
+              306.5517429563937,
+              332.09443704458107
+            ],
+            "visible_decode_tps": 346.25,
+            "output_tps": 346.25,
+            "ttft_ms": 277.71,
+            "prefill_tps": 15081.4,
+            "think_ms": 525.2,
+            "think_tokens": 166.0,
+            "unit_tps": "tok/s",
+            "unit_ms": "ms",
+            "sec_per_correct": null,
+            "suite_wall_s": null,
+            "n_correct": null,
+            "work_clock_tier": null,
+            "invalid_reason": null,
+            "work_clock_group": null,
+            "work_clock_index": null,
+            "work_clock_reference": null,
+            "work_clock_reference_sec": null,
+            "measurement_provenance": {
+              "prefill": "measured",
+              "decode": "measured",
+              "ttft": "measured",
+              "work_clock": "unavailable"
+            }
+          },
+          "responsiveness": {
+            "ttft_cold_ms": 764.3733266741037,
+            "ttft_warm_ms": 763.0759300664067,
+            "ttft_provenance": "estimated",
+            "prefill_uncached_tok_s": 15109.797875290802,
+            "prefill_effective_tok_s": 15081.4,
+            "prefill_provenance": "measured",
+            "decode_sustained_tok_s": 326.75,
+            "decode_provenance": "measured",
+            "sec_per_correct": null,
+            "work_clock_provenance": "unavailable",
+            "reasoning_tokens_mean": 166.0,
+            "latency_p50_tok_s": 326.748,
+            "latency_p95_tok_s": 335.859,
+            "eta_completion_sec_512": 1.567,
+            "eta_completion_sec_2048": 6.268,
+            "eta_provenance": "estimated",
+            "measurement_provenance": {
+              "prefill": "measured",
+              "decode": "measured",
+              "ttft": "measured",
+              "work_clock": "unavailable"
+            }
+          },
+          "run_id": 3022
+        },
+        "revision_b": {
+          "speed": {
+            "decode_tps": 312.8,
+            "decode_tps_32k": null,
+            "decode_tps_profile": "decode-4k-natural-c1-v1",
+            "decode_tps_method": "engine_native_decode_timing",
+            "decode_tps_qualifier": "4K prompt \u00b7 natural stop \u00b7 concurrency 1",
+            "decode_confidence": "high",
+            "decode_forcing": "natural",
+            "decode_comparable_ranking": true,
+            "decode_invalid_reason": null,
+            "decode_repetitions_valid": 5,
+            "decode_repetitions_requested": 5,
+            "decode_samples": [
+              314.9079108040982,
+              307.0287172470918,
+              312.79524909779917,
+              328.6408502724076,
+              310.5748744549712
+            ],
+            "visible_decode_tps": 318.4,
+            "output_tps": 318.4,
+            "ttft_ms": 277.31,
+            "prefill_tps": 15193.75,
+            "think_ms": 699.21,
+            "think_tokens": 221.0,
+            "unit_tps": "tok/s",
+            "unit_ms": "ms",
+            "sec_per_correct": null,
+            "suite_wall_s": null,
+            "n_correct": null,
+            "work_clock_tier": null,
+            "invalid_reason": null,
+            "work_clock_group": null,
+            "work_clock_index": null,
+            "work_clock_reference": null,
+            "work_clock_reference_sec": null,
+            "measurement_provenance": {
+              "prefill": "measured",
+              "decode": "measured",
+              "ttft": "measured",
+              "work_clock": "unavailable"
+            }
+          },
+          "responsiveness": {
+            "ttft_cold_ms": 1030.0183668732643,
+            "ttft_warm_ms": 992.4052599817514,
+            "ttft_provenance": "estimated",
+            "prefill_uncached_tok_s": 15241.48164148989,
+            "prefill_effective_tok_s": 15193.75,
+            "prefill_provenance": "measured",
+            "decode_sustained_tok_s": 312.8,
+            "decode_provenance": "measured",
+            "sec_per_correct": null,
+            "work_clock_provenance": "unavailable",
+            "reasoning_tokens_mean": 221.0,
+            "latency_p50_tok_s": 312.795,
+            "latency_p95_tok_s": 325.894,
+            "eta_completion_sec_512": 1.637,
+            "eta_completion_sec_2048": 6.547,
+            "eta_provenance": "estimated",
+            "measurement_provenance": {
+              "prefill": "measured",
+              "decode": "measured",
+              "ttft": "measured",
+              "work_clock": "unavailable"
+            }
+          },
+          "run_id": 3025
+        }
+      },
+      "runs_selected": {
+        "by_axis_a": {
+          "knowledge": 3020,
+          "reasoning": null,
+          "math": null,
+          "coding": null,
+          "tool_calling": null,
+          "instruction": null
+        },
+        "by_axis_b": {
+          "knowledge": 3023,
+          "reasoning": null,
+          "math": null,
+          "coding": null,
+          "tool_calling": null,
+          "instruction": null
+        },
+        "speed_a": 3022,
+        "speed_b": 3025
+      },
+      "telemetry": {
+        "3025": {
+          "experiment_id": "acceptance_reasoning_effort_e2e_v3",
+          "experiment_phase": "reasoning_effort=low",
+          "prefill_protocol": "uncached_b_v1",
+          "observations": []
+        },
+        "3020": {
+          "experiment_id": "acceptance_reasoning_effort_e2e_v3",
+          "experiment_phase": "reasoning_effort=minimal",
+          "prefill_protocol": "uncached_b_v1",
+          "observations": [
+            {
+              "id": 22942,
+              "item_id": "tinymmlu_000",
+              "content_hash": "ac42a2f54b98f7426c8762c5182e4545db0e2470b0021d776ebb0d81877e1612",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_000/manifest.json"
+            },
+            {
+              "id": 22943,
+              "item_id": "tinymmlu_001",
+              "content_hash": "4a14208ce909182aec54296fa69c76090cac798b3ea691ef3eac38187a072dc8",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_001/manifest.json"
+            },
+            {
+              "id": 22944,
+              "item_id": "tinymmlu_002",
+              "content_hash": "5d7b39fe14a28ad2502afb770de7aeae5e42df2b68c66c440ed00e03ce6d9d94",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_002/manifest.json"
+            },
+            {
+              "id": 22945,
+              "item_id": "tinymmlu_003",
+              "content_hash": "b4653eb0a1b28081ec03c2b7b404308165d175c980e689f598eb21b77c3d5945",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_003/manifest.json"
+            },
+            {
+              "id": 22946,
+              "item_id": "tinymmlu_004",
+              "content_hash": "1c3e3b121c8b24eee53cd4984a5a80c18c96f88fbfe1dc57c2d26d7b0d1b7090",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_004/manifest.json"
+            },
+            {
+              "id": 22947,
+              "item_id": "tinymmlu_005",
+              "content_hash": "9bdea593ee2d26ee3ff796c707446e1ffb44552955efec585f3ee2d787699e1e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_005/manifest.json"
+            },
+            {
+              "id": 22948,
+              "item_id": "tinymmlu_006",
+              "content_hash": "e516c0dc5e24c7e9988a00a72229625d11ee7868408c25c483f2fdac47b9e47b",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_006/manifest.json"
+            },
+            {
+              "id": 22949,
+              "item_id": "tinymmlu_007",
+              "content_hash": "9d965a89c371945e54385834b377e9ee8c3e05dffa70df65853b11bbdc7de7ad",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_007/manifest.json"
+            },
+            {
+              "id": 22950,
+              "item_id": "tinymmlu_008",
+              "content_hash": "56fac3660611a9a5844c93c74d64bc771d297dd32845a33666d0dd884ce5a942",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_008/manifest.json"
+            },
+            {
+              "id": 22951,
+              "item_id": "tinymmlu_009",
+              "content_hash": "91b4162961a908bc4c5eade4698ff0e86dac7fed3089b214d507bdf9484b63f5",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_009/manifest.json"
+            },
+            {
+              "id": 22952,
+              "item_id": "tinymmlu_010",
+              "content_hash": "710d5cb603d8726fe4262f3b8ade76ebd8a2d9738c8d34d96ef70a7cd9172a44",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_010/manifest.json"
+            },
+            {
+              "id": 22953,
+              "item_id": "tinymmlu_011",
+              "content_hash": "5748a27590b9a5f44e39369f9edf770ebcd85c16b1a03bc20e6bb200db2535ab",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_011/manifest.json"
+            },
+            {
+              "id": 22954,
+              "item_id": "tinymmlu_012",
+              "content_hash": "f0e79cc6e649cbb93ae57ec6d92c13450929bc02a582619a2308b935d77e46f9",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_012/manifest.json"
+            },
+            {
+              "id": 22955,
+              "item_id": "tinymmlu_013",
+              "content_hash": "b0ebc74fcde10a99bdebaa70b97dbc052fc0c6840220cdf993cb2ed334e4e18e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_013/manifest.json"
+            },
+            {
+              "id": 22956,
+              "item_id": "tinymmlu_014",
+              "content_hash": "c9176d5a75f48aa19f34184b9df037f2e73bd915918f4658962882526a0dd355",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_014/manifest.json"
+            },
+            {
+              "id": 22957,
+              "item_id": "tinymmlu_015",
+              "content_hash": "53137ce0fdc11722dfa2032e06ccd84d1dc7df17649eb7ad199146b19cfdd957",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_015/manifest.json"
+            },
+            {
+              "id": 22958,
+              "item_id": "tinymmlu_016",
+              "content_hash": "84f51784d333c069f51c309aea15fdb9a3ae84e9df34493aa7a8b6ad65834735",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_016/manifest.json"
+            },
+            {
+              "id": 22959,
+              "item_id": "tinymmlu_017",
+              "content_hash": "2f0dfa98a406bf7ec833ad940c39f0a47d1bf6f6a5a89b5ccfe0b7067d62b195",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_017/manifest.json"
+            },
+            {
+              "id": 22960,
+              "item_id": "tinymmlu_018",
+              "content_hash": "73f82271f72515f1002ee3d5d3f8ea32acbbf46be6c9c4811698d2707a045779",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_018/manifest.json"
+            },
+            {
+              "id": 22961,
+              "item_id": "tinymmlu_019",
+              "content_hash": "a3541f0e108e1cbfffe6fef27046760efb098df5f31134f6a59cd6a6c1c56152",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_019/manifest.json"
+            },
+            {
+              "id": 22962,
+              "item_id": "tinymmlu_020",
+              "content_hash": "eed34e39d03c6823ce45acc87c7b4adaf01359a6001b02fa415e1c46ebcfff7a",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_020/manifest.json"
+            },
+            {
+              "id": 22963,
+              "item_id": "tinymmlu_021",
+              "content_hash": "db090838d9721e1162ae78620ae573c5477e08b6bcd510e456c618f3c2ef5638",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_021/manifest.json"
+            },
+            {
+              "id": 22964,
+              "item_id": "tinymmlu_022",
+              "content_hash": "e2edf6a98ee3df621c404979c94d1f425f1546b8a065ffecd331e1e603feca53",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_022/manifest.json"
+            },
+            {
+              "id": 22965,
+              "item_id": "tinymmlu_023",
+              "content_hash": "7d402fdb136757db395dd045030f81e8448b5410d0a933ea2d543444dfb6a689",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_023/manifest.json"
+            },
+            {
+              "id": 22966,
+              "item_id": "tinymmlu_024",
+              "content_hash": "91631c156031a61bc2d283599bd87287fffa497abeab86036b06a39daef48915",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_024/manifest.json"
+            },
+            {
+              "id": 22967,
+              "item_id": "tinymmlu_025",
+              "content_hash": "5bad1805a5fce3bb7679aa78b9ac4ce840918bcd62524212312919d2c19cf579",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_025/manifest.json"
+            },
+            {
+              "id": 22968,
+              "item_id": "tinymmlu_026",
+              "content_hash": "0487de48112542d377036ad9b40942c71231c1b8c0bc5f754080db2d6d666c12",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_026/manifest.json"
+            },
+            {
+              "id": 22969,
+              "item_id": "tinymmlu_027",
+              "content_hash": "263d75a85865392a2fb1afa4639b2912b171320cad561db2323242b1a97bcc54",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_027/manifest.json"
+            },
+            {
+              "id": 22970,
+              "item_id": "tinymmlu_028",
+              "content_hash": "c15830c312c5ba65fc1234ff59d5f439d9aae23d70ee696c3cf747815f005a45",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_028/manifest.json"
+            },
+            {
+              "id": 22971,
+              "item_id": "tinymmlu_029",
+              "content_hash": "e7ddb5e953cc224979b77bc779a9a8df3d4d3464b7e9430fef9b750cde2215ed",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_029/manifest.json"
+            },
+            {
+              "id": 22972,
+              "item_id": "tinymmlu_030",
+              "content_hash": "b996bdbbc261615fa3808b046145a738b5391e53106dc95bdbf9f203b45ef30d",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_030/manifest.json"
+            },
+            {
+              "id": 22973,
+              "item_id": "tinymmlu_031",
+              "content_hash": "6f47db1ca75af64ce401fbbc838e75259ed4243c2aacb8ce75de6f1069c52184",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_031/manifest.json"
+            },
+            {
+              "id": 22974,
+              "item_id": "tinymmlu_032",
+              "content_hash": "1195b362b23d1454c5d6ae6e0a5bd5b038f7d41fbfa4d1eba009e62012062cd4",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_032/manifest.json"
+            },
+            {
+              "id": 22975,
+              "item_id": "tinymmlu_033",
+              "content_hash": "8a21cdb9fcaf3bff2100190e769d0f7078de8414af41cb8a14687c00999e7cae",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_033/manifest.json"
+            },
+            {
+              "id": 22976,
+              "item_id": "tinymmlu_034",
+              "content_hash": "4543919c6140ffb6cd21bc03e145285a85f2cc4abffbdf6d502d201ca824d970",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_034/manifest.json"
+            },
+            {
+              "id": 22977,
+              "item_id": "tinymmlu_035",
+              "content_hash": "1e7790790e481529e2bb3d71e07c1b4e737c6d28ec4daaf7bf23f27e1d7b765f",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_035/manifest.json"
+            },
+            {
+              "id": 22978,
+              "item_id": "tinymmlu_036",
+              "content_hash": "73ce6c244787675ba6895c422f3348e58de6e0e50ecb4c0d2f3f119a064a3376",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_036/manifest.json"
+            },
+            {
+              "id": 22979,
+              "item_id": "tinymmlu_037",
+              "content_hash": "3b2f83c02cf18f4d40ef0c0f8bbadbcef5c56b0c119161b2c0cb02a0c7ea270a",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_037/manifest.json"
+            },
+            {
+              "id": 22980,
+              "item_id": "tinymmlu_038",
+              "content_hash": "685197729f8147be026625caf6b9457dd7d0ac9170dab529f39154cb7f0d672d",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_038/manifest.json"
+            },
+            {
+              "id": 22981,
+              "item_id": "tinymmlu_039",
+              "content_hash": "541fe468f55e04b6f3d94f446540d3f0756a596fededd0e24f22056e9a44c580",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_039/manifest.json"
+            },
+            {
+              "id": 22982,
+              "item_id": "tinymmlu_040",
+              "content_hash": "fa12782a208f46e94629d5a311fbbbc63d1a5218256bdf748244a593de5681f7",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_040/manifest.json"
+            },
+            {
+              "id": 22983,
+              "item_id": "tinymmlu_041",
+              "content_hash": "afe61308e6c9ae8db482cf825ac9d09312060b22792ad5d317dde70666111879",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_041/manifest.json"
+            },
+            {
+              "id": 22984,
+              "item_id": "tinymmlu_042",
+              "content_hash": "9fd22cf6c78685efa3ddfc2ff77a14dafff80d165f5826c8da19cc5f7ca637f8",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_042/manifest.json"
+            },
+            {
+              "id": 22985,
+              "item_id": "tinymmlu_043",
+              "content_hash": "9a1dc59c90ced7d985b15795f169efaecb8a0a466c3f2c8464c00b14e8212162",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_043/manifest.json"
+            },
+            {
+              "id": 22986,
+              "item_id": "tinymmlu_044",
+              "content_hash": "d32e64f646e91902a97c8ff4d929edc9dc17209d7b0317b1fa2bfaeb63d4437e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_044/manifest.json"
+            },
+            {
+              "id": 22987,
+              "item_id": "tinymmlu_045",
+              "content_hash": "4a7a39d709e5dcbdbe71cf45b79f8fb574d00a23fee0177a1c1b884db05a866f",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_045/manifest.json"
+            },
+            {
+              "id": 22988,
+              "item_id": "tinymmlu_046",
+              "content_hash": "4d982c1100edd906c3d487e4a30c7bdac012471c3ead5a37ac2f9d99d7b8f15b",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_046/manifest.json"
+            },
+            {
+              "id": 22989,
+              "item_id": "tinymmlu_047",
+              "content_hash": "c60f8fbd16c6280adff1b97523b936353d6ccc4b3e79d32a8fc21726d50ad422",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_047/manifest.json"
+            },
+            {
+              "id": 22990,
+              "item_id": "tinymmlu_048",
+              "content_hash": "6bc6a35766633eaa15bc45554f25306f93c782ddd55c347a6e2d9dbd3fb996ae",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_048/manifest.json"
+            },
+            {
+              "id": 22991,
+              "item_id": "tinymmlu_049",
+              "content_hash": "424aca524f2f2053929b6b4feee316619060e8928dee38d52796e41a442599c6",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_049/manifest.json"
+            },
+            {
+              "id": 22992,
+              "item_id": "tinymmlu_050",
+              "content_hash": "810096292a1fd2165a36b5b409b8c2ab7c28fa5d77347aa0353dcba536155a40",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_050/manifest.json"
+            },
+            {
+              "id": 22993,
+              "item_id": "tinymmlu_051",
+              "content_hash": "921912d57d3368d54f0cbbb6af88802162d42f1c6400c5e7f92d44510f243241",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_051/manifest.json"
+            },
+            {
+              "id": 22994,
+              "item_id": "tinymmlu_052",
+              "content_hash": "51601e3ac54c66460a60444cb3a61dc9378b01c9ff535bd8b0d0202c37c5a591",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_052/manifest.json"
+            },
+            {
+              "id": 22995,
+              "item_id": "tinymmlu_053",
+              "content_hash": "5e609af95f836d38a9d2f3159ecb010b2ee72e00c7ce0dcbaaa66786279e35af",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_053/manifest.json"
+            },
+            {
+              "id": 22996,
+              "item_id": "tinymmlu_054",
+              "content_hash": "677c17812939bcc8624a42988d443234d04e8daddbf95f6849259526541540bf",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_054/manifest.json"
+            },
+            {
+              "id": 22997,
+              "item_id": "tinymmlu_055",
+              "content_hash": "acca95ad769a154c9f6605f034dbcb7c45a73a6a4cf33e50b181983f6787f07d",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_055/manifest.json"
+            },
+            {
+              "id": 22998,
+              "item_id": "tinymmlu_056",
+              "content_hash": "08377edd5d87acae8c80e6ea1dd251a38659099de3cf66ea8ac66cca5136d15a",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_056/manifest.json"
+            },
+            {
+              "id": 22999,
+              "item_id": "tinymmlu_057",
+              "content_hash": "234eacd7d616803a45a745fbc9190356f9bdecb7290a8350f940569a11756466",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_057/manifest.json"
+            },
+            {
+              "id": 23000,
+              "item_id": "tinymmlu_058",
+              "content_hash": "a599f222fbc1171bce6433e434eb9c079d355bf717ee9d30d1ddbce82b999927",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_058/manifest.json"
+            },
+            {
+              "id": 23001,
+              "item_id": "tinymmlu_059",
+              "content_hash": "5b13a486b1a946b48710b670e8cb9580ccce5aa8727591fb4fc6d3bb1996941f",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_059/manifest.json"
+            },
+            {
+              "id": 23002,
+              "item_id": "tinymmlu_060",
+              "content_hash": "7e35215760721d7f7be94b0e60abfe72ac4c35b5be7851f94f970039e2b8f81d",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_060/manifest.json"
+            },
+            {
+              "id": 23003,
+              "item_id": "tinymmlu_061",
+              "content_hash": "bece8b293351ee3636296701d64867e41c69e56880e9abb6ff955bc249d1caac",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_061/manifest.json"
+            },
+            {
+              "id": 23004,
+              "item_id": "tinymmlu_062",
+              "content_hash": "cd70f0e34a4fec0503ec4b8caadbe3fc082dd8e859581e8c4d531f18bf457811",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_062/manifest.json"
+            },
+            {
+              "id": 23005,
+              "item_id": "tinymmlu_063",
+              "content_hash": "9ad220cd7306af026107a7ce73b4e363e65ab69de4088dc312b641d6e05ce164",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_063/manifest.json"
+            },
+            {
+              "id": 23006,
+              "item_id": "tinymmlu_064",
+              "content_hash": "820c78362f82d0010ffa231d9f12a7ebe9c77eb0850a0217fbcd0b200cff5076",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_064/manifest.json"
+            },
+            {
+              "id": 23007,
+              "item_id": "tinymmlu_065",
+              "content_hash": "269311cb87736e1c53c5da3a374c4b1c76064cef3d3a27d208be3fb5b2d775e5",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_065/manifest.json"
+            },
+            {
+              "id": 23008,
+              "item_id": "tinymmlu_066",
+              "content_hash": "b53e4431cdf6723472424e86776e2f35eb4a418b8e482e5e97414db21ad0cd31",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_066/manifest.json"
+            },
+            {
+              "id": 23009,
+              "item_id": "tinymmlu_067",
+              "content_hash": "c9d319ec57a17c7f481816ddec6f806af00aa85f0d2e5477d53c06ff46bb4248",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_067/manifest.json"
+            },
+            {
+              "id": 23010,
+              "item_id": "tinymmlu_068",
+              "content_hash": "a8678405354fbab02695be8a62ce40362bf47a8949cb0c11b6dddc09a5847643",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_068/manifest.json"
+            },
+            {
+              "id": 23011,
+              "item_id": "tinymmlu_069",
+              "content_hash": "4c8124d6065e0f225b6c302bdd2e703bd68a6485de8ec8a000ccd6b03a89a9e8",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_069/manifest.json"
+            },
+            {
+              "id": 23012,
+              "item_id": "tinymmlu_070",
+              "content_hash": "0a6fa7466e2c59ee0571a800b10363bea01683eb29fc1d1eff3b92d398b040b2",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_070/manifest.json"
+            },
+            {
+              "id": 23013,
+              "item_id": "tinymmlu_071",
+              "content_hash": "3f2028330b59aada18dcf164459364efb92270201d80716428eea63bbac0c6cd",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_071/manifest.json"
+            },
+            {
+              "id": 23014,
+              "item_id": "tinymmlu_072",
+              "content_hash": "82c75303e9c54c8065ef9d5c1f093414286d0f8cfd7fc608af1f12aedda29a03",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_072/manifest.json"
+            },
+            {
+              "id": 23015,
+              "item_id": "tinymmlu_073",
+              "content_hash": "2c14d9e35091493dc1418806da0b44779a887af5275b64385182fbad0ac98c16",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_073/manifest.json"
+            },
+            {
+              "id": 23016,
+              "item_id": "tinymmlu_074",
+              "content_hash": "0110db6147a8b6d213c230409782243355f2425611bde787a2dc7eb239905eb5",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_074/manifest.json"
+            },
+            {
+              "id": 23017,
+              "item_id": "tinymmlu_075",
+              "content_hash": "181b18c5218145e6f7d7fa3bc9b3759780c3a56c13ad8446007ab66ce41452fe",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_075/manifest.json"
+            },
+            {
+              "id": 23018,
+              "item_id": "tinymmlu_076",
+              "content_hash": "2440866f98d1d9a977e34f1b25d66e38d78844f161c7e71da2d8a529ba469af6",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_076/manifest.json"
+            },
+            {
+              "id": 23019,
+              "item_id": "tinymmlu_077",
+              "content_hash": "7c1534c4e2d47162a5e6ef5ae4c6ef8480db217cd9d308e53bd160d06dde30b7",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_077/manifest.json"
+            },
+            {
+              "id": 23020,
+              "item_id": "tinymmlu_078",
+              "content_hash": "9798b0e299e60eb27353b954aed4693d195848593ce9b20f7ac5f0466263a52b",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_078/manifest.json"
+            },
+            {
+              "id": 23021,
+              "item_id": "tinymmlu_079",
+              "content_hash": "5ccef7be7a3e1400d0759cce609c0f651e530d0c988e50d2b31e6de0a7185007",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_079/manifest.json"
+            },
+            {
+              "id": 23022,
+              "item_id": "tinymmlu_080",
+              "content_hash": "13c2714b62ec00e5d0e7bd9834d901c32b046d3370d1d0919089db4ac23f23b4",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_080/manifest.json"
+            },
+            {
+              "id": 23023,
+              "item_id": "tinymmlu_081",
+              "content_hash": "7ae2e034cb450f8a2ea91476b7385e4eaff2cb7c00707a9f17eaa6cd67c8f6b1",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_081/manifest.json"
+            },
+            {
+              "id": 23024,
+              "item_id": "tinymmlu_082",
+              "content_hash": "3feaa76da4f9f3dff0a8a42ef96e61a6eb5a917d4f71078f0c48326e0142cf18",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_082/manifest.json"
+            },
+            {
+              "id": 23025,
+              "item_id": "tinymmlu_083",
+              "content_hash": "862b9d74c13ce65ba357c4256d2ea77c81330f0bffb35feb8be80d33f0d0d37f",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_083/manifest.json"
+            },
+            {
+              "id": 23026,
+              "item_id": "tinymmlu_084",
+              "content_hash": "44ab2dfa660df6a428c8f525b779bb14164607c2331d40a86be8470010c59b7e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_084/manifest.json"
+            },
+            {
+              "id": 23027,
+              "item_id": "tinymmlu_085",
+              "content_hash": "8d7645bee124e24eca88dee019435ba4d150b8b398d689beb3b3f4b59d0433b5",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_085/manifest.json"
+            },
+            {
+              "id": 23028,
+              "item_id": "tinymmlu_086",
+              "content_hash": "344b6e52c383521c44792a706f4db3d4f303b19cb937a7a67849d07b2ea5dd99",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_086/manifest.json"
+            },
+            {
+              "id": 23029,
+              "item_id": "tinymmlu_087",
+              "content_hash": "abe5394f70f37c0c4949498aa5109bc2b02e0fb6faf4bf8bbc00bd922752420f",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_087/manifest.json"
+            },
+            {
+              "id": 23030,
+              "item_id": "tinymmlu_088",
+              "content_hash": "e4c0a3ae57a05c8e4d2846108dbdeced0cedda812bdf6ec34edcb5adc854e464",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_088/manifest.json"
+            },
+            {
+              "id": 23031,
+              "item_id": "tinymmlu_089",
+              "content_hash": "759776418aa41f5a67738d6beef1e3c190774a223ffdefb5ead77081aef0bf50",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_089/manifest.json"
+            },
+            {
+              "id": 23032,
+              "item_id": "tinymmlu_090",
+              "content_hash": "17e721581c503482a6950f0b400891e6464b203b03a78dc232f2ce2d8cee0ab3",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_090/manifest.json"
+            },
+            {
+              "id": 23033,
+              "item_id": "tinymmlu_091",
+              "content_hash": "9ab1a6617eb139b15d6666c08d0830cd9679ac21633e59542088d27210edb24e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_091/manifest.json"
+            },
+            {
+              "id": 23034,
+              "item_id": "tinymmlu_092",
+              "content_hash": "d627954b76eb1b91797d5d3b9310ab40bc71652fe846550f7bd437d634c5546e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_092/manifest.json"
+            },
+            {
+              "id": 23035,
+              "item_id": "tinymmlu_093",
+              "content_hash": "84c6f98492a40bbfca83124974440647b7ef0f988ebd426e46fbe34f5875601c",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_093/manifest.json"
+            },
+            {
+              "id": 23036,
+              "item_id": "tinymmlu_094",
+              "content_hash": "444918bc912ffa1774452e290c11b0e316b1045ad32b1872f068aaefea8cc101",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_094/manifest.json"
+            },
+            {
+              "id": 23037,
+              "item_id": "tinymmlu_095",
+              "content_hash": "5d53681e8ca69aa8f75602abb4ca450c9b45a6e47c3c50b7bd39e1d9ef7924e1",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_095/manifest.json"
+            },
+            {
+              "id": 23038,
+              "item_id": "tinymmlu_096",
+              "content_hash": "f6dacb29847c38d9aba5d2488209c4407c328225c1ba3f118caf448861a9a3fa",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_096/manifest.json"
+            },
+            {
+              "id": 23039,
+              "item_id": "tinymmlu_097",
+              "content_hash": "a1ebe8a245bff3fde87701938ec5e21ed5db6a5a1be058a7d94238ccc650bb2d",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_097/manifest.json"
+            },
+            {
+              "id": 23040,
+              "item_id": "tinymmlu_098",
+              "content_hash": "430d69d63cb338bdc005d1de14d6d48355d7175647379dc403a3b79fcd2f66f2",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_098/manifest.json"
+            },
+            {
+              "id": 23041,
+              "item_id": "tinymmlu_099",
+              "content_hash": "b0f64a128abf1d69fba1903e543211290f88ee48c498275b3a1adaa04091f49b",
+              "schema_version": "v1",
+              "manifest_path": "observations/3020/tinymmlu_099/manifest.json"
+            }
+          ]
+        },
+        "3022": {
+          "experiment_id": "acceptance_reasoning_effort_e2e_v3",
+          "experiment_phase": "reasoning_effort=minimal",
+          "prefill_protocol": "uncached_b_v1",
+          "observations": []
+        },
+        "3023": {
+          "experiment_id": "acceptance_reasoning_effort_e2e_v3",
+          "experiment_phase": "reasoning_effort=low",
+          "prefill_protocol": "uncached_b_v1",
+          "observations": [
+            {
+              "id": 23042,
+              "item_id": "tinymmlu_000",
+              "content_hash": "19798ebaeb2ebe27b67734634da40890efc78cf4b0cfafc0fa06a09355902bb8",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_000/manifest.json"
+            },
+            {
+              "id": 23043,
+              "item_id": "tinymmlu_001",
+              "content_hash": "f04b9812fe3109bea301086fd73b50883543687ef15d6d60e8b02ae841be10a8",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_001/manifest.json"
+            },
+            {
+              "id": 23044,
+              "item_id": "tinymmlu_002",
+              "content_hash": "0bcad4011f8f843e57914b9eb598bda945e130d10d1ac793cd5e99e2d1f1578e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_002/manifest.json"
+            },
+            {
+              "id": 23045,
+              "item_id": "tinymmlu_003",
+              "content_hash": "37c0d272260b9125cf0fc96c172b84b3e6ce8980968b355db4c1806f59e95f55",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_003/manifest.json"
+            },
+            {
+              "id": 23046,
+              "item_id": "tinymmlu_004",
+              "content_hash": "895ede366b2e6bd34fe9b79e47ca1d292c7645fe68286c052305c16c0a3553d6",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_004/manifest.json"
+            },
+            {
+              "id": 23047,
+              "item_id": "tinymmlu_005",
+              "content_hash": "5d7c6fb1c082d1d7503691c95d56484f01bdf9e29a5742bee8a611605b9299f8",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_005/manifest.json"
+            },
+            {
+              "id": 23048,
+              "item_id": "tinymmlu_006",
+              "content_hash": "b5b7a2b0260df73c6c6e77fd91ce6678e14800f9848aa643e8dd3c5c10985a45",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_006/manifest.json"
+            },
+            {
+              "id": 23049,
+              "item_id": "tinymmlu_007",
+              "content_hash": "d435a474c0efbb53f84eefcc4ad5e221f99612ffbbaa4d1614c594c0810b0595",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_007/manifest.json"
+            },
+            {
+              "id": 23050,
+              "item_id": "tinymmlu_008",
+              "content_hash": "9f7de7d04a5ff46f06390ed4e9a9b9323298c9afabe7bfe201530089d1ecc22d",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_008/manifest.json"
+            },
+            {
+              "id": 23051,
+              "item_id": "tinymmlu_009",
+              "content_hash": "5c20a4bb0aa74feffc797be565a1bc039bf67281c69c2ed1fe57fd93a4285e07",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_009/manifest.json"
+            },
+            {
+              "id": 23052,
+              "item_id": "tinymmlu_010",
+              "content_hash": "b1fc9ee5fb7f8e5a9056a46a40f9db3bc7cc1f3634d20c04cb3148ab54d502b2",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_010/manifest.json"
+            },
+            {
+              "id": 23053,
+              "item_id": "tinymmlu_011",
+              "content_hash": "cc19598d5c164b465689639755906e9f6f85a637abf5f240965905184fa7cce0",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_011/manifest.json"
+            },
+            {
+              "id": 23054,
+              "item_id": "tinymmlu_012",
+              "content_hash": "d462861c64b727cdc19520733380153bd40a2e2999c34581fedc39c9b22726f1",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_012/manifest.json"
+            },
+            {
+              "id": 23055,
+              "item_id": "tinymmlu_013",
+              "content_hash": "d8314db2c9e959700171cf8ba85b74de8cd9a3994faf8cbf2a5db0d5ad062c42",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_013/manifest.json"
+            },
+            {
+              "id": 23056,
+              "item_id": "tinymmlu_014",
+              "content_hash": "280caa94c2342cc50dd02a172147fc6262b933128e6ccf35a9f26a05a155223e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_014/manifest.json"
+            },
+            {
+              "id": 23057,
+              "item_id": "tinymmlu_015",
+              "content_hash": "6ec1a4f52036251204e614675411ae7b9aaf9ce2386d44710e06ac1d777ca389",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_015/manifest.json"
+            },
+            {
+              "id": 23058,
+              "item_id": "tinymmlu_016",
+              "content_hash": "a0f1d4503566104ec17aa60ddf357a6abefe042d4ffa2edecb8c7ce990ed3722",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_016/manifest.json"
+            },
+            {
+              "id": 23059,
+              "item_id": "tinymmlu_017",
+              "content_hash": "b1771c6291917f86a09bc31dc0b52eda225e6e10e93664c9a9e807d357f41b99",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_017/manifest.json"
+            },
+            {
+              "id": 23060,
+              "item_id": "tinymmlu_018",
+              "content_hash": "44d69793fa5691adf8c5604d6c511627b635763737783a9e95af4e46a5f3a01f",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_018/manifest.json"
+            },
+            {
+              "id": 23061,
+              "item_id": "tinymmlu_019",
+              "content_hash": "997d8d75414db0c0368d53e7d4b9d9a82c296a8dc788d71e53f1fd52e13f386f",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_019/manifest.json"
+            },
+            {
+              "id": 23062,
+              "item_id": "tinymmlu_020",
+              "content_hash": "611154d64ecf4010c7233d5a02fbe35356738aef27cd688c8e550fa32921ceb8",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_020/manifest.json"
+            },
+            {
+              "id": 23063,
+              "item_id": "tinymmlu_021",
+              "content_hash": "7e60ba13170c1789fb3364a02b0b959eee1b8b948d76673569334d696ca3b0b2",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_021/manifest.json"
+            },
+            {
+              "id": 23064,
+              "item_id": "tinymmlu_022",
+              "content_hash": "0f78c5b4189e21bf2882789fb420122d41cfe185bc36346f361744323890484d",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_022/manifest.json"
+            },
+            {
+              "id": 23065,
+              "item_id": "tinymmlu_023",
+              "content_hash": "ea05236ce8d703d5e8b65c7d24211634af08eeee99275abf61a1fa8c4104c37b",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_023/manifest.json"
+            },
+            {
+              "id": 23066,
+              "item_id": "tinymmlu_024",
+              "content_hash": "88e019d55262a6a5564774bb071cac23ca0ed606cf394697f2ac8c6fe1a42856",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_024/manifest.json"
+            },
+            {
+              "id": 23067,
+              "item_id": "tinymmlu_025",
+              "content_hash": "1f414634c515110b66a89a099d0e51506c469a01b40386a51968b975f3bc0dee",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_025/manifest.json"
+            },
+            {
+              "id": 23068,
+              "item_id": "tinymmlu_026",
+              "content_hash": "3469b94db028c2c4dc9f1a6616b9404efb498351a4215d79aa3a783f77ca734b",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_026/manifest.json"
+            },
+            {
+              "id": 23069,
+              "item_id": "tinymmlu_027",
+              "content_hash": "2d89f5aaea675f3d2329536137e7a0a6efa460387a45c15d6067501599e0badb",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_027/manifest.json"
+            },
+            {
+              "id": 23070,
+              "item_id": "tinymmlu_028",
+              "content_hash": "3a2e426ebfcbffd6d39a817e3165d7f5c4a568a6b15de77f1edc4ccf377ea652",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_028/manifest.json"
+            },
+            {
+              "id": 23071,
+              "item_id": "tinymmlu_029",
+              "content_hash": "aa9ff360b94c1bf79746bd384a1885555449311155807c5a9b2b21a09ae323ff",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_029/manifest.json"
+            },
+            {
+              "id": 23072,
+              "item_id": "tinymmlu_030",
+              "content_hash": "c79aefa4cd60c1c0cf4b4e288840d03c3b5f74a0b53ff2005d2c5491439a1a7f",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_030/manifest.json"
+            },
+            {
+              "id": 23073,
+              "item_id": "tinymmlu_031",
+              "content_hash": "96bbc514b1c0e6ce54307d8e5b5321926178de8b35e585597990456eb0d10295",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_031/manifest.json"
+            },
+            {
+              "id": 23074,
+              "item_id": "tinymmlu_032",
+              "content_hash": "b9f19728db6824805e27294befacfda02c1816170af3e79c8fc95081f9d9eadd",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_032/manifest.json"
+            },
+            {
+              "id": 23075,
+              "item_id": "tinymmlu_033",
+              "content_hash": "b1a0748d232a1070b4c9b6d92c0d745638cb8142ec1bc134b87548d458892c57",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_033/manifest.json"
+            },
+            {
+              "id": 23076,
+              "item_id": "tinymmlu_034",
+              "content_hash": "71e0d8306b29ab6758a5a49a44133be90e3204da365bb4c1d82e731e320d6bba",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_034/manifest.json"
+            },
+            {
+              "id": 23077,
+              "item_id": "tinymmlu_035",
+              "content_hash": "6a2fd11a56197c90cd74dd3f51c014adfcedbb88347202dea90e9ecbf611c0a5",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_035/manifest.json"
+            },
+            {
+              "id": 23078,
+              "item_id": "tinymmlu_036",
+              "content_hash": "4c4a547ea43cc6e318a3997182b7b0af8ccc8165e872be3856b95eab2a57051c",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_036/manifest.json"
+            },
+            {
+              "id": 23079,
+              "item_id": "tinymmlu_037",
+              "content_hash": "43d58438b1301f69ad807c5ea2b83ddf8dfd9399b256a71fb78f0ee9d82a8781",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_037/manifest.json"
+            },
+            {
+              "id": 23080,
+              "item_id": "tinymmlu_038",
+              "content_hash": "89090bd96f96c2edc3131c9afef6980a358b5a03eb9610f25b0b22d390bc229e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_038/manifest.json"
+            },
+            {
+              "id": 23081,
+              "item_id": "tinymmlu_039",
+              "content_hash": "44a2ccfb1dcae0aec5061e0a5dc7fe4d3304a2e7c75a975de4af39cc6c18d9db",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_039/manifest.json"
+            },
+            {
+              "id": 23082,
+              "item_id": "tinymmlu_040",
+              "content_hash": "d929dae34ef68c93b05964b68015d89304dcdf18f0e943ab214f85da706cf05e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_040/manifest.json"
+            },
+            {
+              "id": 23083,
+              "item_id": "tinymmlu_041",
+              "content_hash": "c5ababeca0afb9e8dc1813a93d212720c4ed9aa0faee49df45a80f527b939e55",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_041/manifest.json"
+            },
+            {
+              "id": 23084,
+              "item_id": "tinymmlu_042",
+              "content_hash": "b76eed2716c7ecfd0cba814a98fdcde1c7c39ae3c8b49af0896c5128c49d50f9",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_042/manifest.json"
+            },
+            {
+              "id": 23085,
+              "item_id": "tinymmlu_043",
+              "content_hash": "221895bc456a8fb3209c0c4490e3b634cfea9eab8c180977892deb579e5d4acb",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_043/manifest.json"
+            },
+            {
+              "id": 23086,
+              "item_id": "tinymmlu_044",
+              "content_hash": "87584fd34100f79b69f544bc4bfd796df136b03e32e76be5890984be6cbfa364",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_044/manifest.json"
+            },
+            {
+              "id": 23087,
+              "item_id": "tinymmlu_045",
+              "content_hash": "3e91856864978f110b90fc1a5ef1e42c3b5f3bf8348167056333d0dd776b4a85",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_045/manifest.json"
+            },
+            {
+              "id": 23088,
+              "item_id": "tinymmlu_046",
+              "content_hash": "c287658cb08bb1d104720eefc0809667892a5aeaa59f76f60ba9306d9e1c227a",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_046/manifest.json"
+            },
+            {
+              "id": 23089,
+              "item_id": "tinymmlu_047",
+              "content_hash": "c9f10658591483193ac240496de986e9d6ac099d47341b9833f09f0b74810b72",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_047/manifest.json"
+            },
+            {
+              "id": 23090,
+              "item_id": "tinymmlu_048",
+              "content_hash": "d73ace6ed89ce3332137f206c8a73f14a9df3af30fc675c9b05e5bbceeb6c3bc",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_048/manifest.json"
+            },
+            {
+              "id": 23091,
+              "item_id": "tinymmlu_049",
+              "content_hash": "8ae6e63accd43bb494ed6f23ecb18bf9d551ee1f9a0ef813cd72e052d81051cc",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_049/manifest.json"
+            },
+            {
+              "id": 23092,
+              "item_id": "tinymmlu_050",
+              "content_hash": "604ff3862c640e6ac34586f3cefb39f766458cd669cb662524ae2ef1776cedb4",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_050/manifest.json"
+            },
+            {
+              "id": 23093,
+              "item_id": "tinymmlu_051",
+              "content_hash": "bd0bc64a9422fe9a540b0b3263719e9d92f0f800d7e804549e045790ba7767af",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_051/manifest.json"
+            },
+            {
+              "id": 23094,
+              "item_id": "tinymmlu_052",
+              "content_hash": "9de37d9e0f8d197057e2e8386894a4c7c85c86d9b1c899029a2dd91b27f55ef9",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_052/manifest.json"
+            },
+            {
+              "id": 23095,
+              "item_id": "tinymmlu_053",
+              "content_hash": "4e9add7c88d2803881d3bd05d775237860b286a9a136d142bc220d84f9e10e44",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_053/manifest.json"
+            },
+            {
+              "id": 23096,
+              "item_id": "tinymmlu_054",
+              "content_hash": "9efe7f7cd2a57a3bc940947ab94c64087ecb16116d4de2f501d9af88382e0609",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_054/manifest.json"
+            },
+            {
+              "id": 23097,
+              "item_id": "tinymmlu_055",
+              "content_hash": "084af6847e327445056e56db83eb98e90ab8d4394c769a81a3420e7b10b40caa",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_055/manifest.json"
+            },
+            {
+              "id": 23098,
+              "item_id": "tinymmlu_056",
+              "content_hash": "b7ddc49c9b9ce1f0ae35ddd27e94629f716b427947fbaa9b6372c6c7801132d4",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_056/manifest.json"
+            },
+            {
+              "id": 23099,
+              "item_id": "tinymmlu_057",
+              "content_hash": "80fbad08cfb1f0412eaed7230952e48c3a735e8e53ca6179eb91cd06af8a24c5",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_057/manifest.json"
+            },
+            {
+              "id": 23100,
+              "item_id": "tinymmlu_058",
+              "content_hash": "4ec184d9778b6fbaf9d4678bc76ea9023e0dc21c424c435b5bac2b2327c1107c",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_058/manifest.json"
+            },
+            {
+              "id": 23101,
+              "item_id": "tinymmlu_059",
+              "content_hash": "6c0d09adb9996bdcffa8535a1a577533552dccc8b341e78829c690e33a2cdf33",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_059/manifest.json"
+            },
+            {
+              "id": 23102,
+              "item_id": "tinymmlu_060",
+              "content_hash": "8168ad0549aa2be0bb9bc5ea69164ad737f37e030c876a050162acf560019dc9",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_060/manifest.json"
+            },
+            {
+              "id": 23103,
+              "item_id": "tinymmlu_061",
+              "content_hash": "a3c6bfd84db0bb0905c48427b63830cc902f80f5c13438c763fb49853a157262",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_061/manifest.json"
+            },
+            {
+              "id": 23104,
+              "item_id": "tinymmlu_062",
+              "content_hash": "ea0527d3ddbe711a2ab37a78fde7603f57f38135ca038af9042972fef816e058",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_062/manifest.json"
+            },
+            {
+              "id": 23105,
+              "item_id": "tinymmlu_063",
+              "content_hash": "54d720d829dd52c4d0851142810e9c0194093e08c8c0f47a3d4d4d5f50e2dbbe",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_063/manifest.json"
+            },
+            {
+              "id": 23106,
+              "item_id": "tinymmlu_064",
+              "content_hash": "9abcf3dbd2f674e54776e5d2356d3ac2feedf2d703509226a0360f6d06f78fb9",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_064/manifest.json"
+            },
+            {
+              "id": 23107,
+              "item_id": "tinymmlu_065",
+              "content_hash": "9db91b608421e256f9025fc5fc691f28c6bbdd6c0468e51b465561575c83af1c",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_065/manifest.json"
+            },
+            {
+              "id": 23108,
+              "item_id": "tinymmlu_066",
+              "content_hash": "31fb936067c61c47bea6134fec18cc7340f69feb4e90dba98b15ba415df4db07",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_066/manifest.json"
+            },
+            {
+              "id": 23109,
+              "item_id": "tinymmlu_067",
+              "content_hash": "5be0155b02483d0d245c08af2208a7642d900256176a68fe81f1db8a85bcc6be",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_067/manifest.json"
+            },
+            {
+              "id": 23110,
+              "item_id": "tinymmlu_068",
+              "content_hash": "348b1eacaadcd7a29b0fc6a19f1a963a5a29fe9edd4ceabb803b8009ea8150d4",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_068/manifest.json"
+            },
+            {
+              "id": 23111,
+              "item_id": "tinymmlu_069",
+              "content_hash": "6151f2daa9b80129b4dd18bb9847e6f2051ac5080fa8ab20ab105faa63addcef",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_069/manifest.json"
+            },
+            {
+              "id": 23112,
+              "item_id": "tinymmlu_070",
+              "content_hash": "c2430a1dfbe01a0c48b3a38cf984799283e87408b285de43b474b6a93f1a67c1",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_070/manifest.json"
+            },
+            {
+              "id": 23113,
+              "item_id": "tinymmlu_071",
+              "content_hash": "db246c929b4b56d7b9eebb3f0d7552ae162bcf24f74519ffe4dfa512c9caceb7",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_071/manifest.json"
+            },
+            {
+              "id": 23114,
+              "item_id": "tinymmlu_072",
+              "content_hash": "871582d27a9e6644cdd83596a55599ab6fa05b14f2e3f3fc5dba2c4afc861d8a",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_072/manifest.json"
+            },
+            {
+              "id": 23115,
+              "item_id": "tinymmlu_073",
+              "content_hash": "9d1bc8c5925ed6742bdd63500a13d59aa5fa640d236fb0fd94a798cd53df1f5e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_073/manifest.json"
+            },
+            {
+              "id": 23116,
+              "item_id": "tinymmlu_074",
+              "content_hash": "0e3db9862d059067121e4f2019e4d702e8a62ca0c77b2a066de908a402939efe",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_074/manifest.json"
+            },
+            {
+              "id": 23117,
+              "item_id": "tinymmlu_075",
+              "content_hash": "87ebd1a9d2e45c754cfa049af01354c125b46348d92daeb4a6d9914f153b819a",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_075/manifest.json"
+            },
+            {
+              "id": 23118,
+              "item_id": "tinymmlu_076",
+              "content_hash": "7626d0db7c8e51f25794525d6c1d1e2cac81a4b52aa2c8d4ea99fee9d219f07b",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_076/manifest.json"
+            },
+            {
+              "id": 23119,
+              "item_id": "tinymmlu_077",
+              "content_hash": "9b23c423dc643e0c58d86ca36720d1836582d0f835c60f5d13da25286244b4a3",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_077/manifest.json"
+            },
+            {
+              "id": 23120,
+              "item_id": "tinymmlu_078",
+              "content_hash": "3132751449aa93790d15f0c6f3c93f1285f4b02c65779d3efce93dc318c29923",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_078/manifest.json"
+            },
+            {
+              "id": 23121,
+              "item_id": "tinymmlu_079",
+              "content_hash": "63a4121f5dcff81507e971e5624cb9e3602142ef2acb5965d15af1101f9cc512",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_079/manifest.json"
+            },
+            {
+              "id": 23122,
+              "item_id": "tinymmlu_080",
+              "content_hash": "be91ae1366c80618a0f2ee5239591d72f89b4713a6c45f8064622fedf8c3c3d2",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_080/manifest.json"
+            },
+            {
+              "id": 23123,
+              "item_id": "tinymmlu_081",
+              "content_hash": "8017d91fddb6f8e2bd7170965fd14f4d4c0d63208f40cafe84958102a3e30310",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_081/manifest.json"
+            },
+            {
+              "id": 23124,
+              "item_id": "tinymmlu_082",
+              "content_hash": "726ed7db4798576ec2edebf2ff6ed18e434013c4d3ae438fe5a6d6b9fb15e978",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_082/manifest.json"
+            },
+            {
+              "id": 23125,
+              "item_id": "tinymmlu_083",
+              "content_hash": "31ee77b95a7239e58fe6c7d26be5867c4f84a08f1879de07a099e4799b4555c6",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_083/manifest.json"
+            },
+            {
+              "id": 23126,
+              "item_id": "tinymmlu_084",
+              "content_hash": "a269c3c78fec882a87c14b3e12cbe353bba3c91a11ddc69fcbebf84415681311",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_084/manifest.json"
+            },
+            {
+              "id": 23127,
+              "item_id": "tinymmlu_085",
+              "content_hash": "088d7dcb7de3ebea96bda8535616dce1e5d172762e0204e0fd6912ef184bfd6a",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_085/manifest.json"
+            },
+            {
+              "id": 23128,
+              "item_id": "tinymmlu_086",
+              "content_hash": "c2b0650ed6f7daaf55374fe97867fe87b97c4fc64007d2be80ab4c05e033fe9e",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_086/manifest.json"
+            },
+            {
+              "id": 23129,
+              "item_id": "tinymmlu_087",
+              "content_hash": "3223e654f7db3322c68ec5b10647fc3a341c56cb3e13933d974d1a0509ae3f49",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_087/manifest.json"
+            },
+            {
+              "id": 23130,
+              "item_id": "tinymmlu_088",
+              "content_hash": "3d20ff19660613b6a643d0883f9009a26809f238992c63f7d9fc965f3eda589d",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_088/manifest.json"
+            },
+            {
+              "id": 23131,
+              "item_id": "tinymmlu_089",
+              "content_hash": "efd9f6580981799336d51e516fdbc575814d7d3bb56085aefeb7f4b9907cc8f9",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_089/manifest.json"
+            },
+            {
+              "id": 23132,
+              "item_id": "tinymmlu_090",
+              "content_hash": "e1627d5de8a7e02ef2659201cd0d4c7245bd864d4a7409bf958d250bc18ca53f",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_090/manifest.json"
+            },
+            {
+              "id": 23133,
+              "item_id": "tinymmlu_091",
+              "content_hash": "d2f99648c1d6c51b86e31196a90a44175ae0ee3a9d382a5aa8febaeda2840b01",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_091/manifest.json"
+            },
+            {
+              "id": 23134,
+              "item_id": "tinymmlu_092",
+              "content_hash": "0ffc63772eea12d75356c3c4cfb0c5cad6337d505d8e0cd822b6787e6c3ce538",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_092/manifest.json"
+            },
+            {
+              "id": 23135,
+              "item_id": "tinymmlu_093",
+              "content_hash": "0f6a3a248e3ccce3e401bdb3fddf144515640cbd7105fccdf74baa682861d586",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_093/manifest.json"
+            },
+            {
+              "id": 23136,
+              "item_id": "tinymmlu_094",
+              "content_hash": "92550a2cad35bed2977ae6323ae1c378c2bf856c79771c5c34e0c978a28d16d5",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_094/manifest.json"
+            },
+            {
+              "id": 23137,
+              "item_id": "tinymmlu_095",
+              "content_hash": "56b1c74b3c1a216926bb22dd4cb0ed40cd6ead3cb1b4e0ed80121f4bab61ff30",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_095/manifest.json"
+            },
+            {
+              "id": 23138,
+              "item_id": "tinymmlu_096",
+              "content_hash": "d2c6ad64c17cb8e628edf674f4e0e7e5d4f74f1c706cba42863fc338bc974cbf",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_096/manifest.json"
+            },
+            {
+              "id": 23139,
+              "item_id": "tinymmlu_097",
+              "content_hash": "308e4b86c4b61ad8292c2b6ec83aa0f0508845f83b7e69e06a29dbdaad3d9af0",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_097/manifest.json"
+            },
+            {
+              "id": 23140,
+              "item_id": "tinymmlu_098",
+              "content_hash": "eda986fd7a03edbb59ddda94a0e61b242a8dc55155a0f568d0185328dd7433b2",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_098/manifest.json"
+            },
+            {
+              "id": 23141,
+              "item_id": "tinymmlu_099",
+              "content_hash": "b683ff8df1c500d29783624ce243209a0e9bbcb3b1b832dad0db9920dd8e307c",
+              "schema_version": "v1",
+              "manifest_path": "observations/3023/tinymmlu_099/manifest.json"
+            }
+          ]
+        }
+      },
+      "interpretation": "Revision comparison is descriptive and paired-item exploratory; not fleet Borda rank."
+    },
+    "findings": [
+      {
+        "id": 1,
+        "rule_id": "reasoning_economy.v1.0",
+        "rule_version": "1.0",
+        "model_id": 150,
+        "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+        "revision_a": 33,
+        "revision_b": 35,
+        "severity": "info",
+        "status": "active",
+        "created_at": "2026-11-27T22:46:49",
+        "evidence_refs": {
+          "knowledge_primary_a": 93.0,
+          "knowledge_primary_b": 93.0,
+          "paired_verdict": "insufficient data",
+          "run_knowledge_a": 3020,
+          "run_knowledge_b": 3023,
+          "run_speed_a": 3022,
+          "run_speed_b": 3025,
+          "think_tokens_a": 166.0,
+          "think_tokens_b": 221.0
+        },
+        "hypotheses": [
+          {
+            "id": "h_efficiency",
+            "status": "competing",
+            "text": "Additional reasoning effort may not improve smoke-scale knowledge accuracy."
+          },
+          {
+            "id": "h_power",
+            "status": "competing",
+            "text": "Smoke knowledge battery (n\u2248100) may lack power to detect small quality shifts."
+          }
+        ],
+        "missing_evidence": [
+          "standard_tier_multi_axis",
+          "reasoning_token_causal_isolation"
+        ],
+        "statement": "Thinking token mean increased 1.33\u00d7 (revision B vs A) while knowledge primary scores differ by 0.0 pt (< 1.0 pt heuristic cap).",
+        "thresholds_applied": {
+          "note": "Heuristic thresholds \u2014 not population significance",
+          "quality_delta_max_pts": 1.0,
+          "think_token_ratio_min": 1.15
+        }
+      },
+      {
+        "id": 2,
+        "rule_id": "deployment_regression.v1.0",
+        "rule_version": "1.0",
+        "model_id": 150,
+        "logical_deployment_key": "inkling2-mini-nvfp4-mx8-mastiff|mastiff|nvfp4-mx8|basalt",
+        "revision_a": 33,
+        "revision_b": 35,
+        "severity": "medium",
+        "status": "active",
+        "created_at": "2026-11-27T22:46:49",
+        "evidence_refs": {
+          "decode_tps_a": 326.75,
+          "decode_tps_b": 312.8,
+          "fingerprint_diff_keys": [
+            "benchmark_overrides",
+            "inference_policy",
+            "logical_deployment_key",
+            "model_name",
+            "schema"
+          ],
+          "knowledge_primary_a": 93.0,
+          "knowledge_primary_b": 93.0
+        },
+        "hypotheses": [
+          {
+            "id": "h_throughput",
+            "status": "competing",
+            "text": "Template/policy change may reduce decode throughput without quality benefit."
+          },
+          {
+            "id": "h_smoke_limit",
+            "status": "competing",
+            "text": "Smoke-tier quality may be too coarse to confirm quality-preserving policy change."
+          }
+        ],
+        "missing_evidence": [
+          "standard_tier_confirmation"
+        ],
+        "statement": "Inference policy fingerprint differs between revisions with regression signal(s): sustained decode tok/s change -4.3%.",
+        "thresholds_applied": {
+          "decode_regression_pct_min": 3.0,
+          "quality_drop_pts_min": 1.0
+        }
+      }
+    ],
+    "finding_count": 2
+  },
+  "experiment": {
+    "id": 1,
+    "label": "inkling_reasoning_effort_v3",
+    "status": "registered",
+    "run_ids": [
+      3020,
+      3022,
+      3023,
+      3025
+    ]
+  }
+}

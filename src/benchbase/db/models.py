@@ -321,6 +321,76 @@ class CreativeChallengeRevision(Base):
     )
 
 
+class DiagnosticFinding(Base):
+    __tablename__ = "diagnostic_findings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    rule_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    model_id: Mapped[int] = mapped_column(ForeignKey("models.id"), index=True)
+    logical_deployment_key: Mapped[Optional[str]] = mapped_column(String(255))
+    revision_a: Mapped[Optional[int]] = mapped_column(ForeignKey("deployment_revisions.id"))
+    revision_b: Mapped[Optional[int]] = mapped_column(ForeignKey("deployment_revisions.id"))
+    severity: Mapped[str] = mapped_column(String(16), default="info", server_default="info")
+    status: Mapped[str] = mapped_column(String(16), default="active", server_default="active")
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime, server_default=func.now()
+    )
+
+
+class DiagnosticRecommendation(Base):
+    __tablename__ = "diagnostic_recommendations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    finding_id: Mapped[int] = mapped_column(
+        ForeignKey("diagnostic_findings.id", ondelete="CASCADE")
+    )
+    template_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    params_json: Mapped[Optional[str]] = mapped_column(Text)
+    confidence: Mapped[str] = mapped_column(
+        String(16), default="exploratory", server_default="exploratory"
+    )
+    rationale: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime, server_default=func.now()
+    )
+
+
+class DiagnosticExperiment(Base):
+    __tablename__ = "diagnostic_experiments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    label: Mapped[str] = mapped_column(String(128), nullable=False)
+    model_id: Mapped[int] = mapped_column(ForeignKey("models.id"))
+    revision_a: Mapped[Optional[int]] = mapped_column(ForeignKey("deployment_revisions.id"))
+    revision_b: Mapped[Optional[int]] = mapped_column(ForeignKey("deployment_revisions.id"))
+    run_ids_json: Mapped[Optional[str]] = mapped_column(Text)
+    external_experiment_id: Mapped[Optional[str]] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(32), default="registered", server_default="registered")
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime, server_default=func.now()
+    )
+    completed_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime)
+
+
+class DiagnosticConclusion(Base):
+    __tablename__ = "diagnostic_conclusions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    experiment_id: Mapped[int] = mapped_column(
+        ForeignKey("diagnostic_experiments.id", ondelete="CASCADE")
+    )
+    finding_id: Mapped[int] = mapped_column(
+        ForeignKey("diagnostic_findings.id", ondelete="CASCADE")
+    )
+    verdict: Mapped[str] = mapped_column(String(32), nullable=False)
+    evidence_json: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime, server_default=func.now()
+    )
+
+
 class CreativeAttempt(Base):
     __tablename__ = "creative_attempts"
 

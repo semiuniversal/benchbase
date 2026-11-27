@@ -21,6 +21,7 @@ from benchbase.api.routes import (
     capabilities,
     creative,
     dashboard,
+    diagnostics,
     evidence,
     export_pkg,
     models,
@@ -176,6 +177,7 @@ app.include_router(
     tags=["adapters"],
 )
 app.include_router(evidence.router, prefix="/api/evidence", tags=["evidence"])
+app.include_router(diagnostics.router, prefix="/api/diagnostics", tags=["diagnostics"])
 
 setup_mcp(app)
 

@@ -1,174 +1,141 @@
-# Diagnostic subsystem architecture (review gate)
+# Diagnostic subsystem architecture v1.1
 
-**Status:** Architecture and rule catalog only. No `diagnostic_*` tables, schedulers, or rule engine code ship until operator approval.
+**Status:** Phase 1 implementation approved. Central evidence store on Revenant; append-only experimental history; authoritative revision comparisons; configurable Manifold **analytical** endpoint; operator-controlled experimentation only.
 
-**Purpose:** Turn measured facts (benchmark results, deployment fingerprints, speed provenance, evidence observations) into **deterministic findings**, **experiment recommendations**, and **conclusions** that reuse Phase A **revision-compare** artifacts. Append-only history; negative results retained; **no** automatic Manifold `update_route`.
+**Purpose:** Turn measured facts into versioned **findings** (observed patterns), competing **hypotheses**, optional **recommendations**, registered **experiments**, and append-only **conclusions** — reusing Phase A revision-compare artifacts. **No** automatic Manifold route changes.
 
 ---
 
 ## 1. Ontology
 
-Central store remains the Revenant canonical SQLite DB (`docker/data/benchbase.db`) unless a future migration explicitly splits observability.
+| Entity | Role | Storage |
+|--------|------|---------|
+| **Observation** | Measured fact + provenance | `EvidenceObservation` + manifests; benchmark rows |
+| **Finding** | Observed pattern (deterministic rule output) | `diagnostic_findings` |
+| **Hypothesis** | Possible explanation for a pattern | `payload_json.hypotheses[]` (multiple competing; may split to table later) |
+| **Interpretation** | LLM analytical draft | `EvidenceObservation` schema `diagnostic.interpretation.v1` — **not** a finding |
+| **Recommendation** | Proposed operator experiment | `diagnostic_recommendations` |
+| **Experiment** | Controlled revision comparison | `diagnostic_experiments` |
+| **Conclusion** | Finding supported / rejected / neutral | `diagnostic_conclusions` (append-only) |
 
-| Entity | Role | Storage (proposed) |
-|--------|------|-------------------|
-| **Observation** | Measured fact + provenance | Extend `EvidenceObservation` + typed manifest schemas under `corpus/evidence/` |
-| **Finding** | Deterministic pattern / bottleneck | `diagnostic_findings` (Alembic post-approval) |
-| **Recommendation** | Proposed controlled experiment | `diagnostic_recommendations` |
-| **Experiment** | Revision A vs B with run sets | `diagnostic_experiments` — links `deployment_revision_id`, `run_id[]`, `experiment_id` |
-| **Conclusion** | Finding supported / rejected / neutral | `diagnostic_conclusions` → references experiment + finding |
+### Findings vs hypotheses
+
+- A **finding** states what was **observed** (with rule id, version, evidence refs, thresholds applied).
+- **Hypotheses** propose why; several may compete; none are promoted to conclusions without an experiment.
+- Heuristic thresholds are **not** scientific laws — rules document applicability and missing telemetry.
 
 ### Invariants
 
-- Conclusions are **append-only**; supersede via new rows, not updates.
-- **No** silent dropping of failed or neutral experiments.
-- **No** automatic changes to Manifold `fixed` / `defaults` or new route aliases from diagnostics.
-- Experiments **must** be analyzable via `GET /api/results/revision-compare` and authoritative run catalogs on `GET /api/evidence/deployment-revisions/{id}/runs`.
-- Optional LLM interpretation is **draft-only** (see §5).
+- Conclusions append-only; negative results retained.
+- No auto `update_route` / `fixed` / `defaults`.
+- Experiments analyzable via `GET /api/results/revision-compare` and authoritative run catalogs.
+- LLM interpretations are draft-only, provenance-separated from measured observations.
 
 ```mermaid
 flowchart TB
   Obs[Observation]
   Find[Finding]
+  Hyp[hypotheses in payload]
+  Interp[LLM interpretation]
   Rec[Recommendation]
   Exp[Experiment]
   Con[Conclusion]
   Obs --> Find
+  Find --> Hyp
   Find --> Rec
   Rec --> Exp
   Exp --> Con
-  Con --> Find
+  Find -.-> Interp
 ```
 
-### Finding payload (sketch)
+---
 
-Each finding row should carry engine family, GPU arch (`operator_meta`), base model architecture, workload (`suite`, `tier`), severity, rule id, and pointers to runs/revisions — never secrets from fingerprint JSON.
+## 2. Phase 1 implementation scope
+
+**Implemented rule families:**
+
+1. **Reasoning economy** — increased thinking expenditure without observed quality improvement on the compared axis → **efficiency opportunity**, not proof of harmful overthinking.
+2. **Measurement anomalies** — drift, authority loss, non-measured provenance, low decode confidence on selected runs.
+3. **Deployment regression detection** — substantive inference fingerprint change paired with quality or throughput signals (heuristic).
+
+**Deferred** until native telemetry or richer suites: speculative decode, expert/memory placement diagnosis, quantization trade-offs, KV/context comprehension, prefill replicate outlier rules, tool-calling pattern rules (see deferred catalog below).
 
 ---
 
-## 2. Data flow (today → future)
+## 3. Data flow
 
-1. **Ingest:** Run completion already writes `Result`, `ResultItem`, speed raw JSON, deployment revision capture, drift metadata.
-2. **Observe:** WP3 evidence manifests attach to `run_id` / `item_id`.
-3. **Compare (now):** Operators use revision-compare for A/B on same `logical_deployment_key`.
-4. **Diagnose (future):** Rule engine reads bounded inputs, emits findings; recommendations cite missing evidence explicitly.
-5. **Conclude (future):** After experiment completes, conclusions link McNemar / quality deltas to findings.
-
-`scripts/vnext_diagnostics.py` stays **read-only reports** until tables ship.
+1. Operator runs benchmarks → results, revisions, revision-compare.
+2. `POST /api/diagnostics/evaluate` → deterministic rules → findings (+ recommendations).
+3. Operator registers experiment, runs controlled comparison, appends conclusion.
+4. Optional `POST /api/diagnostics/interpret` with `diagnostic_analytical_route` → draft interpretation manifest.
 
 ---
 
-## 3. Telemetry: available now vs gaps
+## 4. Analytical endpoint
 
-### Available today (wire through observations)
-
-| Source | Fields |
-|--------|--------|
-| Quality axes | `results`, `result_items`, Wilson CIs, `suite_content_hash` |
-| Paired stats | McNemar per run-pair (`paired_compare_runs`) |
-| Speed / responsiveness | decode tok/s, think_tokens, `measurement_provenance`, work_clock |
-| Deployment | `deployment_revisions.fingerprint_json`, `logical_deployment_key`, drift blocks in run metadata |
-| Evidence | `EvidenceObservation` manifests |
-
-### Documented gaps (ingest as observations; no second DB)
-
-- Engine-native speculative decode / KV metrics — see `doc/BenchBase_Future_Expansion_Engine_Telemetry_Plugins.md`.
-- Provider-side logs (e.g. Mastiff) correlated by run window — manual attach as `EvidenceObservation` with `schema: diagnostic.provider_log.v1`.
+- Setting: `diagnostic_analytical_route` (Manifold-published model name, independent of subject seat).
+- Input: bounded JSON bundle (findings + revision-compare slices).
+- Output: stored interpretation observation; **never** auto-applied to recommendations or routes.
+- Future: read-only agentic evidence retrieval may be added; **not** in phase 1 (no agent framework, scheduling, or cloud coupling).
 
 ---
 
-## 4. Optional LLM interpretation layer
+## 5. Rule metadata (all rules)
 
-- **Provider:** Configurable Manifold route in BenchBase settings (independent of subject model).
-- **Input:** Bounded JSON bundle (findings list + revision-compare export markdown/json).
-- **Output:** Stored as observation `schema: diagnostic.interpretation.v1` — never auto-applied to recommendations or Manifold.
-- No embedded agent, no cloud coupling, no auto-experimentation.
+Each rule entry carries: `rule_id`, `rule_version`, `inputs`, `predicate` (heuristic), `severity`, `evidence_refs`, `thresholds`, `applicability`, `missing_telemetry`, `experiment_template` (operator-triggered).
 
 ---
 
-## 5. Dashboard alignment
+## Appendix A — Phase 1 rules (implemented)
 
-After revision-compare deep links exist, finding headlines should align with `doc/BenchBase_Dashboard_Actionable_Headlines_Spec_v1.0.md` (`finding.material_change`) using revision ids and paired verdicts as evidence links.
+### `reasoning_economy.v1.0`
 
----
+| Field | Value |
+|-------|--------|
+| Inputs | Revision-compare responsiveness (`think_tokens`), quality axis primary scores, paired verdict metadata |
+| Predicate (heuristic) | `think_tokens` B/A ≥ 1.15 **and** abs(Δ primary) &lt; 1.0 pt on compared knowledge axis |
+| Severity | informational |
+| Interpretation | **Efficiency opportunity** — not diagnostic proof of overthinking |
+| Missing evidence | Standard-tier axes, multi-axis quality, causal template verification |
 
-## 6. Approval gates
+### `measurement_anomaly.v1.0`
 
-| Deliverable | Gate |
-|-------------|------|
-| Revision compare API + UI | **Shipped** (Phase A) |
-| This document + rule appendix | **Review** |
-| Alembic `diagnostic_*` tables + rule runner | Post-approval sprint |
-| LLM interpretation adapter | Optional post-approval |
+| Field | Value |
+|-------|--------|
+| Inputs | Selected run metadata, speed `measurement_provenance`, decode confidence |
+| Predicate | Drift block; `deployment_measurement_authority=false`; prefill/decode not `measured`; `decode_confidence` not high |
+| Severity | high when authority lost; otherwise warning |
 
----
+### `deployment_regression.v1.0`
 
-## Appendix A — Initial deterministic rule catalog
-
-Rules are **predicates over stored facts**, not model calls. Each row: **rule id**, **inputs**, **predicate**, **severity**, **recommended experiment template** (operator-triggered only).
-
-### Category 1 — Reasoning / tokens
-
-| Rule id | Inputs | Predicate | Severity | Experiment template |
-|---------|--------|-----------|----------|---------------------|
-| `reasoning_overhead_v1` | Two revisions same logical key; speed runs; knowledge axis scores | `think_tokens` B/A > 1.25 and abs(quality Δ) < 1.0 on knowledge | medium | revision-compare with `reasoning_effort` or template kwargs isolated between batches; smoke Knowledge + Speed |
-
-### Category 2 — Speculative decode
-
-| Rule id | Inputs | Predicate | Severity | Experiment template |
-|---------|--------|-----------|----------|---------------------|
-| `spec_decode_quality_v1` | fingerprint `repetition_penalty`; tool_calling item tags; decode confidence | High penalty + clustered repetition failures on BFCL items | medium | A/B revision with penalty/isolated speculative settings; same suite hash |
-
-### Category 3 — Expert / memory placement
-
-| Rule id | Inputs | Predicate | Severity | Experiment template |
-|---------|--------|-----------|----------|---------------------|
-| `expert_placement_speed_v1` | fingerprint operator `expert_placement`; work_clock; quality macro | Placement change + work_clock regression > 10% + quality macro unchanged | low | Controlled placement revert vs candidate; standard tier subset |
-
-### Category 4 — Quantization
-
-| Rule id | Inputs | Predicate | Severity | Experiment template |
-|---------|--------|-----------|----------|---------------------|
-| `quant_regression_v1` | Same logical key different `quantization`; paired McNemar | Quality drop beyond Wilson CI overlap + McNemar `p` < 0.05 | high | Side-by-side revisions on same suites; document quant in fingerprint diff |
-
-### Category 5 — KV / context
-
-| Rule id | Inputs | Predicate | Severity | Experiment template |
-|---------|--------|-----------|----------|---------------------|
-| `context_gate_fail_v1` | long_context axis; fingerprint `context_window` | Gate fail or axis regression after context_window increase in B vs A | medium | NIAH smoke + long_context standard; freeze route during runs |
-
-### Category 6 — Prefill / TTFT
-
-| Rule id | Inputs | Predicate | Severity | Experiment template |
-|---------|--------|-----------|----------|---------------------|
-| `prefill_estimated_skew_v1` | Speed run `measurement_provenance.prefill=estimated` | median/mean prefill ratio > 1.5 | low | Repeat with `prefill_protocol` uncached; compare revisions if deployment changed |
-
-### Category 7 — Tool / structured
-
-| Rule id | Inputs | Predicate | Severity | Experiment template |
-|---------|--------|-----------|----------|---------------------|
-| `tool_call_cluster_v1` | tool_calling axis McNemar; `detail_json` failure tags | McNemar significant + ≥3 items share same failure tag cluster | medium | Item-level review export; optional template/fixed isolation experiment |
+| Field | Value |
+|-------|--------|
+| Inputs | `fingerprint_diff.inference_policy`, quality deltas, decode tok/s delta |
+| Predicate | Substantive inference policy diff **and** (decode regression &gt; 3% **or** knowledge primary drop &gt; 1 pt) |
+| Severity | medium |
+| Note | Regression **detection** only — does not diagnose memory-transfer bottlenecks (deferred) |
 
 ---
 
-## Appendix B — Schema sketches (future migrations)
+## Appendix B — Deferred rule catalog (corrected language)
 
-```text
-diagnostic_findings(id, rule_id, severity, model_id, logical_deployment_key,
-  payload_json, source_run_ids_json, created_at)
+| Category | rule_id (planned) | Status | Notes |
+|----------|-------------------|--------|-------|
+| Speculative decode | `spec_decode.v2` | deferred | Requires native speculative/KV telemetry — **not** `repetition_penalty` + BFCL alone |
+| Expert / memory | `expert_placement.v2` | deferred | Regression detection split from transfer-bottleneck diagnosis |
+| Quantization | `quant_tradeoff.v2` | deferred | No CI-overlap significance; explicit quality–efficiency framing |
+| Context / KV | `context_comprehension.v2` | deferred | Separate configured capacity, populated context, KV precision, comprehension, performance |
+| Prefill / TTFT | `prefill_replicate_outlier.v2` | deferred | Replicate-level outlier detection; high outliers inflate **mean**, not median |
+| Tool calling | `tool_failure_pattern.v2` | deferred | Persistent failure patterns without requiring McNemar significance |
 
-diagnostic_recommendations(id, finding_id, template_id, params_json,
-  confidence, missing_evidence_json, created_at)
+---
 
-diagnostic_experiments(id, experiment_id, revision_a, revision_b,
-  run_ids_json, status, created_at, completed_at)
+## Appendix C — Schema (phase 1)
 
-diagnostic_conclusions(id, experiment_id, finding_id, verdict,
-  evidence_json, created_at)
-```
+See Alembic `20261127_0004`. Tables: `diagnostic_findings`, `diagnostic_recommendations`, `diagnostic_experiments`, `diagnostic_conclusions`.
 
 Verdict enum: `supported` | `rejected` | `neutral` | `inconclusive`.
 
 ---
 
-*Document version: 1.0 — submitted for review with revision-compare delivery.*
+*Document version: 1.1 — approved for limited implementation.*

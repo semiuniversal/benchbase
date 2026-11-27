@@ -40,6 +40,7 @@ _DEFAULTS: dict[str, Any] = {
     "creative_opencode_version_target": None,
     "agentic_omp_enabled": False,
     "upstream_adapters_enabled": False,
+    "diagnostic_analytical_route": None,
 }
 
 
@@ -104,6 +105,10 @@ class Settings(BaseModel):
     )
     agentic_omp_enabled: bool = False
     upstream_adapters_enabled: bool = False
+    diagnostic_analytical_route: str | None = Field(
+        default=None,
+        description="Manifold route for draft diagnostic interpretations (independent of subject model).",
+    )
 
 
 def load_settings() -> Settings:
