@@ -831,7 +831,46 @@ async def batch_status_dict() -> dict[str, Any]:
         out["per_model_label"] = _batch_estimate.get("per_model_label")
     elif _batch_estimate:
         out.setdefault("estimate_label", _batch_estimate.get("estimate_label"))
+
+    await _enrich_batch_axes_from_db(out)
     return out
+
+
+async def _enrich_batch_axes_from_db(out: dict[str, Any]) -> None:
+    """Ensure running/paused banners always have axes_done/axes_total (not 0/?)."""
+    if out.get("status") in (None, "idle"):
+        return
+    if out.get("axes_total"):
+        return
+    gid = out.get("run_group_id")
+    if gid:
+        done, total = await _group_progress(gid)
+        if total > 0:
+            out["axes_done"] = done
+            out["axes_total"] = total
+            out.setdefault("completed", done)
+            out.setdefault("total", total)
+            return
+    inflight = await _db_inflight_batch_status()
+    if not inflight:
+        return
+    for key in (
+        "axes_done",
+        "axes_total",
+        "completed",
+        "total",
+        "run_group_id",
+        "tier",
+        "model_name",
+        "current_run_id",
+        "current_label",
+        "paused_run_id",
+        "current_runs",
+    ):
+        if inflight.get(key) is not None and out.get(key) is None:
+            out[key] = inflight[key]
+    if out.get("status") == "running" and inflight.get("status") in ("paused", "pausing"):
+        out["status"] = inflight["status"]
 
 
 async def _tier_eta_label(*, job: BatchJob, current_run_id: int | None) -> str | None:

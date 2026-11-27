@@ -23,7 +23,7 @@ import { IconListCheck, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconRef
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, type RunRecord } from "../../api/client";
+import { api, type BatchStatus, type RunRecord } from "../../api/client";
 import { BenchmarkRunLogModal } from "./BenchmarkRunLogModal";
 import { canOpenRerunDialog, RerunBenchmarkModal } from "./RerunBenchmarkModal";
 import type { RunGroupRow } from "./runGroupTypes";
@@ -57,6 +57,31 @@ function tierLabel(tier: string | null | undefined) {
   if (tier === "thorough") return "Thorough";
   if (tier === "standard") return "Standard";
   return tier ?? "Run";
+}
+
+const TERMINAL_RUN_STATUSES = new Set(["completed", "failed", "cancelled"]);
+
+/** Avoid Running — 0/? when batch metadata is thin but the runs table has the tier group. */
+function batchAxisCounts(
+  batch: BatchStatus | undefined,
+  groups: RunGroupRow[],
+): { done: number; total: number | null } {
+  let done = batch?.axes_done ?? batch?.completed ?? null;
+  let total = batch?.axes_total ?? batch?.total ?? null;
+  const group =
+    (batch?.run_group_id
+      ? groups.find((g) => g.run_group_id === batch.run_group_id)
+      : undefined) ??
+    groups.find((g) =>
+      ["running", "pausing", "paused", "pending"].includes(g.status),
+    );
+  if (group && (total == null || total <= 0)) {
+    total = group.members.length;
+  }
+  if (group && done == null) {
+    done = group.members.filter((m) => TERMINAL_RUN_STATUSES.has(m.status)).length;
+  }
+  return { done: done ?? 0, total };
 }
 
 /** Mirror batch_scheduler._has_passing_smoke so the UI never offers a blocked tier. */
@@ -604,9 +629,25 @@ export function BenchmarksPage() {
     ? runs.data?.find((r) => r.id === logSoloRunId)
     : null;
   const batch = batchStatus.data;
+  const bannerInflightGroup =
+    allRunGroups.find((g) =>
+      ["running", "pausing", "paused", "pending"].includes(g.status),
+    ) ?? null;
+  const axisBanner = batchAxisCounts(batch, allRunGroups);
+  const bannerPaused = batchPaused || bannerInflightGroup?.status === "paused";
+  const bannerPausing = batchPausing || bannerInflightGroup?.status === "pausing";
+  const bannerRunning =
+    batchRunning &&
+    bannerInflightGroup?.status !== "paused" &&
+    bannerInflightGroup?.status !== "pausing";
+  const axisTotal = axisBanner.total;
+  const axisFraction =
+    axisTotal != null && axisTotal > 0
+      ? `${axisBanner.done}/${axisTotal}`
+      : null;
   const batchProgress =
-    batch?.total != null && batch.total > 0
-      ? Math.round(((batch.completed ?? 0) / batch.total) * 100)
+    axisTotal != null && axisTotal > 0
+      ? Math.round((axisBanner.done / axisTotal) * 100)
       : 0;
   const batchLiveRunId = batchLive ? batch?.current_run_id : null;
   const showRunningBanner =
@@ -643,9 +684,9 @@ export function BenchmarksPage() {
           withBorder
           padding="sm"
           bg={
-            batchPaused
+            bannerPaused
               ? "var(--mantine-color-violet-light)"
-              : batchPausing
+              : bannerPausing
                 ? "var(--mantine-color-grape-light)"
                 : "var(--mantine-color-blue-light)"
           }
@@ -655,25 +696,25 @@ export function BenchmarksPage() {
               <>
                 <Group justify="space-between">
                   <Text size="sm" fw={500}>
-                    {batchPaused
+                    {bannerPaused
                       ? `Paused${batch?.model_name ? ` — ${batch.model_name}` : ""}${
                           batch?.tier ? ` · ${tierLabel(batch.tier)}` : ""
-                        } — ${batch?.axes_done ?? batch?.completed ?? 0}/${batch?.axes_total ?? batch?.total ?? "?"} (progress kept)`
-                      : batchPausing
+                        }${axisFraction ? ` — ${axisFraction}` : ""} (progress kept)`
+                      : bannerPausing
                         ? `Pausing${batch?.model_name ? ` — ${batch.model_name}` : ""}${
                             batch?.tier ? ` · ${tierLabel(batch.tier)}` : ""
                           } — finishing current item (progress kept)`
-                      : batchRunning
+                      : bannerRunning
                         ? `Running${batch?.model_name ? ` — ${batch.model_name}` : ""}${
                             batch?.tier ? ` · ${tierLabel(batch.tier)}` : ""
-                          } — ${batch?.axes_done ?? batch?.completed ?? 0}/${batch?.axes_total ?? batch?.total ?? "?"}`
+                          }${axisFraction ? ` — ${axisFraction}` : axisTotal == null ? " — starting…" : ""}`
                         : `${batch?.pending_count ?? 0} benchmark${(batch?.pending_count ?? 0) === 1 ? "" : "s"} queued`}
                   </Text>
                   {batch?.current_label && (
                     <Text size="xs" c="dimmed">{batch.current_label}</Text>
                   )}
                 </Group>
-                {batch?.total != null && batch.total > 0 && (
+                {axisTotal != null && axisTotal > 0 && (
                   <Progress value={batchProgress} size="sm" animated={batchLive} />
                 )}
                 {batchLiveRunId != null && (
