@@ -758,12 +758,18 @@ export const api = {
     },
     revisionRuns: (
       revisionId: number,
-      opts?: { suite_axis?: string; tier?: string; experiment_id?: string },
+      opts?: {
+        suite_axis?: string;
+        tier?: string;
+        experiment_id?: string;
+        include_non_authoritative?: boolean;
+      },
     ) => {
       const q = new URLSearchParams();
       if (opts?.suite_axis) q.set("suite_axis", opts.suite_axis);
       if (opts?.tier) q.set("tier", opts.tier);
       if (opts?.experiment_id) q.set("experiment_id", opts.experiment_id);
+      if (opts?.include_non_authoritative) q.set("include_non_authoritative", "true");
       const qs = q.toString();
       return request<{
         revision_id: number;

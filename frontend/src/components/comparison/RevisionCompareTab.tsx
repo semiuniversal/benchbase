@@ -1,4 +1,5 @@
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -6,6 +7,7 @@ import {
   Loader,
   Select,
   Stack,
+  Switch,
   Table,
   Text,
   Title,
@@ -34,6 +36,7 @@ export function RevisionCompareTab({ models }: Props) {
   const [revB, setRevB] = useState<string | null>(null);
   const [runA, setRunA] = useState<string | null>(null);
   const [runB, setRunB] = useState<string | null>(null);
+  const [showDisqualified, setShowDisqualified] = useState(false);
 
   const revisionsQuery = useQuery({
     queryKey: ["deployment-revisions", modelName],
@@ -42,14 +45,20 @@ export function RevisionCompareTab({ models }: Props) {
   });
 
   const runsAQuery = useQuery({
-    queryKey: ["revision-runs", revA],
-    queryFn: () => api.evidence.revisionRuns(Number(revA!)),
+    queryKey: ["revision-runs", revA, showDisqualified],
+    queryFn: () =>
+      api.evidence.revisionRuns(Number(revA!), {
+        include_non_authoritative: showDisqualified,
+      }),
     enabled: Boolean(revA),
   });
 
   const runsBQuery = useQuery({
-    queryKey: ["revision-runs", revB],
-    queryFn: () => api.evidence.revisionRuns(Number(revB!)),
+    queryKey: ["revision-runs", revB, showDisqualified],
+    queryFn: () =>
+      api.evidence.revisionRuns(Number(revB!), {
+        include_non_authoritative: showDisqualified,
+      }),
     enabled: Boolean(revB),
   });
 
@@ -81,13 +90,23 @@ export function RevisionCompareTab({ models }: Props) {
 
   const runOptions = (rows: { run_id: number; suite_axis?: string | null; authoritative?: boolean }[]) =>
     rows
-      .filter((r) => r.authoritative)
+      .filter((r) => r.authoritative || showDisqualified)
       .map((r) => ({
         value: String(r.run_id),
-        label: `#${r.run_id} ${r.suite_axis ?? ""}`,
+        label: `#${r.run_id} ${r.suite_axis ?? ""}${r.authoritative === false ? " (drift)" : ""}`,
       }));
 
   const data = compareMut.data as RevisionCompareResult | undefined;
+
+  const runsSelected = (data as { runs_selected?: { by_axis_a?: Record<string, number | null>; speed_a?: number | null } } | undefined)
+    ?.runs_selected;
+  const anyRunPicked =
+    runsSelected?.speed_a != null ||
+    Object.values(runsSelected?.by_axis_a ?? {}).some((id) => id != null);
+  const anyScore = data
+    ? RADAR_AXES.some((axis) => data.quality.revision_a[axis]?.primary != null)
+    : false;
+  const noAuthoritativeRuns = Boolean(data && !anyRunPicked && !anyScore);
 
   return (
     <Card withBorder shadow="sm" padding="md">
@@ -120,6 +139,12 @@ export function RevisionCompareTab({ models }: Props) {
             disabled={!modelName}
           />
         </Group>
+        <Switch
+          label="Show drift-disqualified runs in overrides"
+          description="Fingerprints moved during the run; scores are exploratory only."
+          checked={showDisqualified}
+          onChange={(e) => setShowDisqualified(e.currentTarget.checked)}
+        />
         <Group grow>
           <Select
             label="Override run A (optional)"
@@ -158,6 +183,14 @@ export function RevisionCompareTab({ models }: Props) {
             <Text size="sm">
               Logical key: <strong>{data.identity.logical_deployment_key}</strong>
             </Text>
+            {noAuthoritativeRuns ? (
+              <Alert color="yellow" title="No authoritative runs on these revisions">
+                Default compare only uses completed runs without deployment fingerprint drift. For
+                Inkling v2, enable overrides above and pick e.g. run <strong>2935</strong> (rev 28
+                Knowledge) and <strong>2937</strong> (rev 30 Knowledge), or re-run after freezing
+                the Manifold route for the whole batch.
+              </Alert>
+            ) : null}
             <Table withTableBorder striped>
               <Table.Thead>
                 <Table.Tr>
