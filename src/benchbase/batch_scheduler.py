@@ -40,6 +40,8 @@ _TIER_AXIS_ORDER = [
 
 DEFAULT_MODEL_CONCURRENCY = 3
 
+_follow_up_enqueue_lock = asyncio.Lock()
+
 
 @dataclass
 class BatchJob:
@@ -272,6 +274,13 @@ async def start_full_suite(model_id: int) -> dict[str, Any]:
     async with factory() as db:
         smoke_ok = await _has_passing_smoke(db, model_id)
         if smoke_ok:
+            if await _tier_batch_active(db, model_id, RunTier.STANDARD):
+                out = await batch_status_dict()
+                out["full_suite_plan"] = "standard_in_flight"
+                out["full_suite_message"] = (
+                    "Standard tier is already queued or running for this model."
+                )
+                return out
             out = await start_batch(model_id, "standard")
             out["full_suite_plan"] = "standard"
             return out
@@ -350,8 +359,26 @@ def _follow_up_from_config(config_json: str | None) -> str | None:
     return str(follow) if follow else None
 
 
+async def _tier_batch_active(db, model_id: int, tier: RunTier | str) -> bool:
+    """True if this model already has a tier batch queued or executing (not merely completed)."""
+    try:
+        want = tier if isinstance(tier, RunTier) else RunTier(tier)
+    except ValueError:
+        return False
+    result = await db.execute(
+        select(Run.id).where(
+            Run.model_id == model_id,
+            Run.tier == want,
+            Run.status.in_((RunStatus.PENDING, RunStatus.RUNNING, RunStatus.PAUSED)),
+        )
+    )
+    return result.first() is not None
+
+
 async def _follow_up_already_queued(db, model_id: int, follow_tier: str) -> bool:
-    """True if a tier batch for follow_tier is already pending or running for this model."""
+    """True if follow-up work exists: active batch or any completed row for this tier."""
+    if await _tier_batch_active(db, model_id, follow_tier):
+        return True
     try:
         want = RunTier(follow_tier)
     except ValueError:
@@ -360,9 +387,7 @@ async def _follow_up_already_queued(db, model_id: int, follow_tier: str) -> bool
         select(Run.id).where(
             Run.model_id == model_id,
             Run.tier == want,
-            Run.status.in_(
-                (RunStatus.PENDING, RunStatus.RUNNING, RunStatus.PAUSED, RunStatus.COMPLETED)
-            ),
+            Run.status == RunStatus.COMPLETED,
         )
     )
     return result.first() is not None
@@ -448,37 +473,37 @@ async def _maybe_queue_follow_up(job: BatchJob) -> None:
         return
     if job.status == "cancelled":
         return
-    factory = get_session_factory()
-    async with factory() as db:
-        if follow_up == "standard" and not await _has_passing_smoke(db, job.model_id):
+    async with _follow_up_enqueue_lock:
+        factory = get_session_factory()
+        async with factory() as db:
+            if follow_up == "standard" and not await _has_passing_smoke(db, job.model_id):
+                logger.info(
+                    "Full suite: smoke finished without pass — skipping %s for %s",
+                    follow_up,
+                    job.model_name,
+                )
+                return
+            if await _tier_batch_active(db, job.model_id, follow_up):
+                logger.info(
+                    "Full suite: %s already in flight for %s — skipping duplicate chain",
+                    follow_up,
+                    job.model_name,
+                )
+                return
+        try:
+            await start_batch(job.model_id, follow_up)
             logger.info(
-                "Full suite: smoke finished without pass — skipping %s for %s",
+                "Full suite: queued %s for %s after smoke",
                 follow_up,
                 job.model_name,
             )
-            return
-        if await _follow_up_already_queued(db, job.model_id, follow_up):
-            logger.info(
-                "Full suite: %s already queued or completed for %s — skipping duplicate",
+        except RuntimeError as exc:
+            logger.warning(
+                "Full suite: could not queue %s for %s: %s",
                 follow_up,
                 job.model_name,
+                exc,
             )
-            return
-    try:
-        chained = await start_batch(job.model_id, follow_up)
-        chained["full_suite_plan"] = f"chained_{follow_up}"
-        logger.info(
-            "Full suite: queued %s for %s after smoke",
-            follow_up,
-            job.model_name,
-        )
-    except RuntimeError as exc:
-        logger.warning(
-            "Full suite: could not queue %s for %s: %s",
-            follow_up,
-            job.model_name,
-            exc,
-        )
 
 
 async def start_batch(
@@ -531,6 +556,13 @@ async def start_batch(
         model = await db.get(Model, model_id)
         if not model:
             raise RuntimeError("Model not found")
+
+        if run_tier in (RunTier.STANDARD, RunTier.THOROUGH) and await _tier_batch_active(
+            db, model_id, run_tier
+        ):
+            raise RuntimeError(
+                f"A {run_tier.value} tier batch is already queued or running for this model."
+            )
 
         suites_result = await db.execute(select(BenchmarkSuite))
         suites = list(suites_result.scalars().all())

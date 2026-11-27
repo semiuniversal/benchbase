@@ -608,7 +608,7 @@ export const api = {
         body: JSON.stringify({ model_id, tier, smoke_override }),
       }),
     fullSuiteStart: (model_id: number) =>
-      request<BatchStatus & { full_suite_plan?: string }>(
+      request<BatchStatus & { full_suite_plan?: string; full_suite_message?: string }>(
         "/benchmarks/batch/start-full-suite",
         {
           method: "POST",

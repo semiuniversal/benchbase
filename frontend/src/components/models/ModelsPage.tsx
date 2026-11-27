@@ -205,7 +205,11 @@ function ModelCard({
     onSuccess: (data) => {
       const plan = data.full_suite_plan;
       let message = "Queued.";
-      if (plan === "standard") {
+      if (plan === "standard_in_flight") {
+        message =
+          (data as { full_suite_message?: string }).full_suite_message ??
+          "Standard tier is already queued or running.";
+      } else if (plan === "standard") {
         message = "Standard tier queued.";
       } else if (plan === "smoke_then_standard") {
         message = "Smoke queued; Standard follows automatically if Smoke passes.";
@@ -215,7 +219,7 @@ function ModelCard({
       notifications.show({
         title: "Full suite",
         message: `${model.name}: ${message}`,
-        color: "green",
+        color: plan === "standard_in_flight" ? "yellow" : "green",
       });
       navigate(`/benchmarks?tab=tier&model_id=${model.id}&monitor=1`);
     },

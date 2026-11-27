@@ -504,17 +504,20 @@ export function BenchmarksPage() {
       const modelName = models.data?.find((m) => String(m.id) === tierModelId)?.name;
       const plan = data.full_suite_plan;
       const detail =
-        plan === "standard"
-          ? "Standard tier queued."
-          : plan === "smoke_then_standard"
-            ? "Smoke queued; Standard follows if Smoke passes."
-            : plan === "smoke_inflight_follow_up"
-              ? "Standard will queue when in-flight Smoke passes."
-              : "Queued.";
+        plan === "standard_in_flight"
+          ? data.full_suite_message ??
+            "Standard tier is already queued or running for this model."
+          : plan === "standard"
+            ? "Standard tier queued."
+            : plan === "smoke_then_standard"
+              ? "Smoke queued; Standard follows if Smoke passes."
+              : plan === "smoke_inflight_follow_up"
+                ? "Standard will queue when in-flight Smoke passes."
+                : "Queued.";
       notifications.show({
-        title: "Full suite queued",
+        title: plan === "standard_in_flight" ? "Full suite" : "Full suite queued",
         message: modelName ? `${modelName}: ${detail}` : detail,
-        color: "green",
+        color: plan === "standard_in_flight" ? "yellow" : "green",
       });
     },
     onError: (err: Error) => {
