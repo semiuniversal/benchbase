@@ -8,6 +8,7 @@
 
 | Document | Purpose |
 |----------|---------|
+| [BenchBase_Implementation_and_Roadmap_Inventory.md](BenchBase_Implementation_and_Roadmap_Inventory.md) | **Full capability inventory & advisory roadmap** (planning reference) |
 | [ROADMAP.md](ROADMAP.md) | **Horizons & deferred inventory** (not a task plan) |
 | [HANDOFF.md](HANDOFF.md) | **Current implementation state vs spec v1.2** (agent/owner resume) |
 | [CHECKLIST.md](CHECKLIST.md) | Living acceptance gates and progress |
