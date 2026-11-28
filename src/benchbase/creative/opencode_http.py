@@ -163,7 +163,7 @@ def session_create(
     body: dict[str, Any] = {
         "location": {"directory": workspace_directory},
         "model": {"providerID": provider, "id": model_id},
-        "archived": True,
+        "archived": False,
         "agent": agent_id,
     }
     if _auth_mode() == "cli":

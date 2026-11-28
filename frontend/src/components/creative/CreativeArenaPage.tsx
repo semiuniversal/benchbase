@@ -128,6 +128,16 @@ function navigateOpencodeWatch(w: Window, url: string): boolean {
   }
 }
 
+/** OpenCode web UI needs the server shell on this origin before a cold /server/.../session/ deep link. */
+function opencodeHomeUrl(sessionUrl: string): string {
+  try {
+    const u = new URL(sessionUrl);
+    return `${u.origin}/`;
+  } catch {
+    return sessionUrl;
+  }
+}
+
 class CreativeApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -317,13 +327,23 @@ export function CreativeArenaPage() {
         }
       }
       setOpencodeWatchUrl(url);
+      const home = opencodeHomeUrl(url);
+      const openWatch = (target: Window) => {
+        navigateOpencodeWatch(target, home);
+        window.setTimeout(() => {
+          if (target.closed) return;
+          navigateOpencodeWatch(target, url);
+        }, 2500);
+      };
       const w = opencodeWindowRef.current;
-      if (w && !w.closed && navigateOpencodeWatch(w, url)) {
+      if (w && !w.closed) {
+        openWatch(w);
         return;
       }
-      const opened = window.open(url, OPENCODE_WATCH_TARGET);
+      const opened = window.open(home, OPENCODE_WATCH_TARGET);
       if (opened) {
         opencodeWindowRef.current = opened;
+        openWatch(opened);
       }
     },
     [attemptUuid],
@@ -1050,9 +1070,9 @@ export function CreativeArenaPage() {
           (attemptDetail.data?.telemetry?.harness === "opencode" || harness === "opencode") ? (
             <Alert color="blue" title="Watch live in OpenCode" mb="md">
               <Text size="sm" mb="sm">
-                The agent runs in <strong>OpenCode</strong> on the lab host. Over Tailscale, open the session
-                URL below — same pattern as your isolated pair prototype: the browser owns HttpApi credentials
-                on that origin. BenchBase does not orchestrate connect or login for you.
+                The agent runs in <strong>OpenCode</strong> on the lab host. Start + kickoff opens OpenCode home
+                on the tailnet IP, then this session — jumping straight to the deep link crashes the UI. Pair once
+                on that origin in Chrome if you still see HttpApi login.
               </Text>
               {bootstrap.data?.opencode?.session_id ||
               attemptDetail.data?.telemetry?.opencode_session_id ? (

@@ -110,7 +110,9 @@ BenchBase **creative_scored_ready** treats `browse` **connected** as browser qua
 ### Failure modes
 
 | Symptom | Likely cause |
-|---------|----------------|
+|---------|--------------|
+| `host-apis` / `reading 'type'` on direct session URL | Cold navigation to `/server/…/session/…` before this browser profile has the server on that origin (localStorage). Open **home** on the same host, pair if needed, then the session — BenchBase does home → session in the watch window. |
+| Native Basic auth loop | No redeemed pair on that **exact** origin (`100.x` ≠ MagicDNS). |
 | 401 on raw HTTP | Wrong auth scheme (use Basic or CLI) |
 | 404 `SessionNotFoundError` on delete | Session already removed or wrong location scope |
 | Compaction fails on image-heavy threads | Summarizer route without `capabilities.input: ["text"]` ([#66911](https://github.com/anomalyco/opencode/issues/66911)) |
