@@ -100,6 +100,34 @@ type AttemptDetail = {
 type DetailTab = "preview" | "source" | "transcript" | "rating";
 type PageTab = "challenges" | "run" | "gallery";
 
+const OPENCODE_WATCH_TARGET = "benchbase-opencode-watch";
+
+function popupSameOrigin(w: Window): boolean {
+  try {
+    void w.document;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function writeOpencodeWatchPlaceholder(w: Window): void {
+  if (!popupSameOrigin(w)) return;
+  w.document.title = "OpenCode";
+  w.document.body.innerHTML =
+    '<p style="font-family:system-ui,sans-serif;padding:1.5rem">Creating OpenCode session…</p>';
+}
+
+function navigateOpencodeWatch(w: Window, url: string): boolean {
+  try {
+    w.location.replace(url);
+    w.focus();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 class CreativeApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -268,24 +296,22 @@ export function CreativeArenaPage() {
       existing.focus();
       return;
     }
-    const w = window.open("about:blank", "benchbase-opencode-watch");
+    const w = window.open("about:blank", OPENCODE_WATCH_TARGET);
     if (!w) return;
-    w.document.title = "OpenCode";
-    w.document.body.innerHTML =
-      '<p style="font-family:system-ui,sans-serif;padding:1.5rem">Creating OpenCode session…</p>';
+    writeOpencodeWatchPlaceholder(w);
     opencodeWindowRef.current = w;
   }, [opencodeQualified]);
 
   const openOpencodeSession = useCallback((sessionLink: string) => {
     setOpencodeWatchUrl(sessionLink);
     const w = opencodeWindowRef.current;
-    if (w && !w.closed) {
-      w.location.replace(sessionLink);
-      w.focus();
-    } else {
-      window.open(sessionLink, "benchbase-opencode-watch", "noopener,noreferrer");
+    if (w && !w.closed && navigateOpencodeWatch(w, sessionLink)) {
+      return;
     }
-    opencodeWindowRef.current = null;
+    const opened = window.open(sessionLink, OPENCODE_WATCH_TARGET);
+    if (opened) {
+      opencodeWindowRef.current = opened;
+    }
   }, []);
 
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
