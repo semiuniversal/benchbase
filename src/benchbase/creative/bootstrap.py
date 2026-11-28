@@ -22,10 +22,13 @@ def build_bootstrap_bundle(
     project = workspace_path / "project"
     telem = telemetry or {}
     session_id = telem.get("opencode_session_id")
-    web_base = telem.get("opencode_web_base") or settings.creative_opencode_api_url
+    from benchbase.creative.opencode_urls import pick_browser_opencode_base
+
     deep = telem.get("opencode_deep_link")
-    if session_id and web_base and not deep:
-        deep = f"{str(web_base).rstrip('/')}/session/{session_id}"
+    if session_id and not deep:
+        browser_base = telem.get("opencode_web_base") or pick_browser_opencode_base(settings=settings)
+        if browser_base:
+            deep = f"{str(browser_base).rstrip('/')}/session/{session_id}"
     preview_urls = {
         "iframe": f"/api/creative/attempts/{attempt_uuid}/preview/window",
         "static_index": f"/api/creative/attempts/{attempt_uuid}/preview/",
@@ -44,11 +47,9 @@ def build_bootstrap_bundle(
         "prompt_path": str(project / "prompt.md"),
         "kickoff_message": settings.creative_opencode_kickoff_message or "Read prompt.md and build it.",
         "opencode": {
-            "api_url": settings.creative_opencode_api_url,
-            "auth_mode": settings.creative_opencode_auth,
             "provider_id": settings.creative_opencode_provider_id,
             "session_id": session_id,
-            "deep_link": deep,
+            "session_link": deep,
             "policy": opencode_policy_dict(),
         },
         "preview": preview_urls,

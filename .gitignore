@@ -34,6 +34,7 @@ frontend/.vite/
 
 # Environment and secrets
 .env
+docker/.env
 .env.local
 .env.*.local
 config/settings.yaml

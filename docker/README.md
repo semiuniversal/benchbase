@@ -130,11 +130,40 @@ Or in Portainer: **Update the stack** → rebuild image → redeploy.
 
 4. **Do not** delete `docker/data/` when removing a stack if you use bind mounts — Portainer “remove stack” does not delete bind mount host files, but confirm volumes are bind mounts, not anonymous volumes.
 
+## Creative Lab (OpenCode in Docker)
+
+BenchBase stays on a **user-defined bridge** (not host networking). Traffic classes:
+
+| Path | How |
+|------|-----|
+| Browser → BenchBase | Tailscale / published `BENCHBASE_PORT` |
+| Browser → OpenCode UI | `BENCHBASE_OPENCODE_WEB_PUBLIC_URL` (Tailscale) — **not** the bridge API IP |
+| Container → OpenCode HttpApi | `BENCHBASE_OPENCODE_API_URL` → host gateway (see `.env.example`) |
+| Container → LLManifold | `litellm_base_url` in settings (often Tailscale `:20004`) |
+
+Copy `docker/.env.example` → `docker/.env` and set:
+
+- `BENCHBASE_HOST_DATA` — absolute host path to `docker/data`
+- `BENCHBASE_OPENCODE_API_URL` — from `docker network inspect <network>`, gateway IP + port **49374**
+- `BENCHBASE_OPENCODE_WEB_PUBLIC_URL` — Tailscale (or LAN) URL operators open in a browser
+- Mount `~/.config/opencode/service.json` (compose default) for HttpApi Basic auth
+
+**UFW (Revenant):** allow the benchbase bridge subnet to reach OpenCode on the host (bridge name may change if the network is recreated):
+
+```bash
+# Discover bridge: docker network inspect docker_default | jq -r '.[0].Options'
+sudo ufw allow in on br-fa24bdb4e650 from 192.168.160.0/20 to any port 49374 proto tcp comment 'benchbase-opencode'
+```
+
+In the UI: **Settings → Validate Creative environment** (5s probes, HttpApi-only — no CLI in the container).
+
 ## Troubleshooting
 
 | Issue | Fix |
 |-------|-----|
 | Empty UI / no models | Set model proxy URL (e.g. revenant Tailscale `:20004/v1`) and save API key in Settings |
+| OpenCode `http_api` timeout from container | UFW rule above; confirm `BENCHBASE_OPENCODE_API_URL` is the bridge gateway, not Tailscale |
+| Session link broken in browser | Set `BENCHBASE_OPENCODE_WEB_PUBLIC_URL`; bootstrap never uses `192.168.x.x` |
 | `database is locked` | Ensure only one container uses the data dir; restart container |
 | Health check failing | Wait for `start_period` (40s); check logs in Portainer |
 | Permission errors on data dir | `chown` data dir to UID the container uses, or run with matching user |

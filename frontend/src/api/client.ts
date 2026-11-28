@@ -865,5 +865,13 @@ export const api = {
       request<CreativePlaywrightCheckResult>("/settings/creative-opencode-check", {
         method: "POST",
       }),
+    creativeEnvironmentCheck: () =>
+      request<{
+        opencode_qualified?: boolean;
+        creative_ready?: boolean;
+        http_only_deployment?: boolean;
+        steps?: Array<{ id: string; title: string; status: string; detail: string }>;
+        hints?: Record<string, string | null>;
+      }>("/settings/creative-environment-check", { method: "POST" }),
   },
 };

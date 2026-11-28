@@ -116,9 +116,9 @@ async def test_opencode_start_assisted_kickoff_mock(client):
         "opencode_deep_link": "http://127.0.0.1:49374/session/sess-test-1",
         "kickoff_text": "Read prompt.md and build it.",
     }
-    with patch(
-        "benchbase.creative.opencode_check.run_presence_check",
-        return_value={"qualified": True},
+    with         patch(
+        "benchbase.creative.environment_check.run_creative_environment_check",
+        return_value={"opencode_qualified": True},
     ), patch(
         "benchbase.api.routes.creative.assisted_kickoff",
         return_value=fake,
@@ -134,15 +134,15 @@ async def test_opencode_start_assisted_kickoff_mock(client):
     uuid = payload["attempt_uuid"]
     boot = await client.get(f"/api/creative/attempts/{uuid}/bootstrap")
     assert boot.status_code == 200
-    assert boot.json()["opencode"]["deep_link"] == fake["opencode_deep_link"]
+    assert boot.json()["opencode"].get("session_link") == fake.get("opencode_deep_link")
 
 
 @pytest.mark.anyio
 async def test_finalize_and_rubric_rating(client):
     fake = {"opencode_session_id": "sess-fin-1", "opencode_web_base": "http://127.0.0.1:49374"}
-    with patch(
-        "benchbase.creative.opencode_check.run_presence_check",
-        return_value={"qualified": True},
+    with         patch(
+        "benchbase.creative.environment_check.run_creative_environment_check",
+        return_value={"opencode_qualified": True},
     ), patch("benchbase.api.routes.creative.assisted_kickoff", return_value=fake):
         start = await client.post(
             "/api/creative/attempts/start",

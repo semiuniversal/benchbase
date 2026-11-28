@@ -417,6 +417,17 @@ async def creative_opencode_check():
     return run_presence_check(load_settings())
 
 
+@router.post(
+    "/creative-environment-check",
+    operation_id="check_creative_environment",
+    summary="Validate Creative Lab deployment (single checklist)",
+)
+async def creative_environment_check():
+    from benchbase.creative.environment_check import run_creative_environment_check
+
+    return run_creative_environment_check(load_settings())
+
+
 @router.get(
     "/creative-opencode-detect",
     operation_id="detect_creative_opencode_paths",

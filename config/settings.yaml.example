@@ -32,4 +32,5 @@ creative_opencode_auth: basic
 # creative_opencode_service_json: /home/you/.config/opencode/service.json
 creative_opencode_provider_id: llmanifold
 creative_opencode_kickoff_message: Read prompt.md and build it.
-# creative_workspace_host_root: /path/to/benchbase/docker/data
+# Docker Creative Lab: set BENCHBASE_OPENCODE_* and BENCHBASE_HOST_DATA in docker/.env
+# (not here). See docker/README.md.

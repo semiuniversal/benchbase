@@ -342,13 +342,20 @@ async def start_attempt(
     from benchbase.creative.opencode_check import run_presence_check
 
     if body.harness == "opencode":
-        oc = run_presence_check(load_settings())
-        if not oc.get("qualified"):
+        from benchbase.creative.environment_check import run_creative_environment_check
+
+        env = run_creative_environment_check(load_settings())
+        if not env.get("opencode_qualified"):
+            failed = [
+                s["title"]
+                for s in env.get("steps", [])
+                if s.get("status") == "fail"
+            ]
+            detail = "; ".join(failed[:4]) or "environment check failed"
             raise HTTPException(
                 503,
-                "OpenCode is not qualified on this host. Complete Settings → OpenCode setup "
-                "(use_existing or install_managed) and run the presence check. Mock harness "
-                "remains available.",
+                f"OpenCode not ready: {detail}. Use Settings → Validate Creative environment. "
+                "Mock harness remains available.",
             )
 
     model = await _require_active_model(db, body.model_name)

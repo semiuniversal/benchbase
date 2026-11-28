@@ -24,7 +24,7 @@ import {
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { buildModelMaps, ModelDot, modelColor } from "../models/ModelColor";
 import { CreativePreviewPanel } from "./CreativePreviewPanel";
@@ -67,7 +67,7 @@ type BootstrapBundle = {
   workspace_root_host_hint?: string;
   opencode?: {
     session_id?: string;
-    deep_link?: string;
+    session_link?: string;
     api_url?: string;
     provider_id?: string;
   };
@@ -191,13 +191,13 @@ export function CreativeArenaPage() {
   }, [challengeId, challenges.data]);
 
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
-  const opencodeCheck = useQuery({
-    queryKey: ["creative-opencode-check"],
-    queryFn: () => api.settings.creativeOpencodeCheck(),
+  const envCheck = useQuery({
+    queryKey: ["creative-environment-check"],
+    queryFn: () => api.settings.creativeEnvironmentCheck(),
     enabled: Boolean(settings.data?.creative_arena_enabled),
     staleTime: 60_000,
   });
-  const opencodeQualified = Boolean(opencodeCheck.data?.qualified);
+  const opencodeQualified = Boolean(envCheck.data?.opencode_qualified);
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
   const playwrightOff =
     settings.data?.creative_arena_enabled &&
@@ -457,13 +457,10 @@ export function CreativeArenaPage() {
         preview static artifacts, declare outcome, and rate with optional rubric criteria.
       </Text>
       {playwrightOff ? (
-        <Alert color="yellow" title="Agent browser integration off">
-          Attempts will not run OpenCode Playwright checks or save gallery screenshots.{" "}
-          <Text component={Link} to="/settings" size="sm" c="blue">
-            Configure in Settings
-          </Text>
-          .
-        </Alert>
+        <Text size="xs" c="dimmed">
+          Playwright off — optional agent screenshots only. Preview and rating work in your browser
+          (Tailscale).
+        </Text>
       ) : null}
 
       <Tabs value={pageTab} onChange={(v) => v && setPage(v as PageTab)}>
@@ -659,10 +656,10 @@ export function CreativeArenaPage() {
                 Continue in native OpenCode; bootstrap JSON omits secrets.
               </Text>
               <Group gap="md" wrap="wrap">
-                {bootstrap.data?.opencode?.deep_link || attemptDetail.data?.opencode_deep_link ? (
+                {bootstrap.data?.opencode?.session_link || attemptDetail.data?.opencode_deep_link ? (
                   <Anchor
                     href={
-                      bootstrap.data?.opencode?.deep_link ||
+                      bootstrap.data?.opencode?.session_link ||
                       attemptDetail.data?.opencode_deep_link ||
                       "#"
                     }

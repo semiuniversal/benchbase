@@ -17,6 +17,8 @@ from benchbase.config import load_settings
 logger = logging.getLogger(__name__)
 
 KICKOFF_DEFAULT = "Read prompt.md and build it."
+HTTP_PROBE_TIMEOUT = 5.0
+HTTP_KICKOFF_TIMEOUT = 120.0
 
 _SESSION_BODY = (
     '{"location":{"directory":"%s"},"model":{"providerID":"%s","id":"%s"},"archived":true}'
@@ -62,7 +64,13 @@ def _cli_api(operation: str, *args: str, timeout: float = 120.0) -> dict[str, An
     return json.loads(body)
 
 
-def _http_request(method: str, path: str, *, body: dict | None = None, timeout: float = 120.0) -> dict[str, Any]:
+def _http_request(
+    method: str,
+    path: str,
+    *,
+    body: dict | None = None,
+    timeout: float = HTTP_KICKOFF_TIMEOUT,
+) -> dict[str, Any]:
     settings = load_settings()
     base = _api_base_url()
     url = urljoin(base + "/", path.lstrip("/"))
@@ -78,18 +86,22 @@ def _http_request(method: str, path: str, *, body: dict | None = None, timeout: 
     return resp.json()
 
 
-def get_info() -> dict[str, Any]:
+def get_info(*, probe: bool = False) -> dict[str, Any]:
+    timeout = HTTP_PROBE_TIMEOUT if probe else HTTP_KICKOFF_TIMEOUT
     if _auth_mode() == "cli":
-        return _cli_api("GET", "/api/info")
-    return _http_request("GET", "/api/info")
+        return _cli_api("GET", "/api/info", timeout=timeout)
+    return _http_request("GET", "/api/info", timeout=timeout)
 
 
 def check_api_reachable() -> tuple[bool, str]:
     try:
-        info = get_info()
+        info = get_info(probe=True)
         return True, str(info.get("version") or info.get("data", {}).get("version") or "ok")
     except Exception as exc:
-        return False, str(exc)
+        msg = str(exc).strip() or type(exc).__name__
+        if len(msg) > 200:
+            msg = msg[:200] + "…"
+        return False, msg
 
 
 def web_base_from_info(info: dict[str, Any]) -> str:
@@ -172,11 +184,18 @@ def assisted_kickoff(
         raise OpenCodeHttpError(f"session.create missing id: {created!r}")
     session_prompt(session_id, text)
     wait_result = session_wait(session_id, timeout=wait_timeout)
-    web_base = web_base_from_info(info)
+    from benchbase.creative.opencode_urls import pick_browser_opencode_base
+
+    info_urls = None
+    data = info.get("data") if isinstance(info.get("data"), dict) else info
+    if isinstance(data, dict) and isinstance(data.get("urls"), list):
+        info_urls = [str(u) for u in data["urls"]]
+    browser_base = pick_browser_opencode_base(settings=settings, info_urls=info_urls)
+    deep = f"{browser_base}/session/{session_id}" if browser_base and session_id else None
     return {
         "opencode_session_id": session_id,
-        "opencode_web_base": web_base,
-        "opencode_deep_link": f"{web_base.rstrip('/')}/session/{session_id}",
+        "opencode_web_base": browser_base,
+        "opencode_deep_link": deep,
         "kickoff_text": text,
         "wait_result": wait_result,
         "provider_id": provider_id or settings.creative_opencode_provider_id or "llmanifold",

@@ -257,8 +257,11 @@ def _step(
 
 
 def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
+    from benchbase.creative.deployment import http_only_deployment
+
     s = settings or load_settings()
     mode = normalize_opencode_mode(s.creative_opencode_mode)
+    http_only = http_only_deployment(s)
     recipes = install_recipes(mode if mode != "off" else "install_managed", s)
     vpolicy = opencode_version_policy(s)
     steps: list[dict[str, Any]] = []
@@ -347,29 +350,71 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
         )
         qualified = template_ok and cli_ok and managed_ok and version_ok
     else:
-        steps.append(
-            _step(
-                "no_duplicate",
-                "Existing install (no forced reinstall)",
-                "pass" if cli_ok else "fail",
-                "BenchBase will call your PATH/executable; it does not run npm install.",
+        if http_only:
+            steps.append(
+                _step(
+                    "no_duplicate",
+                    "OpenCode CLI",
+                    "skip",
+                    "HttpApi-only Docker deployment — CLI not required in the container.",
+                )
             )
-        )
-        qualified = template_ok and cli_ok and version_ok
+            qualified = False
+        else:
+            steps.append(
+                _step(
+                    "no_duplicate",
+                    "Existing install (no forced reinstall)",
+                    "pass" if cli_ok else "fail",
+                    "BenchBase will call your PATH/executable; it does not run npm install.",
+                )
+            )
+            qualified = template_ok and cli_ok and version_ok
 
+    from benchbase.creative.deployment import host_data_root, service_json_ready
     from benchbase.creative.opencode_http import check_api_reachable
+
+    host_ok, host_detail = host_data_root(s)
+    svc_ok, svc_detail = service_json_ready(s)
 
     api_ok, api_detail = check_api_reachable()
     steps.append(
         _step(
             "http_api",
             "OpenCode HttpApi",
-            "pass" if api_ok else "warn",
+            "pass" if api_ok else "fail",
             api_detail,
         )
     )
-    if mode != "off" and not api_ok:
-        qualified = False
+    steps.append(
+        _step(
+            "host_data_root",
+            "Host workspace bind mount",
+            "pass" if host_ok else ("skip" if mode == "off" else "fail"),
+            host_detail,
+        )
+    )
+    steps.append(
+        _step(
+            "service_json",
+            "OpenCode credentials (mounted)",
+            "pass" if svc_ok else ("skip" if mode == "off" else "fail"),
+            svc_detail,
+        )
+    )
+    if http_only and mode != "off":
+        steps.append(
+            _step(
+                "no_duplicate",
+                "OpenCode CLI",
+                "skip",
+                "HttpApi-only Docker deployment — CLI not required in the container.",
+            )
+        )
+        qualified = template_ok and api_ok and host_ok and svc_ok
+    elif mode != "off":
+        if not api_ok or not host_ok or not svc_ok:
+            qualified = False
 
     return {
         "mode": mode,

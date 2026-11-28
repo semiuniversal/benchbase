@@ -45,6 +45,7 @@ _DEFAULTS: dict[str, Any] = {
     "creative_opencode_kickoff_message": "Read prompt.md and build it.",
     "creative_opencode_observe_sse": False,
     "creative_workspace_host_root": None,
+    "creative_opencode_web_public_url": None,
     "agentic_omp_enabled": False,
     "upstream_adapters_enabled": False,
     "diagnostic_analytical_route": None,
@@ -138,12 +139,38 @@ class Settings(BaseModel):
         default=None,
         description="Host path to BENCHBASE data dir (for OpenCode session directory on host)",
     )
+    creative_opencode_web_public_url: str | None = Field(
+        default=None,
+        description="Browser/Tailscale OpenCode UI base (never the container bridge API URL)",
+    )
     agentic_omp_enabled: bool = False
     upstream_adapters_enabled: bool = False
     diagnostic_analytical_route: str | None = Field(
         default=None,
         description="Manifold route for draft diagnostic interpretations (independent of subject model).",
     )
+
+
+def _apply_deployment_env(settings: Settings) -> Settings:
+    """Compose / host env overrides (not operator Settings UI)."""
+    patch: dict[str, Any] = {}
+    for env_key, field in (
+        ("BENCHBASE_OPENCODE_API_URL", "creative_opencode_api_url"),
+        ("BENCHBASE_OPENCODE_WEB_PUBLIC_URL", "creative_opencode_web_public_url"),
+        ("BENCHBASE_OPENCODE_SERVICE_JSON", "creative_opencode_service_json"),
+    ):
+        raw = os.environ.get(env_key)
+        if raw and str(raw).strip():
+            patch[field] = str(raw).strip()
+    host_data = os.environ.get("BENCHBASE_HOST_DATA")
+    if host_data and str(host_data).strip():
+        patch["creative_workspace_host_root"] = str(host_data).strip()
+    if os.environ.get("BENCHBASE_OPENCODE_HTTP_ONLY", "").lower() in ("1", "true", "yes"):
+        patch["creative_opencode_auth"] = "basic"
+        patch["creative_opencode_executable"] = None
+    if patch:
+        return settings.model_copy(update=patch)
+    return settings
 
 
 def load_settings() -> Settings:
@@ -165,7 +192,7 @@ def load_settings() -> Settings:
     creative_env = os.environ.get("BENCHBASE_CREATIVE_ARENA", "").lower()
     if creative_env in ("1", "true", "yes"):
         settings = settings.model_copy(update={"creative_arena_enabled": True})
-    return settings
+    return _apply_deployment_env(settings)
 
 
 def save_settings(settings: Settings) -> None:

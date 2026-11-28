@@ -1,0 +1,161 @@
+"""Single Creative Lab environment validation (container + deployment)."""
+
+from __future__ import annotations
+
+import os
+import socket
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from benchbase.config import Settings, inference_server_origin, load_settings
+from benchbase.creative.deployment import host_data_root, http_only_deployment, service_json_ready
+from benchbase.creative.opencode_check import OPENCODE_TEMPLATE, _step
+from benchbase.creative.opencode_http import check_api_reachable
+from benchbase.creative.opencode_policy import normalize_opencode_mode
+
+
+def _litellm_reachable(settings: Settings) -> tuple[bool, str]:
+    import httpx
+
+    origin = inference_server_origin(settings.litellm_base_url)
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            r = client.get(f"{origin.rstrip('/')}/v1/models")
+        if r.status_code < 500:
+            return True, f"{origin} ({r.status_code})"
+        return False, f"{origin} HTTP {r.status_code}"
+    except Exception as exc:
+        return False, str(exc)[:200]
+
+
+def run_creative_environment_check(settings: Settings | None = None) -> dict[str, Any]:
+    s = settings or load_settings()
+    mode = normalize_opencode_mode(s.creative_opencode_mode)
+    steps: list[dict[str, Any]] = []
+    http_only = http_only_deployment(s)
+
+    steps.append(
+        _step(
+            "creative_arena",
+            "Creative Arena enabled",
+            "pass" if s.creative_arena_enabled else "fail",
+            "On" if s.creative_arena_enabled else "Enable in Features",
+        )
+    )
+    template_ok = Path(OPENCODE_TEMPLATE).is_file()
+    steps.append(
+        _step(
+            "corpus_template",
+            "Workspace template in image",
+            "pass" if template_ok else "fail",
+            str(OPENCODE_TEMPLATE) if template_ok else "missing",
+        )
+    )
+
+    host_ok, host_detail = host_data_root(s)
+    steps.append(
+        _step(
+            "host_data_root",
+            "Host workspace bind mount",
+            "pass" if host_ok else "fail",
+            host_detail,
+        )
+    )
+
+    svc_ok, svc_detail = service_json_ready(s)
+    steps.append(
+        _step(
+            "service_json",
+            "OpenCode credentials (mounted)",
+            "pass" if svc_ok else ("skip" if mode == "off" else "fail"),
+            svc_detail,
+        )
+    )
+
+    api_ok, api_detail = check_api_reachable()
+    steps.append(
+        _step(
+            "http_api",
+            "OpenCode HttpApi (container → host)",
+            "pass" if api_ok else ("skip" if mode == "off" else "fail"),
+            api_detail,
+        )
+    )
+
+    if http_only:
+        steps.append(
+            _step(
+                "cli",
+                "OpenCode CLI in container",
+                "skip",
+                "Not required — HttpApi + mounted service.json (Docker deployment).",
+            )
+        )
+    elif mode != "off":
+        from benchbase.creative.opencode_check import _resolve_executable
+
+        exe, detail = _resolve_executable(s)
+        steps.append(
+            _step(
+                "cli",
+                "OpenCode CLI (optional)",
+                "pass" if exe else "warn",
+                detail,
+            )
+        )
+
+    litellm_ok, litellm_detail = _litellm_reachable(s)
+    steps.append(
+        _step(
+            "litellm",
+            "Inference (LLManifold / LiteLLM)",
+            "pass" if litellm_ok else "warn",
+            litellm_detail,
+        )
+    )
+
+    public = (s.creative_opencode_web_public_url or "").strip()
+    steps.append(
+        _step(
+            "browser_opencode_url",
+            "Browser OpenCode URL (Tailscale)",
+            "pass" if public else "warn",
+            public or "Set BENCHBASE_OPENCODE_WEB_PUBLIC_URL in compose for session links",
+        )
+    )
+
+    opencode_qualified = (
+        mode != "off"
+        and template_ok
+        and host_ok
+        and svc_ok
+        and api_ok
+        and (http_only or True)
+    )
+    ready_to_run = (
+        s.creative_arena_enabled
+        and opencode_qualified
+        if mode != "off"
+        else s.creative_arena_enabled
+    )
+
+    return {
+        "checked_at": datetime.now(UTC).isoformat(),
+        "hostname": socket.gethostname(),
+        "http_only_deployment": http_only,
+        "opencode_mode": mode,
+        "opencode_qualified": opencode_qualified,
+        "creative_ready": ready_to_run,
+        "mock_always_available": True,
+        "playwright_required": False,
+        "steps": steps,
+        "hints": {
+            "container_api_url": (s.creative_opencode_api_url or "").strip() or None,
+            "browser_session_base": public or None,
+            "ufw_note": (
+                "If http_api fails with timeout, allow the benchbase Docker bridge "
+                "subnet to reach host OpenCode port (see docker/README.md)."
+            ),
+        },
+    }

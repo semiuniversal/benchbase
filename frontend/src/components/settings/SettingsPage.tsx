@@ -22,7 +22,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type AppSettings, type SettingsUpdatePayload } from "../../api/client";
 import { ConfirmDangerDialog } from "../ConfirmDangerDialog";
-import { CreativeOpenCodeSetup } from "./CreativeOpenCodeSetup";
+import { CreativeEnvironmentCard } from "./CreativeEnvironmentCard";
 import { CreativePlaywrightSetup } from "./CreativePlaywrightSetup";
 import { CreativeStackScan } from "./CreativeStackScan";
 
@@ -348,10 +348,10 @@ export function SettingsPage() {
                 ]}
               />
               {(form.creative_playwright_mode ?? "off") === "off" ? (
-                <Alert color="yellow" title="Reduced agent feedback">
-                  Without Playwright, agents will not run browser validation or write{" "}
-                  <code>media/preview.png</code>. Interactive preview from retained source still works.
-                </Alert>
+                <Text size="xs" c="dimmed">
+                  Playwright is optional (agent screenshots in gallery). Static iframe preview uses
+                  your browser via Tailscale; no Playwright required on the server.
+                </Text>
               ) : null}
               {(form.creative_playwright_mode ?? "off") === "use_existing" ||
               (form.creative_playwright_mode ?? "off") === "install_managed" ? (
@@ -385,121 +385,15 @@ export function SettingsPage() {
                 form={form}
                 onApplySuggested={(patch) => setForm({ ...form, ...patch })}
               />
-              <Divider my="sm" />
-              <Select
-                label="Agent harness (OpenCode)"
-                description="Mock attempts need no OpenCode. Live harness uses your existing CLI or an isolated BenchBase install—never both unless you choose."
-                value={form.creative_opencode_mode ?? "off"}
-                onChange={(v) => setForm({ ...form, creative_opencode_mode: v ?? "off" })}
-                data={[
-                  { value: "off", label: "Off — mock harness only" },
-                  { value: "use_existing", label: "Use existing OpenCode on this machine" },
-                  {
-                    value: "install_managed",
-                    label: "BenchBase managed (isolated npm prefix)",
-                  },
-                ]}
-              />
-              {(form.creative_opencode_mode ?? "off") === "use_existing" ||
-              (form.creative_opencode_mode ?? "off") === "install_managed" ? (
-                <>
-                  <TextInput
-                    label="OpenCode executable"
-                    description="Auto-detected from PATH or ~/.local/bin. Override only if the worker differs."
-                    placeholder="Filled by host scan when OpenCode is found"
-                    value={form.creative_opencode_executable ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        creative_opencode_executable: e.currentTarget.value || null,
-                      })
-                    }
-                  />
-                  <TextInput
-                    label="BenchBase OpenCode prefix"
-                    description="Managed installs use data/tools/opencode — we scan and fill when present."
-                    value={form.creative_opencode_prefix ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        creative_opencode_prefix: e.currentTarget.value || null,
-                      })
-                    }
-                  />
-                  <TextInput
-                    label="OpenCode npm version (optional)"
-                    description="Leave blank to install npm latest (queried when you open Settings). Pin a version only if you need reproducibility."
-                    placeholder="latest from npm"
-                    value={form.creative_opencode_version_target ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        creative_opencode_version_target: e.currentTarget.value || null,
-                      })
-                    }
-                  />
-                  <TextInput
-                    label="OpenCode HttpApi URL"
-                    description="BenchBase container reaches the host via host.docker.internal (e.g. http://host.docker.internal:49374)."
-                    value={form.creative_opencode_api_url ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        creative_opencode_api_url: e.currentTarget.value || null,
-                      })
-                    }
-                  />
-                  <Select
-                    label="OpenCode HttpApi auth"
-                    description="Use Basic with service.json on the host, or call opencode api … via CLI."
-                    value={form.creative_opencode_auth ?? "basic"}
-                    onChange={(v) => setForm({ ...form, creative_opencode_auth: v ?? "basic" })}
-                    data={[
-                      { value: "basic", label: "HTTP Basic (service.json)" },
-                      { value: "cli", label: "CLI (opencode api)" },
-                    ]}
-                  />
-                  <TextInput
-                    label="service.json path (host)"
-                    description="Not stored in attempt bootstrap. Path on the API/worker host with OpenCode password."
-                    value={form.creative_opencode_service_json ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        creative_opencode_service_json: e.currentTarget.value || null,
-                      })
-                    }
-                  />
-                  <TextInput
-                    label="LLManifold provider id"
-                    value={form.creative_opencode_provider_id ?? "llmanifold"}
-                    onChange={(e) =>
-                      setForm({ ...form, creative_opencode_provider_id: e.currentTarget.value || "llmanifold" })
-                    }
-                  />
-                  <TextInput
-                    label="Assisted kickoff message"
-                    value={form.creative_opencode_kickoff_message ?? "Read prompt.md and build it."}
-                    onChange={(e) =>
-                      setForm({ ...form, creative_opencode_kickoff_message: e.currentTarget.value })
-                    }
-                  />
-                  <TextInput
-                    label="Host data root (bind mount)"
-                    description="Absolute host path to docker/data so OpenCode session.create sees the same workspace."
-                    value={form.creative_workspace_host_root ?? ""}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        creative_workspace_host_root: e.currentTarget.value || null,
-                      })
-                    }
-                  />
-                </>
-              ) : null}
-              <CreativeOpenCodeSetup
-                form={form}
-                onApplySuggested={(patch) => setForm({ ...form, ...patch })}
+              <CreativeEnvironmentCard
+                opencodeMode={form.creative_opencode_mode ?? "off"}
+                onOpencodeMode={(mode) =>
+                  setForm({
+                    ...form,
+                    creative_opencode_mode: mode,
+                    creative_opencode_executable: null,
+                  })
+                }
               />
             </Stack>
           ) : null}

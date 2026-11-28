@@ -53,7 +53,11 @@ def test_presence_check_off():
 
 
 def test_presence_check_mock_qualified():
-    s = Settings(creative_opencode_mode="use_existing", creative_opencode_executable="/tmp/opencode")
+    s = Settings(
+        creative_opencode_mode="use_existing",
+        creative_opencode_executable="/tmp/opencode",
+        creative_opencode_service_json="/tmp/service.json",
+    )
     with (
         patch(
             "benchbase.creative.opencode_check._resolve_executable",
@@ -75,6 +79,18 @@ def test_presence_check_mock_qualified():
         patch(
             "benchbase.creative.opencode_http.check_api_reachable",
             return_value=(True, "2.4.1"),
+        ),
+        patch(
+            "benchbase.creative.deployment.host_data_root",
+            return_value=(True, "/data"),
+        ),
+        patch(
+            "benchbase.creative.deployment.service_json_ready",
+            return_value=(True, "/tmp/service.json"),
+        ),
+        patch(
+            "benchbase.creative.deployment.http_only_deployment",
+            return_value=False,
         ),
     ):
         report = run_presence_check(s)
