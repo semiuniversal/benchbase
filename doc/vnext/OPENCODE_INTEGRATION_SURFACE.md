@@ -1,6 +1,7 @@
 # OpenCode integration and observability surface (Revenant)
 
 **Revision:** 2026-11-28  
+**Creative launch (BenchBase → disk → OpenCode):** [CREATIVE_RUN_LAUNCH_PROCESS.md](CREATIVE_RUN_LAUNCH_PROCESS.md)  
 **OpenCode:** `v2.4.1` (`opencode api GET /api/info`)  
 **Server:** user systemd `opencode.service`, port **49374** (`~/.config/opencode/service.json`)  
 **Gateway:** LLManifold `http://127.0.0.1:20004/v1` via `LLMANIFOLD_BASE_URL` in service env  
