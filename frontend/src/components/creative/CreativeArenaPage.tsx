@@ -733,6 +733,43 @@ export function CreativeArenaPage() {
       </Text>
       {settings.data?.creative_arena_enabled &&
       (settings.data?.creative_opencode_mode ?? "off") !== "off" &&
+      envCheck.isError ? (
+        <Alert color="red" title="Environment check failed">
+          The lab could not run validation (the server returned an error). OpenCode stays on Mock until
+          this succeeds. Hard refresh, then use Re-check — or fix the deployment and reopen Creative Run.
+          <Group mt="xs">
+            <Button size="xs" variant="light" loading={envCheck.isFetching} onClick={() => void envCheck.refetch()}>
+              Re-check now
+            </Button>
+            <Button size="xs" variant="subtle" component={Link} to="/settings">
+              Creative Laboratory settings
+            </Button>
+          </Group>
+        </Alert>
+      ) : null}
+      {settings.data?.creative_arena_enabled &&
+      (settings.data?.creative_opencode_mode ?? "off") !== "off" &&
+      envCheck.isSuccess &&
+      !opencodeQualified ? (
+        <Alert color="orange" title="OpenCode harness not ready">
+          {(envCheck.data?.steps ?? [])
+            .filter((s) => s.status === "fail")
+            .map((s) => s.detail || s.title)
+            .filter(Boolean)
+            .slice(0, 3)
+            .join(" · ") || "Complete Creative Laboratory checks in Settings."}
+          <Group mt="xs">
+            <Button size="xs" variant="light" loading={envCheck.isFetching} onClick={() => void envCheck.refetch()}>
+              Re-check now
+            </Button>
+            <Button size="xs" variant="subtle" component={Link} to="/settings">
+              Settings
+            </Button>
+          </Group>
+        </Alert>
+      ) : null}
+      {settings.data?.creative_arena_enabled &&
+      (settings.data?.creative_opencode_mode ?? "off") !== "off" &&
       envCheck.isSuccess &&
       !scoredReady ? (
         <Alert

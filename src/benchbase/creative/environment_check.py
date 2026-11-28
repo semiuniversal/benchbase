@@ -145,13 +145,14 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
                 else []
             )
             conn = pick_server_connection_url(info_urls=urls, browser_base=public)
-            if conn and _norm_public := public.rstrip("/"):
-                if conn != _norm_public:
-                    browser_url_detail = f"{_norm_public} (SPA route key: {conn})"
+            norm_public = public.rstrip("/")
+            if conn and norm_public:
+                if conn != norm_public:
+                    browser_url_detail = f"{norm_public} (SPA route key: {conn})"
                 elif conn not in urls:
                     browser_url_status = "warn"
                     browser_url_detail = (
-                        f"{_norm_public} not in OpenCode /api/info urls; deep links may fail"
+                        f"{norm_public} not in OpenCode /api/info urls; deep links may fail"
                     )
         except Exception as exc:
             browser_url_status = "warn"
