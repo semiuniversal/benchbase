@@ -106,4 +106,7 @@ def provision_attempt_workspace(
     (root / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (root / "logs" / "events.jsonl").touch()
     snapshot_initial(root)
+    from benchbase.creative.workspace_ownership import apply_creative_workspace_ownership
+
+    apply_creative_workspace_ownership(root)
     return root

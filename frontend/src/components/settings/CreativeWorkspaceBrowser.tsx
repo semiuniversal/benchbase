@@ -68,9 +68,24 @@ export function CreativeWorkspaceBrowser({ form, setForm }: CreativeWorkspaceBro
         Lab storage folder
       </Text>
       <Text size="xs" c="dimmed">
-        <strong>Open</strong> moves you inside a folder. <strong>Select for new attempts</strong> sets
-        where the next runs are created — then use <strong>Save</strong> at the bottom of Settings.
+        Choose where new attempts are created <strong>inside the lab vault</strong> on the OpenCode host.
+        An admin binds that vault once in compose (<code>BENCHBASE_CREATIVE_HOST</code>, e.g. under{" "}
+        <code>html-lab</code>). You pick a subfolder here — you do not type host paths.{" "}
+        <strong>Open</strong> navigates; <strong>Select for new attempts</strong> + <strong>Save</strong> applies.
       </Text>
+      {data?.host_vault_root ? (
+        <Alert variant="light" color="blue" p="xs">
+          Host vault: <span style={{ fontFamily: "monospace", wordBreak: "break-all" }}>{data.host_vault_root}</span>
+          {data.host_path_selected ? (
+            <>
+              <br />
+              New attempts →{" "}
+              <span style={{ fontFamily: "monospace", wordBreak: "break-all" }}>{data.host_path_selected}/</span>
+              {"{challenge}/{timestamp}-…"}
+            </>
+          ) : null}
+        </Alert>
+      ) : null}
       <Group gap={6}>
         {crumbs.map((crumb, idx) => (
           <Group key={crumb.folder || "root"} gap={4} wrap="nowrap">

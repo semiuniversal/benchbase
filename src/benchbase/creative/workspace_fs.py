@@ -9,8 +9,10 @@ from typing import Any
 from benchbase.config import Settings, load_settings
 from benchbase.creative.paths import (
     creative_workspaces_container_root,
+    creative_workspaces_host_root,
     normalize_workspace_folder,
 )
+from benchbase.creative.workspace_ownership import apply_creative_workspace_ownership
 
 _FOLDER_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._\- ]{0,63}$")
 
@@ -63,6 +65,11 @@ def browse_folder(rel: str = "", settings: Settings | None = None) -> dict[str, 
         if not selected
         else "Lab storage / " + selected.replace("/", " / ")
     )
+    host_root = creative_workspaces_host_root(s) or ""
+    host_here = str(Path(host_root) / rel_norm) if host_root and rel_norm else host_root or None
+    host_selected = (
+        str(Path(host_root) / selected) if host_root and selected else (host_root or None)
+    )
     return {
         "vault_ready": vault.is_dir(),
         "folder": rel_norm,
@@ -70,6 +77,9 @@ def browse_folder(rel: str = "", settings: Settings | None = None) -> dict[str, 
         "entries": entries,
         "selected_folder": selected,
         "selected_label": selected_label,
+        "host_vault_root": host_root or None,
+        "host_path_here": host_here,
+        "host_path_selected": host_selected,
     }
 
 
@@ -81,4 +91,5 @@ def create_folder(*, parent: str, name: str, settings: Settings | None = None) -
     normalize_workspace_folder(new_rel)
     dest = _resolve_rel_under_vault(parent_norm) / name.strip()
     dest.mkdir(parents=True, exist_ok=False)
+    apply_creative_workspace_ownership(dest)
     return browse_folder(new_rel, settings)

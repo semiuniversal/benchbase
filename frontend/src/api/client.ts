@@ -210,6 +210,9 @@ export interface CreativeWorkspaceBrowseResult {
   selected_folder: string;
   selected_label: string;
   vault_ready?: boolean;
+  host_vault_root?: string | null;
+  host_path_here?: string | null;
+  host_path_selected?: string | null;
 }
 
 export interface CreativePlaywrightCheckResult {

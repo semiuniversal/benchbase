@@ -15,7 +15,8 @@ services:
     volumes:
       # Persistent runtime data (SQLite + WAL + run logs). Never mount :ro.
       - ${BENCHBASE_HOST_DATA:-./data}:/app/data
-      # Creative attempt workspaces (optional separate host folder; defaults to $HOST_DATA/creative).
+      # Creative attempt workspaces — host path outside docker/data (set BENCHBASE_CREATIVE_HOST in docker/.env).
+      # Fallback to $HOST_DATA/creative only for local dev without .env; production should use e.g. ~/html-lab/benchbase-creative.
       - ${BENCHBASE_CREATIVE_HOST:-${BENCHBASE_HOST_DATA:-./data}/creative}:/app/creative_workspaces
       # Settings (litellm URL, API key, sample limits). Writable — UI saves here.
       - ${BENCHBASE_HOST_CONFIG:-../config}:/app/config
@@ -32,6 +33,9 @@ services:
       BENCHBASE_HOST_DATA: ${BENCHBASE_HOST_DATA}
       BENCHBASE_CREATIVE_WORKSPACE_DIR: /app/creative_workspaces
       BENCHBASE_CREATIVE_HOST: ${BENCHBASE_CREATIVE_HOST:-}
+      # Host UID/GID for chown on provisioned attempt dirs (OpenCode service user on the GPU host).
+      BENCHBASE_CREATIVE_OWNER_UID: ${BENCHBASE_CREATIVE_OWNER_UID:-1000}
+      BENCHBASE_CREATIVE_OWNER_GID: ${BENCHBASE_CREATIVE_OWNER_GID:-1000}
       BENCHBASE_OPENCODE_HTTP_ONLY: ${BENCHBASE_OPENCODE_HTTP_ONLY:-1}
       BENCHBASE_OPENCODE_API_URL: ${BENCHBASE_OPENCODE_API_URL:-http://host.docker.internal:49374}
       BENCHBASE_OPENCODE_WEB_PUBLIC_URL: ${BENCHBASE_OPENCODE_WEB_PUBLIC_URL:-}

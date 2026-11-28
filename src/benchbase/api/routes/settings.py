@@ -493,7 +493,7 @@ async def creative_environment_check():
 @router.get(
     "/creative-workspace/browse",
     operation_id="browse_creative_workspace",
-    summary="List folders in lab storage (operator-safe, no host paths)",
+    summary="List folders in lab storage (vault mount + resolved host paths for operators)",
 )
 async def creative_workspace_browse(folder: str = Query(default="")):
     from benchbase.creative.workspace_fs import browse_folder
