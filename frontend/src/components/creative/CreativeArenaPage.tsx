@@ -460,7 +460,7 @@ export function CreativeArenaPage() {
         title: harness === "opencode" ? "Kickoff complete" : "Attempt started",
         message:
           harness === "opencode"
-            ? "Session created on the host. Use Open session (new tab) below — not opened automatically."
+            ? "HttpApi kickoff sent. Open session (new tab) on the attempt card — BenchBase does not wait for the agent."
             : data.attempt_uuid,
         color: harness === "opencode" ? "green" : "blue",
         autoClose: 10000,
@@ -893,12 +893,33 @@ export function CreativeArenaPage() {
                   </Button>
                 </Group>
               </Group>
-              {runInProgress &&
-              attemptDetail.data.telemetry?.harness === "opencode" &&
-              !outcomeReady ? (
-                <Button size="sm" variant="light" onClick={() => setOutcomeReady(true)}>
-                  Agent finished in OpenCode — record outcome
-                </Button>
+              {runInProgress && attemptDetail.data.telemetry?.harness === "opencode" ? (
+                <Stack gap="sm" mt="xs">
+                  <Text size="sm" c="dimmed">
+                    Kickoff only creates the OpenCode session and sends the prompt over HttpApi — usually under a
+                    second. BenchBase does <strong>not</strong> open OpenCode in a browser or wait for the agent. Open
+                    the session link below to watch and steer the run.
+                  </Text>
+                  {watchUrl ? (
+                    <Stack gap="xs">
+                      <Text size="xs" c="dimmed" ff="monospace" style={{ wordBreak: "break-all" }}>
+                        {watchUrl}
+                      </Text>
+                      <Anchor href={watchUrl} target="_blank" rel="noreferrer" size="sm" fw={600}>
+                        Open session (new tab)
+                      </Anchor>
+                    </Stack>
+                  ) : (
+                    <Text size="sm" c="orange">
+                      No session URL on this attempt — kickoff may have failed to return a link.
+                    </Text>
+                  )}
+                  {!outcomeReady ? (
+                    <Button size="sm" variant="light" onClick={() => setOutcomeReady(true)}>
+                      I&apos;m done in OpenCode — record outcome
+                    </Button>
+                  ) : null}
+                </Stack>
               ) : null}
               {outcomeReady &&
               !scoringUnlocked &&
@@ -946,35 +967,7 @@ export function CreativeArenaPage() {
           ) : null}
 
           {attemptUuid &&
-          watchUrl &&
-          runInProgress &&
-          (attemptDetail.data?.telemetry?.harness === "opencode" || harness === "opencode") ? (
-            <Alert color="blue" title="Open session (diagnostic)" mb="md">
-              <Text size="sm" mb="sm">
-                <strong>Start + kickoff</strong> uses server HttpApi only. Open the link below in a normal new tab — no
-                BenchBase popups or redirects. OpenCode keeps browser sign-in about 30 days; if needed, its own connect UI
-                runs in that tab. Compare the final URL to your known-good format.
-              </Text>
-              {bootstrap.data?.opencode?.session_id ||
-              attemptDetail.data?.telemetry?.opencode_session_id ? (
-                <Text size="xs" c="dimmed" mb="sm" ff="monospace">
-                  Session:{" "}
-                  {bootstrap.data?.opencode?.session_id ||
-                    attemptDetail.data?.telemetry?.opencode_session_id}
-                </Text>
-              ) : null}
-              {watchUrl ? (
-                <Text size="xs" c="dimmed" mb="sm" ff="monospace" style={{ wordBreak: "break-all" }}>
-                  {watchUrl}
-                </Text>
-              ) : null}
-              {watchUrl ? (
-                <Anchor href={watchUrl} target="_blank" rel="noreferrer" size="sm" fw={600}>
-                  Open session (new tab)
-                </Anchor>
-              ) : null}
-            </Alert>
-          ) : attemptUuid &&
+            !runInProgress &&
             (attemptDetail.data?.telemetry?.harness === "opencode" || harness === "opencode") &&
             attemptDetail.data &&
             !watchUrl ? (
