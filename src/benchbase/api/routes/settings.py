@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from benchbase.config import Settings, load_settings, save_settings
+from benchbase.creative.browser_policy import normalize_browser_integration
 from benchbase.creative.opencode_policy import normalize_opencode_mode
 from benchbase.creative.playwright_policy import normalize_playwright_mode
 
@@ -41,6 +42,11 @@ class SettingsOut(BaseModel):
     creative_opencode_kickoff_message: str = "Read prompt.md and build it."
     creative_opencode_observe_sse: bool = False
     creative_workspace_host_root: str | None = None
+    creative_browser_integration: str = "opencode_extension"
+    creative_opencode_agent_id: str = "creative-builder"
+    creative_kasm_cdp_endpoint: str | None = None
+    creative_kasm_mcp_url: str | None = "http://127.0.0.1:9004/mcp"
+    creative_kasm_ui_url: str | None = None
     diagnostic_analytical_route: str | None = None
 
 
@@ -134,6 +140,14 @@ class SettingsUpdate(BaseModel):
     creative_opencode_kickoff_message: str | None = Field(default=None)
     creative_opencode_observe_sse: bool | None = Field(default=None)
     creative_workspace_host_root: str | None = Field(default=None)
+    creative_browser_integration: str | None = Field(
+        default=None,
+        description="opencode_extension | playwright_headless | kasm_playwright",
+    )
+    creative_opencode_agent_id: str | None = Field(default=None)
+    creative_kasm_cdp_endpoint: str | None = Field(default=None)
+    creative_kasm_mcp_url: str | None = Field(default=None)
+    creative_kasm_ui_url: str | None = Field(default=None)
     diagnostic_analytical_route: str | None = Field(
         default=None,
         description="Manifold route for draft diagnostic interpretations.",
@@ -169,6 +183,16 @@ def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
         update_data["creative_opencode_mode"] = normalize_opencode_mode(
             str(raw) if raw is not None else None
         )
+    if "creative_browser_integration" in update_data:
+        raw = update_data.get("creative_browser_integration")
+        update_data["creative_browser_integration"] = normalize_browser_integration(
+            str(raw) if raw is not None else None
+        )
+    if "creative_opencode_agent_id" in update_data:
+        aid = update_data.get("creative_opencode_agent_id")
+        update_data["creative_opencode_agent_id"] = (
+            str(aid).strip() if aid and str(aid).strip() else "creative-builder"
+        )
     for key in (
         "creative_playwright_executable",
         "creative_playwright_browsers_path",
@@ -180,6 +204,9 @@ def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
         "creative_opencode_provider_id",
         "creative_opencode_kickoff_message",
         "creative_workspace_host_root",
+        "creative_kasm_cdp_endpoint",
+        "creative_kasm_mcp_url",
+        "creative_kasm_ui_url",
     ):
         if key in update_data:
             val = update_data.get(key)
@@ -220,6 +247,11 @@ def settings_to_out(settings: Settings) -> SettingsOut:
         creative_opencode_provider_id=settings.creative_opencode_provider_id,
         creative_opencode_kickoff_message=settings.creative_opencode_kickoff_message,
         creative_opencode_observe_sse=settings.creative_opencode_observe_sse,
+        creative_browser_integration=settings.creative_browser_integration,
+        creative_opencode_agent_id=settings.creative_opencode_agent_id,
+        creative_kasm_cdp_endpoint=settings.creative_kasm_cdp_endpoint,
+        creative_kasm_mcp_url=settings.creative_kasm_mcp_url,
+        creative_kasm_ui_url=settings.creative_kasm_ui_url,
         creative_workspace_host_root=settings.creative_workspace_host_root,
         diagnostic_analytical_route=settings.diagnostic_analytical_route,
     )
@@ -434,13 +466,18 @@ async def creative_environment_check():
     summary="Read-only Creative Lab deployment display (no secrets)",
 )
 async def creative_lab_config():
+    from benchbase.creative.browser_policy import browser_policy_dict
     from benchbase.creative.deployment import host_data_root
 
     s = load_settings()
     host_ok, host_detail = host_data_root(s)
     browser = (s.creative_opencode_web_public_url or "").strip() or None
+    bpol = browser_policy_dict(s)
     return {
         "browser_opencode_url": browser,
+        "browser_integration": bpol["integration"],
+        "browser_setup_steps": bpol["setup_steps"],
+        "opencode_agent_id": bpol["agent_id"],
         "internal_api_url": (s.creative_opencode_api_url or "").strip() or None,
         "auth_mode": "HTTP Basic" if (s.creative_opencode_auth or "basic") == "basic" else s.creative_opencode_auth,
         "workspace_configured": host_ok,

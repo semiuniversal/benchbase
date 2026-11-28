@@ -14,12 +14,13 @@ from benchbase import config
 from benchbase.config import load_settings
 from benchbase.creative.challenge_catalog import default_challenge_id, get_challenge
 from benchbase.creative.opencode_policy import opencode_env_for_workspace, opencode_policy_dict
+from benchbase.creative.browser_policy import browser_policy_dict
+from benchbase.creative.opencode_workspace_config import materialize_workspace_opencode
 from benchbase.creative.playwright_policy import playwright_env_for_workspace, playwright_policy_dict
 from benchbase.creative.snapshots import snapshot_initial
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENCODE_TEMPLATE = REPO_ROOT / "corpus" / "creative" / "opencode" / "volcano-agent.jsonc"
-OPENCODE_SKILLS = REPO_ROOT / "corpus" / "creative" / "opencode" / "skills"
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
@@ -75,12 +76,7 @@ def provision_attempt_workspace(
     for rel in ("project", "logs", "build", "evidence", "media", "session"):
         (root / rel).mkdir(parents=True, exist_ok=True)
 
-    if OPENCODE_TEMPLATE.is_file():
-        shutil.copy2(OPENCODE_TEMPLATE, root / "opencode.jsonc")
-
-    if OPENCODE_SKILLS.is_dir():
-        dest_skills = root / ".opencode" / "skills"
-        shutil.copytree(OPENCODE_SKILLS, dest_skills, dirs_exist_ok=True)
+    materialize_workspace_opencode(root, load_settings())
 
     ch = get_challenge(cid)
     prompt_text = ""
@@ -102,8 +98,9 @@ def provision_attempt_workspace(
         "created_at": datetime.now(UTC).isoformat(),
         "opencode_template": str(OPENCODE_TEMPLATE.name),
     }
+    browser = browser_policy_dict()
     pw_policy = playwright_policy_dict()
-    pw_payload = {**pw_policy, "env_for_worker": playwright_env_for_workspace()}
+    pw_payload = {**pw_policy, "browser_integration": browser, "env_for_worker": playwright_env_for_workspace()}
     (root / "evidence" / "playwright-policy.json").write_text(
         json.dumps(pw_payload, indent=2), encoding="utf-8"
     )

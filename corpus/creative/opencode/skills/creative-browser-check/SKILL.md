@@ -9,7 +9,13 @@ metadata:
 
 Supplement to **interactive-html-lab** when you want a explicit checklist (volcano density sliders, FPS labels, etc.). **interactive-html-lab** already triggers browser-use for interactive specs; load this skill for step-by-step verification.
 
-**Preferred:** **browser-use** CLI + **revenant-browser-use** on Revenant. Legacy: OpenCode `browser_*` or Playwright MCP only if configured.
+**Pick one path** (see workspace `evidence/opencode-agent-manifest.json` → `browser_integration`):
+
+| Mode | Skills / tools |
+|------|----------------|
+| `opencode_extension` (default) | **opencode-chrome-extension**, browse MCP + Chrome extension |
+| `playwright_headless` | **browser-use**, **revenant-browser-use** |
+| `kasm_playwright` | **kasm-playwright**, Playwright MCP → Kasm CDP |
 
 ## Workflow
 

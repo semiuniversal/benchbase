@@ -26,6 +26,11 @@ def test_provision_layout(monkeypatch, tmp_path: Path):
     assert manifest["model_name"] == "test-seat"
     assert (root / "opencode.jsonc").is_file()
     assert (root / ".opencode" / "skills" / "interactive-html-lab" / "SKILL.md").is_file()
+    assert (root / ".opencode" / "skills" / "opencode-chrome-extension" / "SKILL.md").is_file()
+    assert (root / "AGENTS.md").is_file()
+    oc_manifest = json.loads((root / "evidence" / "opencode-agent-manifest.json").read_text(encoding="utf-8"))
+    assert oc_manifest["default_agent"] == "creative-builder"
+    assert oc_manifest["browser_integration"] == "opencode_extension"
     assert (root / "project" / "BRIEF.md").is_file()
     assert (root / "project" / "prompt.md").is_file()
     assert (root / "evidence" / "snapshot_initial").is_dir()

@@ -1,11 +1,12 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "default_agent": "creative-builder",
   "skills": ["./.opencode/skills"],
   "agents": {
     "creative-builder": {
-      "description": "Generic interactive HTML / canvas / SPA attempts from BRIEF or user prompt.",
+      "description": "Creative Laboratory — interactive HTML / canvas / SPA from prompt.md in BenchBase workspaces.",
       "mode": "primary",
-      "system": "Follow interactive-html-lab, revenant-browser-use, and browser-use. Read BRIEF.md or PROMPT.md when present. Validate interactive UIs in browser-use before finishing. Do not read secrets outside the workspace.",
+      "system": "You are creative-builder for BenchBase Creative Lab. Read project/AGENTS.md and project/prompt.md. Follow interactive-html-lab. Use the browser path in evidence/opencode-agent-manifest.json (extension, headless browser-use, or Kasm Playwright MCP). Build under project/.",
       "permissions": [
         { "action": "skill", "resource": "*", "effect": "allow" },
         { "action": "read", "resource": "**", "effect": "allow" },

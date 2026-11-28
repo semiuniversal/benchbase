@@ -32,5 +32,9 @@ creative_opencode_auth: basic
 # creative_opencode_service_json: /home/you/.config/opencode/service.json
 creative_opencode_provider_id: llmanifold
 creative_opencode_kickoff_message: Read prompt.md and build it.
+creative_browser_integration: opencode_extension
+creative_opencode_agent_id: creative-builder
+# creative_kasm_cdp_endpoint: http://192.168.x.x:9223
+# creative_kasm_mcp_url: http://127.0.0.1:9004/mcp
 # Docker Creative Lab: set BENCHBASE_OPENCODE_* and BENCHBASE_HOST_DATA in docker/.env
 # (not here). See docker/README.md.

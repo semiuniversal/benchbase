@@ -1,15 +1,15 @@
 ---
 name: revenant-browser-use
 description: >-
-  Headless browser validation on Revenant via browser-use CLI (browser-harness).
-  Use for smoke tests, clicks, and screenshots. Do not use Kasm or local headed Chrome here.
+  Local headless validation on the OpenCode host via browser-use CLI.
+  Use when BenchBase creative_browser_integration is playwright_headless.
 metadata:
   opencode/autoinvoke: false
 ---
 
 # Revenant browser-use
 
-ZooCode on this machine used **kasm-playwright** (remote Chrome). OpenCode on Revenant uses **browser-use** locally with a wrapped Chromium.
+When Settings use **playwright_headless**, OpenCode on the GPU host uses **browser-use** with wrapped Chromium. For **kasm_playwright**, use skill **kasm-playwright** instead — do not mix paths in one attempt.
 
 | Item | Value |
 |------|--------|
@@ -20,7 +20,7 @@ ZooCode on this machine used **kasm-playwright** (remote Chrome). OpenCode on Re
 
 ## Rules
 
-- Do not start Playwright MCP, Kasm, or `@mirsella/browser-mcp` on this host unless the user explicitly overrides.
+- Do not start Kasm Playwright MCP or headed Chrome in this mode — that is a separate BenchBase integration option.
 - Do not bind dev servers to `0.0.0.0`; use `127.0.0.1`.
 - Prefer DOM / AX interactions; use screenshots when layout, canvas, or color matter (vision model helps inspect `media/preview.png` in chat).
 

@@ -46,6 +46,11 @@ _DEFAULTS: dict[str, Any] = {
     "creative_opencode_observe_sse": False,
     "creative_workspace_host_root": None,
     "creative_opencode_web_public_url": None,
+    "creative_browser_integration": "opencode_extension",
+    "creative_opencode_agent_id": "creative-builder",
+    "creative_kasm_cdp_endpoint": None,
+    "creative_kasm_mcp_url": "http://127.0.0.1:9004/mcp",
+    "creative_kasm_ui_url": None,
     "agentic_omp_enabled": False,
     "upstream_adapters_enabled": False,
     "diagnostic_analytical_route": None,
@@ -142,6 +147,26 @@ class Settings(BaseModel):
     creative_opencode_web_public_url: str | None = Field(
         default=None,
         description="Browser/Tailscale OpenCode UI base (never the container bridge API URL)",
+    )
+    creative_browser_integration: str = Field(
+        default="opencode_extension",
+        description="Agent browser path: opencode_extension | playwright_headless | kasm_playwright",
+    )
+    creative_opencode_agent_id: str = Field(
+        default="creative-builder",
+        description="OpenCode agent id for session.create and workspace opencode.jsonc",
+    )
+    creative_kasm_cdp_endpoint: str | None = Field(
+        default=None,
+        description="Kasm Chrome CDP base (e.g. http://192.168.x.x:9223) when kasm_playwright",
+    )
+    creative_kasm_mcp_url: str | None = Field(
+        default="http://127.0.0.1:9004/mcp",
+        description="Loopback Playwright MCP URL for Kasm mode",
+    )
+    creative_kasm_ui_url: str | None = Field(
+        default=None,
+        description="Kasm desktop URL for operator (documentation / skill template)",
     )
     agentic_omp_enabled: bool = False
     upstream_adapters_enabled: bool = False

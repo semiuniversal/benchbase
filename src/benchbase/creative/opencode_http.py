@@ -120,10 +120,12 @@ def session_create(
 ) -> dict[str, Any]:
     settings = load_settings()
     provider = provider_id or settings.creative_opencode_provider_id or "llmanifold"
-    body = {
+    agent_id = (settings.creative_opencode_agent_id or "creative-builder").strip()
+    body: dict[str, Any] = {
         "location": {"directory": workspace_directory},
         "model": {"providerID": provider, "id": model_id},
         "archived": True,
+        "agent": agent_id,
     }
     if _auth_mode() == "cli":
         return _cli_api("session.create", "-d", json.dumps(body))

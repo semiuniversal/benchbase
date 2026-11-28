@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Group,
+  List,
   Select,
   Stack,
   Text,
@@ -20,6 +21,24 @@ import { api, type AppSettings } from "../../api/client";
 import { CreativeOpenCodeSetup } from "./CreativeOpenCodeSetup";
 import { CreativePlaywrightSetup } from "./CreativePlaywrightSetup";
 import { CreativeStackScan } from "./CreativeStackScan";
+
+const BROWSER_SETUP: Record<string, string[]> = {
+  opencode_extension: [
+    "Install the OpenCode browser extension (OpenCode UI → Settings → Browser / Extension).",
+    "Open the Creative session URL on the same machine as Chrome.",
+    "Connect the extension; agents use browse MCP on the OpenCode host.",
+  ],
+  playwright_headless: [
+    "Configure Playwright or browser-use on the OpenCode host (Advanced wizard below).",
+    "Set Agent browser to headless mode above; save Settings.",
+    "Agents use revenant-browser-use in each workspace.",
+  ],
+  kasm_playwright: [
+    "Start kasm-playwright-mcp on the OpenCode host (systemd user service).",
+    "Add streamable-http MCP in ~/.config/opencode/opencode.jsonc.",
+    "Fill Kasm CDP / MCP URLs in Advanced; save Settings.",
+  ],
+};
 
 const STEP_LABELS: Record<string, string> = {
   http_api: "OpenCode API reachable",
@@ -90,6 +109,32 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
           }
         />
         <TextInput label="Authentication" readOnly value={configQuery.data?.auth_mode ?? "HTTP Basic"} />
+        <Select
+          label="Agent browser for scored attempts"
+          description="Interactive challenges expect validation on this path. Reviewer iframe preview is separate."
+          value={form.creative_browser_integration ?? "opencode_extension"}
+          onChange={(v) => setForm({ ...form, creative_browser_integration: v ?? "opencode_extension" })}
+          data={[
+            { value: "opencode_extension", label: "OpenCode Chrome extension (default)" },
+            { value: "playwright_headless", label: "Headless Playwright / browser-use on OpenCode host" },
+            { value: "kasm_playwright", label: "Kasm Chrome + Playwright MCP (CDP)" },
+          ]}
+        />
+        <Alert variant="light" title="Browser setup">
+          <List size="sm" spacing={4}>
+            {(BROWSER_SETUP[form.creative_browser_integration ?? "opencode_extension"] ?? []).map(
+              (step, i) => (
+                <List.Item key={i}>{step}</List.Item>
+              ),
+            )}
+          </List>
+        </Alert>
+        <TextInput
+          label="OpenCode agent id"
+          description="session.create and workspace opencode.jsonc default_agent"
+          value={form.creative_opencode_agent_id ?? "creative-builder"}
+          onChange={(e) => setForm({ ...form, creative_opencode_agent_id: e.currentTarget.value })}
+        />
         <TextInput
           label="Workspace directory"
           readOnly
@@ -157,11 +202,33 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
           <Accordion.Panel>
             <Stack gap="sm">
               <Text size="xs" c="dimmed">
-                Optional Playwright, host scans, and operator overrides. Not required for mock or iframe
-                preview in your browser.
+                Playwright install paths, Kasm endpoints, host scans, and operator overrides.
               </Text>
+              {(form.creative_browser_integration ?? "opencode_extension") === "kasm_playwright" ? (
+                <Stack gap="xs">
+                  <TextInput
+                    label="Kasm CDP endpoint"
+                    placeholder="http://192.168.x.x:9223"
+                    value={form.creative_kasm_cdp_endpoint ?? ""}
+                    onChange={(e) =>
+                      setForm({ ...form, creative_kasm_cdp_endpoint: e.currentTarget.value || null })
+                    }
+                  />
+                  <TextInput
+                    label="Playwright MCP URL (loopback)"
+                    value={form.creative_kasm_mcp_url ?? "http://127.0.0.1:9004/mcp"}
+                    onChange={(e) => setForm({ ...form, creative_kasm_mcp_url: e.currentTarget.value || null })}
+                  />
+                  <TextInput
+                    label="Kasm desktop URL (operator)"
+                    placeholder="https://192.168.x.x:6901"
+                    value={form.creative_kasm_ui_url ?? ""}
+                    onChange={(e) => setForm({ ...form, creative_kasm_ui_url: e.currentTarget.value || null })}
+                  />
+                </Stack>
+              ) : null}
               <Select
-                label="Agent browser (Playwright)"
+                label="Playwright install (headless mode only)"
                 value={form.creative_playwright_mode ?? "off"}
                 onChange={(v) => setForm({ ...form, creative_playwright_mode: v ?? "off" })}
                 data={[

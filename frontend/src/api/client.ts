@@ -196,6 +196,11 @@ export interface AppSettings {
   creative_opencode_kickoff_message?: string;
   creative_opencode_observe_sse?: boolean;
   creative_workspace_host_root?: string | null;
+  creative_browser_integration?: string;
+  creative_opencode_agent_id?: string;
+  creative_kasm_cdp_endpoint?: string | null;
+  creative_kasm_mcp_url?: string | null;
+  creative_kasm_ui_url?: string | null;
 }
 
 export interface CreativePlaywrightCheckResult {
@@ -881,6 +886,9 @@ export const api = {
         workspace_configured: boolean;
         workspace_summary: string;
         credentials_mounted: boolean;
+        browser_integration?: string;
+        browser_setup_steps?: string[];
+        opencode_agent_id?: string;
       }>("/settings/creative-lab-config"),
   },
 };

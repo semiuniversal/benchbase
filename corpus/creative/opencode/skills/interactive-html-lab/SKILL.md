@@ -25,7 +25,10 @@ Any creative attempt: no challenge-specific skill required. Start when the user 
 
 When the spec is interactive (canvas, sliders, controls, animation, “app”, SPA):
 
-1. Without being asked, validate with **browser-use** / **browser-harness** (`browser-use` CLI, skill `browser-use`): pipe Python to test the built or served page.
+1. Without being asked, validate using the browser path from workspace `AGENTS.md` / `evidence/opencode-agent-manifest.json`:
+   - **opencode_extension:** Chrome extension + browse MCP
+   - **playwright_headless:** **browser-use** CLI (skill `browser-use`)
+   - **kasm_playwright:** Playwright MCP → Kasm Chrome (skill `kasm-playwright`)
 2. Smoke-test the behaviors the brief claims (labels, controls, visible motion, FPS/count if stated).
 3. Write `media/preview.png` (create `media/` if missing) and short notes in `logs/browser-check.txt` on failure.
 4. Skip browser tools for pure static copy-only pages unless the brief asks for screenshots.
