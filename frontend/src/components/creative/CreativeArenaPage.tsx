@@ -91,9 +91,14 @@ type AttemptDetail = {
     kickoff_error?: string;
     opencode_deep_link?: string;
     opencode_web_base?: string;
+    workspace_host_path?: string;
+    workspace_dir_name?: string;
+    challenge_id?: string;
+    opencode_session_subpath?: string;
     finalized_outcome?: string;
   };
   opencode_deep_link?: string | null;
+  workspace_host_path?: string | null;
   rubric_scores?: Record<string, number>;
 };
 
@@ -895,6 +900,26 @@ export function CreativeArenaPage() {
               </Group>
               {runInProgress && attemptDetail.data.telemetry?.harness === "opencode" ? (
                 <Stack gap="sm" mt="xs">
+                  {(attemptDetail.data.workspace_host_path ||
+                    attemptDetail.data.telemetry?.workspace_host_path) && (
+                    <Text size="xs" c="dimmed" ff="monospace" style={{ wordBreak: "break-all" }}>
+                      Host workspace:{" "}
+                      {attemptDetail.data.workspace_host_path ||
+                        attemptDetail.data.telemetry?.workspace_host_path}
+                      {attemptDetail.data.telemetry?.workspace_dir_name
+                        ? ` (${attemptDetail.data.telemetry.workspace_dir_name})`
+                        : ""}
+                    </Text>
+                  )}
+                  <Text size="sm" c="dimmed">
+                    Provisioned on disk: <code>project/prompt.md</code>, OpenCode config, and skills. OpenCode{" "}
+                    <strong>Projects</strong> are git roots (e.g. html-lab) — attempts under the benchbase repo show as{" "}
+                    <strong>sessions</strong> on that project, with subpath{" "}
+                    {attemptDetail.data.telemetry?.opencode_session_subpath
+                      ? attemptDetail.data.telemetry.opencode_session_subpath
+                      : "in the session list"}
+                    , not as a new Project row.
+                  </Text>
                   <Text size="sm" c="dimmed">
                     Kickoff only creates the OpenCode session and sends the prompt over HttpApi — usually under a
                     second. BenchBase does <strong>not</strong> open OpenCode in a browser or wait for the agent. Open

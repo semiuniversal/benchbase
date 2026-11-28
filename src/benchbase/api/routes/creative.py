@@ -208,10 +208,19 @@ def _opencode_session_link(telem: dict) -> str | None:
 def _detail_attempt(attempt: CreativeAttempt) -> dict:
     telem = _parse_telemetry(attempt.telemetry_json)
     sc = _scorecard_for_attempt(attempt)
+    host_path = telem.get("workspace_host_path")
+    if not host_path and attempt.workspace_path:
+        from benchbase.creative.paths import host_visible_workspace_path
+
+        try:
+            host_path = host_visible_workspace_path(Path(attempt.workspace_path))
+        except OSError:
+            host_path = None
     return {
         "attempt_uuid": attempt.attempt_uuid,
         "status": attempt.status,
         "workspace_path": attempt.workspace_path,
+        "workspace_host_path": host_path,
         "telemetry": telem,
         "scorecard": sc,
         "preview_ready": sc.get("preview_ready", False),
@@ -403,7 +412,15 @@ async def start_attempt(
         harness=body.harness,
         dir_name=dir_name,
     )
-    telem: dict = {"harness": body.harness, "model_name": body.model_name}
+    from benchbase.creative.paths import host_visible_workspace_path
+
+    telem: dict = {
+        "harness": body.harness,
+        "model_name": body.model_name,
+        "challenge_id": challenge_id,
+        "workspace_dir_name": dir_name,
+        "workspace_host_path": host_visible_workspace_path(root),
+    }
     status = "provisioned" if body.harness == "opencode" else "pending"
 
     if body.harness == "opencode":

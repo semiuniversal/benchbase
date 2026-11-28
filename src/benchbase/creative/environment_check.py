@@ -76,6 +76,20 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
             ws_detail,
         )
     )
+    vault_hint = None
+    if ws_ok:
+        from benchbase.creative.paths import creative_vault_opencode_visibility_hint
+
+        vault_hint = creative_vault_opencode_visibility_hint(s)
+    if vault_hint:
+        steps.append(
+            _step(
+                "opencode_project_visibility",
+                "OpenCode Projects list",
+                "warn",
+                vault_hint,
+            )
+        )
 
     svc_ok, svc_detail = service_json_ready(s)
     steps.append(

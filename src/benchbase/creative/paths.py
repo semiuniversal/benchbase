@@ -94,6 +94,30 @@ def host_visible_workspace_path(container_root: Path, settings: Settings | None 
     return str(container_root.resolve())
 
 
+def creative_vault_opencode_visibility_hint(settings: Settings | None = None) -> str | None:
+    """
+    OpenCode's web **Projects** list is keyed by VCS/canonical roots, not every session cwd.
+    Workspaces under an existing git repo roll up to that repo's project (sessions + subpath).
+    """
+    host = creative_workspaces_host_root(settings)
+    if not host:
+        return None
+    start = Path(host).expanduser()
+    if not start.exists():
+        start = start.parent
+    for parent in [start, *start.parents]:
+        if (parent / ".git").is_dir():
+            return (
+                f"Lab storage sits under git root {parent}. OpenCode lists that as one project; "
+                "BenchBase attempts appear as sessions (with subpath), not new Project rows like "
+                "standalone html-lab folders. For per-vault projects in OpenCode, bind "
+                "BENCHBASE_CREATIVE_HOST outside the benchbase repo (e.g. ~/html-lab/benchbase-creative)."
+            )
+        if parent == parent.parent:
+            break
+    return None
+
+
 def creative_workspace_ready(settings: Settings | None = None) -> tuple[bool, str]:
     """Container can write workspaces; host mapping exists for OpenCode."""
     s = settings or load_settings()

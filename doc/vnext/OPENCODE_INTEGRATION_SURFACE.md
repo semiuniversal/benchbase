@@ -92,6 +92,16 @@ curl -fsS "http://127.0.0.1:49374/auth/connect/<code>"   # → {"token":"..."}
 - Poll: `experimental.session.wait` and/or SSE `session.execution.*`, then `session.message.list`.
 - Request body: **`{"text":"..."}`** (not `parts[]`).
 
+### Attempt folders vs OpenCode “Projects” (web UI)
+
+| Concept | What BenchBase does | What OpenCode shows |
+|---------|---------------------|---------------------|
+| **Attempt workspace** | Writes `{host}/{challenge_id}/{timestamp}-{model}/` with `project/prompt.md`, `opencode.jsonc`, skills, `manifest.json` | `session.create` `location.directory` = that host path |
+| **OpenCode Project** (sidebar) | BenchBase does **not** call a separate project-register API | One row per **VCS/canonical root** (e.g. `~/html-lab/my-challenge`) |
+| **OpenCode Session** | HttpApi kickoff + optional browser deep link | Session title (e.g. “Building from prompt.md”) + **subpath** under the parent project |
+
+If the lab vault lives **inside the benchbase git tree** (`docker/data/creative/…`), OpenCode attaches sessions to the **benchbase** project — they appear in that project’s session history, not as new Project entries like manually opened `html-lab/*` folders. For a dedicated Project row, bind `BENCHBASE_CREATIVE_HOST` to a path **outside** the benchbase repo (see `doc/vnext/CREATIVE_BROWSER_INTEGRATION.md`).
+
 ### Session create contract
 
 ```json

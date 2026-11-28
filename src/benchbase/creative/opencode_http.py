@@ -199,6 +199,12 @@ def assisted_kickoff(
     if not session_id:
         raise OpenCodeHttpError(f"session.create missing id: {created!r}")
     session_prompt(session_id, text)
+    session_meta: dict[str, Any] = {}
+    try:
+        got = session_get(str(session_id))
+        session_meta = got.get("data") if isinstance(got.get("data"), dict) else got
+    except Exception:
+        session_meta = {}
     wait_result: dict[str, Any] = {}
     wait_status = "skipped"
     if wait_timeout and wait_timeout > 0:
@@ -230,4 +236,7 @@ def assisted_kickoff(
         "kickoff_wait_status": wait_status,
         "provider_id": provider_id or settings.creative_opencode_provider_id or "llmanifold",
         "model_id": model_id,
+        "opencode_session_title": session_meta.get("title"),
+        "opencode_session_subpath": session_meta.get("subpath"),
+        "opencode_project_id": session_meta.get("projectID"),
     }
