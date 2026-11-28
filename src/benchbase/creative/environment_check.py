@@ -130,12 +130,38 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
     )
 
     public = (s.creative_opencode_web_public_url or "").strip()
+    browser_url_detail = public or "Set BENCHBASE_OPENCODE_WEB_PUBLIC_URL in compose for session links"
+    browser_url_status = "pass" if public else "warn"
+    if public and api_ok:
+        try:
+            from benchbase.creative.opencode_http import get_info
+            from benchbase.creative.opencode_urls import pick_server_connection_url
+
+            info = get_info(probe=True)
+            data = info.get("data") if isinstance(info.get("data"), dict) else info
+            urls = (
+                [str(u) for u in data.get("urls", [])]
+                if isinstance(data, dict) and isinstance(data.get("urls"), list)
+                else []
+            )
+            conn = pick_server_connection_url(info_urls=urls, browser_base=public)
+            if conn and _norm_public := public.rstrip("/"):
+                if conn != _norm_public:
+                    browser_url_detail = f"{_norm_public} (SPA route key: {conn})"
+                elif conn not in urls:
+                    browser_url_status = "warn"
+                    browser_url_detail = (
+                        f"{_norm_public} not in OpenCode /api/info urls; deep links may fail"
+                    )
+        except Exception as exc:
+            browser_url_status = "warn"
+            browser_url_detail = f"{public} ({str(exc)[:120]})"
     steps.append(
         _step(
             "browser_opencode_url",
             "Browser OpenCode URL (Tailscale)",
-            "pass" if public else "warn",
-            public or "Set BENCHBASE_OPENCODE_WEB_PUBLIC_URL in compose for session links",
+            browser_url_status,
+            browser_url_detail,
         )
     )
 

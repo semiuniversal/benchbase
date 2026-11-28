@@ -998,10 +998,11 @@ export function CreativeArenaPage() {
           (attemptDetail.data?.telemetry?.harness === "opencode" || harness === "opencode") ? (
             <Alert color="blue" title="Watch live in OpenCode" mb="md">
               <Text size="sm" mb="sm">
-                The agent runs in <strong>OpenCode</strong> on the lab host, not inside BenchBase. Use the
-                Tailscale OpenCode URL below — if you can reach the fleet over Tailscale, you are on the
-                network; identity is whatever your org uses there (e.g. Google), not a BenchBase username.
-                BenchBase kickoff uses a server-side API credential you never see in the browser.
+                The agent runs in <strong>OpenCode</strong> on the lab host, not inside BenchBase. Open the
+                session link over Tailscale. The browser may prompt for OpenCode HttpApi login (
+                <strong>opencode</strong> and the lab&apos;s service password from your admin) — that is
+                not a BenchBase password. BenchBase never sends that password to your laptop; only the
+                container uses it for kickoff.
               </Text>
               {bootstrap.data?.opencode?.session_id ||
               attemptDetail.data?.telemetry?.opencode_session_id ? (

@@ -554,7 +554,11 @@ async def creative_lab_config():
             if (s.creative_opencode_auth or "basic") == "basic"
             else (s.creative_opencode_auth or "HttpApi")
         ),
-        "operator_browser_access": "Tailscale; org identity (e.g. Google) — no BenchBase operator password",
+        "operator_browser_access": (
+            "Tailscale to reach OpenCode on the lab host. The OpenCode web UI uses HttpApi Basic "
+            "auth (username opencode; password from the host service.json — ask your lab admin). "
+            "That is separate from BenchBase login and from Tailscale/Google sign-in."
+        ),
         "workspace_configured": ws_ok and data_ok,
         "workspace_folder": normalize_workspace_folder(s.creative_workspace_folder or ""),
         "workspace_label": browse.get("selected_label"),

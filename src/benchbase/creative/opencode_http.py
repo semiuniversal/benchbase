@@ -208,21 +208,22 @@ def assisted_kickoff(
         except Exception as exc:
             wait_status = "timeout"
             wait_result = {"status": "timeout", "detail": str(exc)[:200]}
-    from benchbase.creative.opencode_urls import pick_browser_opencode_base, session_browser_href
+    from benchbase.creative.opencode_urls import resolve_opencode_session_link
 
     info_urls = None
     data = info.get("data") if isinstance(info.get("data"), dict) else info
     if isinstance(data, dict) and isinstance(data.get("urls"), list):
         info_urls = [str(u) for u in data["urls"]]
-    browser_base = pick_browser_opencode_base(settings=settings, info_urls=info_urls)
-    deep = (
-        session_browser_href(session_id, browser_base=browser_base)
-        if browser_base and session_id
-        else None
+    deep, browser_base, server_conn = resolve_opencode_session_link(
+        str(session_id),
+        settings=settings,
+        info_urls=info_urls,
     )
     return {
         "opencode_session_id": session_id,
         "opencode_web_base": browser_base,
+        "opencode_server_connection_url": server_conn,
+        "opencode_info_urls": info_urls,
         "opencode_deep_link": deep,
         "kickoff_text": text,
         "wait_result": wait_result,

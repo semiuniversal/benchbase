@@ -183,6 +183,28 @@ def _summarize_attempt(row: CreativeAttempt, challenge_id: str | None = None) ->
     }
 
 
+def _opencode_session_link(telem: dict) -> str | None:
+    sid = telem.get("opencode_session_id")
+    if not sid:
+        return telem.get("opencode_deep_link")
+    from benchbase.creative.opencode_urls import resolve_opencode_session_link
+
+    info_urls = telem.get("opencode_info_urls")
+    urls = [str(u) for u in info_urls] if isinstance(info_urls, list) else None
+    if not urls:
+        try:
+            from benchbase.creative.opencode_http import get_info
+
+            info = get_info(probe=True)
+            data = info.get("data") if isinstance(info.get("data"), dict) else info
+            if isinstance(data, dict) and isinstance(data.get("urls"), list):
+                urls = [str(u) for u in data["urls"]]
+        except Exception:
+            urls = None
+    href, _, _ = resolve_opencode_session_link(str(sid), info_urls=urls)
+    return href or telem.get("opencode_deep_link")
+
+
 def _detail_attempt(attempt: CreativeAttempt) -> dict:
     telem = _parse_telemetry(attempt.telemetry_json)
     sc = _scorecard_for_attempt(attempt)
@@ -199,7 +221,7 @@ def _detail_attempt(attempt: CreativeAttempt) -> dict:
         "opencode_version": sc.get("opencode_version"),
         "deployment_revision_id": attempt.deployment_revision_id,
         "challenge_revision_id": attempt.challenge_revision_id,
-        "opencode_deep_link": telem.get("opencode_deep_link"),
+        "opencode_deep_link": _opencode_session_link(telem),
         "rubric_scores": telem.get("rubric_scores"),
     }
 

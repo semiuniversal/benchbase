@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from benchbase.config import Settings, load_settings
 
 _PRIVATE_HOSTS = frozenset({"localhost", "host.docker.internal"})
+_TAILNET_V4 = ipaddress.ip_network("100.64.0.0/10")
 
 
 def _host_is_internal(host: str) -> bool:
@@ -26,6 +27,15 @@ def _host_is_internal(host: str) -> bool:
     if re.match(r"^(br-|docker|veth)", h):
         return True
     return False
+
+
+def _norm_url(url: str) -> str:
+    return (url or "").strip().rstrip("/")
+
+
+def _url_port(url: str) -> int:
+    p = urlparse(url)
+    return p.port if p.port is not None else (443 if p.scheme == "https" else 80)
 
 
 def pick_browser_opencode_base(
@@ -47,6 +57,71 @@ def pick_browser_opencode_base(
     return None
 
 
+def pick_server_connection_url(
+    *,
+    info_urls: list[str] | None,
+    browser_base: str | None,
+) -> str | None:
+    """
+    ServerConnection route key must match a URL OpenCode advertises in GET /api/info.
+
+    Operators may open the web UI via MagicDNS (revenant.foo.ts.net) while /api/info lists
+    the Tailscale IPv4 (100.x.x.x) instead of the hostname — mismatched keys crash the SPA.
+    """
+    urls = [_norm_url(u) for u in (info_urls or []) if u and u.strip()]
+    origin = _norm_url(browser_base) if browser_base else ""
+    if not urls:
+        return origin or None
+    if origin and origin in urls:
+        return origin
+    if not origin:
+        return _best_reachable_url(urls)
+
+    op = urlparse(origin)
+    port = _url_port(origin)
+    same_port = [u for u in urls if _url_port(u) == port]
+    if not same_port:
+        same_port = urls
+
+    host = (op.hostname or "").lower()
+    if host:
+        for u in same_port:
+            if (urlparse(u).hostname or "").lower() == host:
+                return u
+
+    if host.endswith(".ts.net"):
+        for u in same_port:
+            try:
+                addr = ipaddress.ip_address(urlparse(u).hostname or "")
+            except ValueError:
+                continue
+            if addr in _TAILNET_V4:
+                return u
+
+    return _best_reachable_url(same_port) or _best_reachable_url(urls) or origin
+
+
+def _best_reachable_url(urls: list[str]) -> str | None:
+    """Prefer site LAN over docker bridge gateways."""
+    for u in urls:
+        h = urlparse(u).hostname or ""
+        if h.startswith("192.168.") and not h.endswith(".0.1"):
+            return u
+    for u in urls:
+        h = urlparse(u).hostname or ""
+        try:
+            addr = ipaddress.ip_address(h)
+        except ValueError:
+            continue
+        if addr in _TAILNET_V4:
+            return u
+    for u in urls:
+        h = urlparse(u).hostname or ""
+        if h == "127.0.0.1":
+            return u
+    return urls[0] if urls else None
+
+
 def internal_api_base(settings: Settings | None = None) -> str:
     s = settings or load_settings()
     return (s.creative_opencode_api_url or "http://host.docker.internal:49374").rstrip("/")
@@ -57,14 +132,44 @@ def encode_opencode_server_route_key(server_url: str) -> str:
     return base64.b64encode(server_url.strip().encode("utf-8")).decode("ascii")
 
 
-def session_browser_href(session_id: str, *, browser_base: str) -> str:
+def session_browser_href(
+    session_id: str,
+    *,
+    browser_base: str,
+    server_connection_url: str | None = None,
+) -> str:
     """
     Deep link for OpenCode ≥2.x web app (not legacy `/session/{id}`).
-    See packages/app/src/utils/session-route.ts in upstream OpenCode.
+
+    ``browser_base`` is where the operator loads the SPA; ``server_connection_url`` is the
+    registered OpenCode server key (usually from /api/info urls).
     """
     sid = (session_id or "").strip()
-    base = (browser_base or "").strip().rstrip("/")
+    base = _norm_url(browser_base)
     if not sid or not base:
-        return base or ""
-    key = encode_opencode_server_route_key(base)
+        return base
+    conn = _norm_url(server_connection_url) if server_connection_url else base
+    key = encode_opencode_server_route_key(conn)
     return f"{base}/server/{key}/session/{sid}"
+
+
+def resolve_opencode_session_link(
+    session_id: str,
+    *,
+    settings: Settings | None = None,
+    info_urls: list[str] | None = None,
+) -> tuple[str | None, str | None, str | None]:
+    """Return (deep_link, browser_base, server_connection_url)."""
+    s = settings or load_settings()
+    browser_base = pick_browser_opencode_base(settings=s, info_urls=info_urls)
+    if not browser_base or not session_id:
+        return None, browser_base, None
+    conn = pick_server_connection_url(info_urls=info_urls, browser_base=browser_base)
+    if not conn:
+        return None, browser_base, None
+    href = session_browser_href(
+        session_id,
+        browser_base=browser_base,
+        server_connection_url=conn,
+    )
+    return href, browser_base, conn

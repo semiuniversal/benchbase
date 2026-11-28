@@ -22,13 +22,35 @@ def build_bootstrap_bundle(
     project = workspace_path / "project"
     telem = telemetry or {}
     session_id = telem.get("opencode_session_id")
-    from benchbase.creative.opencode_urls import pick_browser_opencode_base, session_browser_href
+    from benchbase.creative.opencode_urls import resolve_opencode_session_link
 
+    info_urls = telem.get("opencode_info_urls")
+    if session_id and not isinstance(info_urls, list):
+        info_urls = None
+        try:
+            from benchbase.creative.opencode_http import get_info
+
+            info = get_info(probe=True)
+            data = info.get("data") if isinstance(info.get("data"), dict) else info
+            if isinstance(data, dict) and isinstance(data.get("urls"), list):
+                info_urls = [str(u) for u in data["urls"]]
+        except Exception:
+            info_urls = None
     deep = telem.get("opencode_deep_link")
-    if session_id and not deep:
-        browser_base = telem.get("opencode_web_base") or pick_browser_opencode_base(settings=settings)
-        if browser_base:
-            deep = session_browser_href(session_id, browser_base=str(browser_base))
+    browser_base = telem.get("opencode_web_base")
+    server_conn = telem.get("opencode_server_connection_url")
+    if session_id:
+        fresh, bb, conn = resolve_opencode_session_link(
+            str(session_id),
+            settings=settings,
+            info_urls=[str(u) for u in info_urls] if info_urls else None,
+        )
+        if fresh:
+            deep = fresh
+        if bb:
+            browser_base = bb
+        if conn:
+            server_conn = conn
     preview_urls = {
         "iframe": f"/api/creative/attempts/{attempt_uuid}/preview/window",
         "static_index": f"/api/creative/attempts/{attempt_uuid}/preview/",
