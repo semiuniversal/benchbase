@@ -147,8 +147,10 @@ export function CreativeArenaPage() {
   const [newChallengePrompt, setNewChallengePrompt] = useState("");
   const [rubricDraft, setRubricDraft] = useState<Record<string, number>>({});
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [opencodeWatchUrl, setOpencodeWatchUrl] = useState<string | null>(null);
   const [clearAllOpen, { open: openClearAll, close: closeClearAll }] = useDisclosure(false);
   const logEndRef = useRef<HTMLDivElement>(null);
+  const opencodeWindowRef = useRef<Window | null>(null);
   const queryClient = useQueryClient();
 
   const setPage = useCallback(
@@ -218,6 +220,34 @@ export function CreativeArenaPage() {
   }, [opencodeQualified]);
   const scoredReady = Boolean(envCheck.data?.creative_scored_ready);
   const browserIntegration = envCheck.data?.browser_integration ?? "opencode_extension";
+
+  const primeOpencodeWatchWindow = useCallback(() => {
+    if (!opencodeQualified) return;
+    const existing = opencodeWindowRef.current;
+    if (existing && !existing.closed) {
+      existing.focus();
+      return;
+    }
+    const w = window.open("about:blank", "benchbase-opencode-watch");
+    if (!w) return;
+    w.document.title = "OpenCode";
+    w.document.body.innerHTML =
+      '<p style="font-family:system-ui,sans-serif;padding:1.5rem">Creating OpenCode session…</p>';
+    opencodeWindowRef.current = w;
+  }, [opencodeQualified]);
+
+  const openOpencodeSession = useCallback((sessionLink: string) => {
+    setOpencodeWatchUrl(sessionLink);
+    const w = opencodeWindowRef.current;
+    if (w && !w.closed) {
+      w.location.replace(sessionLink);
+      w.focus();
+    } else {
+      window.open(sessionLink, "benchbase-opencode-watch", "noopener,noreferrer");
+    }
+    opencodeWindowRef.current = null;
+  }, []);
+
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
   const modelMaps = useMemo(() => buildModelMaps(models.data ?? []), [models.data]);
   const runningModels = useMemo(
@@ -377,11 +407,19 @@ export function CreativeArenaPage() {
     onSuccess: (data: {
       attempt_uuid: string;
       status?: string;
-      telemetry?: { kickoff_error?: string };
+      bootstrap?: BootstrapBundle;
+      telemetry?: { kickoff_error?: string; opencode_deep_link?: string };
     }) => {
+      const sessionLink =
+        data.bootstrap?.opencode?.session_link ||
+        data.telemetry?.opencode_deep_link ||
+        null;
+      if (data.bootstrap) {
+        queryClient.setQueryData(["creative-bootstrap", data.attempt_uuid], data.bootstrap);
+      }
+      const kickErr = data.telemetry?.kickoff_error;
       openAttempt(data.attempt_uuid, "preview");
       void queryClient.invalidateQueries({ queryKey: ["creative-bootstrap", data.attempt_uuid] });
-      const kickErr = data.telemetry?.kickoff_error;
       if (data.status === "failed" || kickErr) {
         notifications.show({
           title: "Kickoff failed",
@@ -389,8 +427,26 @@ export function CreativeArenaPage() {
           color: "red",
           autoClose: 15000,
         });
+        if (opencodeWindowRef.current && !opencodeWindowRef.current.closed) {
+          opencodeWindowRef.current.close();
+        }
+        opencodeWindowRef.current = null;
         return;
       }
+      if (sessionLink && harness === "opencode") {
+        openOpencodeSession(sessionLink);
+        notifications.show({
+          title: "OpenCode opened",
+          message: "Watch the agent in the OpenCode tab. Preview here fills in when files exist.",
+          color: "green",
+          autoClose: 8000,
+        });
+        return;
+      }
+      if (opencodeWindowRef.current && !opencodeWindowRef.current.closed) {
+        opencodeWindowRef.current.close();
+      }
+      opencodeWindowRef.current = null;
       notifications.show({
         title: harness === "opencode" ? "OpenCode kickoff" : "Attempt started",
         message: data.attempt_uuid,
@@ -398,6 +454,10 @@ export function CreativeArenaPage() {
       });
     },
     onError: (err: Error) => {
+      if (opencodeWindowRef.current && !opencodeWindowRef.current.closed) {
+        opencodeWindowRef.current.close();
+      }
+      opencodeWindowRef.current = null;
       notifications.show({ title: "Start failed", message: err.message, color: "red" });
     },
   });
@@ -519,6 +579,11 @@ export function CreativeArenaPage() {
   const windowUrl = previewUrls.data?.window_url ?? null;
   const canPreview = Boolean(attemptDetail.data?.preview_ready && appUrl);
   const sc = attemptDetail.data?.scorecard ?? {};
+  const watchUrl =
+    opencodeWatchUrl ||
+    bootstrap.data?.opencode?.session_link ||
+    attemptDetail.data?.opencode_deep_link ||
+    null;
 
   return (
     <Stack p="md" gap="md">
@@ -703,9 +768,18 @@ export function CreativeArenaPage() {
             <Button
               disabled={!modelName || (harness === "opencode" && !opencodeQualified)}
               loading={startAttempt.isPending}
-              onClick={() => modelName && startAttempt.mutate(modelName)}
+              onClick={() => {
+                if (harness === "opencode" && opencodeQualified) {
+                  primeOpencodeWatchWindow();
+                }
+                if (modelName) startAttempt.mutate(modelName);
+              }}
             >
-              {harness === "opencode" ? "Start + kickoff" : "Start attempt (mock)"}
+              {startAttempt.isPending && harness === "opencode"
+                ? "Creating OpenCode session…"
+                : harness === "opencode"
+                  ? "Start + kickoff"
+                  : "Start attempt (mock)"}
             </Button>
             {attemptUuid ? (
               <Button
@@ -778,6 +852,39 @@ export function CreativeArenaPage() {
               </Group>
             ) : null}
           </Group>
+
+          {attemptUuid &&
+          watchUrl &&
+          (attemptDetail.data?.telemetry?.harness === "opencode" || harness === "opencode") ? (
+            <Alert color="blue" title="Watch live in OpenCode" mb="md">
+              <Text size="sm" mb="sm">
+                The agent runs on the OpenCode server — not inside BenchBase. Preview here only shows
+                built HTML after the agent writes files; use OpenCode to watch tools, browse, and chat.
+              </Text>
+              <Group>
+                <Button
+                  component="a"
+                  href={watchUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  color="blue"
+                >
+                  Open OpenCode session
+                </Button>
+                <Button variant="light" onClick={() => openOpencodeSession(watchUrl)}>
+                  Re-open session
+                </Button>
+              </Group>
+            </Alert>
+          ) : attemptUuid &&
+            (attemptDetail.data?.telemetry?.harness === "opencode" || harness === "opencode") &&
+            attemptDetail.data &&
+            !watchUrl ? (
+            <Alert color="gray" title="No session link yet" mb="md">
+              Kickoff did not return a browser URL. Check Settings → OpenCode server URL (Tailscale) and
+              try Start again.
+            </Alert>
+          ) : null}
 
           {attemptDetail.data?.status === "failed" &&
           attemptDetail.data.telemetry?.kickoff_error ? (
