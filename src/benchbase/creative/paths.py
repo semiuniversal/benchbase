@@ -45,15 +45,30 @@ def creative_workspaces_container_root() -> Path:
 def creative_workspaces_host_mount_root(settings: Settings | None = None) -> str | None:
     """Host path of the lab vault mount (deployment; not shown to remote operators)."""
     s = settings or load_settings()
+    host_data_raw = os.environ.get("BENCHBASE_HOST_DATA")
+    data_path: Path | None = None
+    default_mount: Path | None = None
+    if host_data_raw and str(host_data_raw).strip():
+        data_path = Path(host_data_raw).expanduser()
+        default_mount = data_path / "creative"
+
     env = os.environ.get("BENCHBASE_CREATIVE_HOST")
     if env and str(env).strip():
         return str(Path(env).expanduser())
+
     raw = s.creative_workspace_host_root
     if raw and str(raw).strip():
-        return str(Path(raw).expanduser())
-    host_data = os.environ.get("BENCHBASE_HOST_DATA")
-    if host_data and str(host_data).strip():
-        return str(Path(host_data).expanduser() / "creative")
+        mount = Path(raw).expanduser()
+        if data_path is not None:
+            try:
+                if mount.resolve() == data_path.resolve():
+                    return str(default_mount)
+            except OSError:
+                pass
+        return str(mount)
+
+    if default_mount is not None:
+        return str(default_mount)
     return None
 
 

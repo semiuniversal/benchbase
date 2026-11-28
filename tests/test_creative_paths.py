@@ -33,6 +33,15 @@ def test_host_root_from_settings(monkeypatch):
     assert creative_workspaces_host_root(s) == "/srv/lab/creative"
 
 
+def test_data_root_host_setting_maps_to_creative_subdir(monkeypatch, tmp_path: Path):
+    monkeypatch.delenv("BENCHBASE_CREATIVE_HOST", raising=False)
+    data = tmp_path / "data"
+    data.mkdir()
+    monkeypatch.setenv("BENCHBASE_HOST_DATA", str(data))
+    s = Settings(creative_workspace_host_root=str(data))
+    assert creative_workspaces_host_root(s) == str(data / "creative")
+
+
 def test_host_root_includes_selected_subfolder(monkeypatch):
     monkeypatch.delenv("BENCHBASE_CREATIVE_HOST", raising=False)
     s = Settings(

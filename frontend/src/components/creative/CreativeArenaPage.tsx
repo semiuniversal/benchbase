@@ -82,7 +82,12 @@ type AttemptDetail = {
   preview_ready?: boolean;
   rating?: number | null;
   notes?: string | null;
-  telemetry?: { harness?: string; opencode_session_id?: string };
+  telemetry?: {
+    harness?: string;
+    opencode_session_id?: string;
+    kickoff_error?: string;
+    opencode_deep_link?: string;
+  };
   opencode_deep_link?: string | null;
   rubric_scores?: Record<string, number>;
 };
@@ -131,7 +136,7 @@ export function CreativeArenaPage() {
   const [fileContent, setFileContent] = useState("");
   const [ratingDraft, setRatingDraft] = useState<number>(0);
   const [notesDraft, setNotesDraft] = useState("");
-  const [harness, setHarness] = useState<"mock" | "opencode">("mock");
+  const [harness, setHarness] = useState<"mock" | "opencode">("opencode");
   const [compareA, setCompareA] = useState<string | null>(null);
   const [challengeModal, setChallengeModal] = useState(false);
   const [newChallengeId, setNewChallengeId] = useState("");
@@ -198,6 +203,12 @@ export function CreativeArenaPage() {
     staleTime: 60_000,
   });
   const opencodeQualified = Boolean(envCheck.data?.opencode_qualified);
+
+  useEffect(() => {
+    if (opencodeQualified) {
+      setHarness("opencode");
+    }
+  }, [opencodeQualified]);
   const scoredReady = Boolean(envCheck.data?.creative_scored_ready);
   const browserIntegration = envCheck.data?.browser_integration ?? "opencode_extension";
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
@@ -356,9 +367,23 @@ export function CreativeArenaPage() {
           challenge_id: challengeId ?? undefined,
         }),
       }),
-    onSuccess: (data) => {
-      openAttempt(data.attempt_uuid, harness === "opencode" ? "preview" : "preview");
+    onSuccess: (data: {
+      attempt_uuid: string;
+      status?: string;
+      telemetry?: { kickoff_error?: string };
+    }) => {
+      openAttempt(data.attempt_uuid, "preview");
       void queryClient.invalidateQueries({ queryKey: ["creative-bootstrap", data.attempt_uuid] });
+      const kickErr = data.telemetry?.kickoff_error;
+      if (data.status === "failed" || kickErr) {
+        notifications.show({
+          title: "Kickoff failed",
+          message: kickErr?.slice(0, 240) ?? "OpenCode could not use the workspace on the host.",
+          color: "red",
+          autoClose: 15000,
+        });
+        return;
+      }
       notifications.show({
         title: harness === "opencode" ? "OpenCode kickoff" : "Attempt started",
         message: data.attempt_uuid,
@@ -579,18 +604,20 @@ export function CreativeArenaPage() {
                 </Group>
               )}
             />
-            <SegmentedControl
-              value={harness}
-              onChange={(v) => setHarness(v as "mock" | "opencode")}
-              data={[
-                { label: "Mock", value: "mock" },
-                {
-                  label: opencodeQualified ? "OpenCode" : "OpenCode (setup)",
-                  value: "opencode",
-                  disabled: !opencodeQualified,
-                },
-              ]}
-            />
+            {opencodeQualified ? (
+              <Badge variant="light" color="blue">
+                OpenCode harness
+              </Badge>
+            ) : (
+              <SegmentedControl
+                value={harness}
+                onChange={(v) => setHarness(v as "mock" | "opencode")}
+                data={[
+                  { label: "Mock (offline)", value: "mock" },
+                  { label: "OpenCode (setup)", value: "opencode", disabled: true },
+                ]}
+              />
+            )}
             <Button
               disabled={!modelName || (harness === "opencode" && !opencodeQualified)}
               loading={startAttempt.isPending}
@@ -611,7 +638,15 @@ export function CreativeArenaPage() {
               </Button>
             ) : null}
             {attemptDetail.data ? (
-              <Badge color={attemptDetail.data.status === "completed" ? "green" : "blue"}>
+              <Badge
+                color={
+                  attemptDetail.data.status === "completed"
+                    ? "green"
+                    : attemptDetail.data.status === "failed"
+                      ? "red"
+                      : "blue"
+                }
+              >
                 {attemptDetail.data.status}
               </Badge>
             ) : null}
@@ -636,7 +671,7 @@ export function CreativeArenaPage() {
                   loading={finalizeAttempt.isPending}
                   onClick={() => finalizeAttempt.mutate("failed")}
                 >
-                  Failed
+                  Mark failed
                 </Button>
                 <Button
                   size="xs"
@@ -649,6 +684,17 @@ export function CreativeArenaPage() {
               </Group>
             ) : null}
           </Group>
+
+          {attemptDetail.data?.status === "failed" &&
+          attemptDetail.data.telemetry?.kickoff_error ? (
+            <Alert color="red" title="Kickoff failed" mb="md">
+              {attemptDetail.data.telemetry.kickoff_error}
+              <Text size="xs" mt="xs" c="dimmed">
+                OpenCode could not open the host workspace path. Retry after deployment path mapping is
+                fixed, or open the session link if a session was still created.
+              </Text>
+            </Alert>
+          ) : null}
 
           {attemptUuid &&
           (attemptDetail.data?.telemetry?.harness === "opencode" || bootstrap.data?.opencode) ? (
