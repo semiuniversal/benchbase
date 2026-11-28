@@ -305,52 +305,28 @@ export function CreativeArenaPage() {
   const openOpencodeSession = useCallback(
     async (sessionLink: string, attemptId?: string | null) => {
       const aid = attemptId ?? attemptUuid;
-      setOpencodeWatchUrl(sessionLink);
-      let connectUrl: string | null = null;
-      let finalSession = sessionLink;
+      let url = sessionLink;
       if (aid) {
         try {
-          const entry = await creativeFetch<{
-            connect_url: string;
-            session_url: string;
-          }>(`/attempts/${aid}/opencode-browser-entry`);
-          connectUrl = entry.connect_url;
-          finalSession = entry.session_url || sessionLink;
-        } catch (err) {
-          notifications.show({
-            title: "Could not open OpenCode (pair)",
-            message: err instanceof Error ? err.message : "Use Re-open session",
-            color: "red",
-          });
-          return;
+          const entry = await creativeFetch<{ session_url: string }>(
+            `/attempts/${aid}/opencode-browser-entry`,
+          );
+          url = entry.session_url || sessionLink;
+        } catch {
+          /* use bootstrap / attempt link */
         }
-      } else if (harness === "opencode" && opencodeQualified) {
-        notifications.show({
-          title: "OpenCode session not ready",
-          message: "Wait for the attempt to load, then click Re-open session.",
-          color: "yellow",
-        });
-        return;
       }
-      const goSession = (target: Window) => {
-        window.setTimeout(() => {
-          if (target.closed) return;
-          navigateOpencodeWatch(target, finalSession);
-        }, 2800);
-      };
-      const first = connectUrl || finalSession;
+      setOpencodeWatchUrl(url);
       const w = opencodeWindowRef.current;
-      if (w && !w.closed && navigateOpencodeWatch(w, first)) {
-        if (connectUrl) goSession(w);
+      if (w && !w.closed && navigateOpencodeWatch(w, url)) {
         return;
       }
-      const opened = window.open(first, OPENCODE_WATCH_TARGET);
+      const opened = window.open(url, OPENCODE_WATCH_TARGET);
       if (opened) {
         opencodeWindowRef.current = opened;
-        if (connectUrl) goSession(opened);
       }
     },
-    [attemptUuid, harness, opencodeQualified],
+    [attemptUuid],
   );
 
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
@@ -1074,9 +1050,9 @@ export function CreativeArenaPage() {
           (attemptDetail.data?.telemetry?.harness === "opencode" || harness === "opencode") ? (
             <Alert color="blue" title="Watch live in OpenCode" mb="md">
               <Text size="sm" mb="sm">
-                The agent runs in <strong>OpenCode</strong> on the lab host, not inside BenchBase. Use the
-                button below over Tailscale — BenchBase issues a short-lived connect link so you do not
-                enter an HttpApi password. HTTP on the tailnet is fine when you have not installed a cert.
+                The agent runs in <strong>OpenCode</strong> on the lab host. Over Tailscale, open the session
+                URL below — same pattern as your isolated pair prototype: the browser owns HttpApi credentials
+                on that origin. BenchBase does not orchestrate connect or login for you.
               </Text>
               {bootstrap.data?.opencode?.session_id ||
               attemptDetail.data?.telemetry?.opencode_session_id ? (

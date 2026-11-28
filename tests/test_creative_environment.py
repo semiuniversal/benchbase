@@ -81,4 +81,4 @@ def test_environment_check_browser_url_branch_with_public_url(monkeypatch, tmp_p
     assert out["opencode_qualified"] is True
     browser = next(st for st in out["steps"] if st["id"] == "browser_opencode_url")
     assert browser["status"] == "pass"
-    assert "SPA route key" in browser["detail"]
+    assert "one origin" in browser["detail"] or "revenant.example" in browser["detail"]

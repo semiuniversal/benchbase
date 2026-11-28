@@ -65,8 +65,9 @@ def pick_server_connection_url(
     """
     ServerConnection route key must match a URL OpenCode advertises in GET /api/info.
 
-    Operators may open the web UI via MagicDNS (revenant.foo.ts.net) while /api/info lists
-    the Tailscale IPv4 (100.x.x.x) instead of the hostname — mismatched keys crash the SPA.
+    Operators may configure MagicDNS (revenant.foo.ts.net) while /api/info lists the Tailscale
+    IPv4 (100.x.x.x). Use :func:`align_operator_opencode_origin` so pair + SPA share one origin
+    (browser HTTP Basic auth is per-origin, not "server login").
     """
     urls = [_norm_url(u) for u in (info_urls or []) if u and u.strip()]
     origin = _norm_url(browser_base) if browser_base else ""
@@ -99,6 +100,38 @@ def pick_server_connection_url(
                 return u
 
     return _best_reachable_url(same_port) or _best_reachable_url(urls) or origin
+
+
+def align_operator_opencode_origin(
+    *,
+    settings: Settings | None = None,
+    info_urls: list[str] | None = None,
+) -> tuple[str | None, str | None]:
+    """
+    Return (browser_base, server_connection_url) using a **single HTTP origin** when the
+    configured public URL is MagicDNS but OpenCode only advertises the tailnet IP.
+
+    Otherwise the SPA loads on ``*.ts.net`` while API calls go to ``100.x`` — the browser has
+    no stored HttpApi Basic credentials on the API origin and shows the native login sheet.
+    """
+    s = settings or load_settings()
+    configured = pick_browser_opencode_base(settings=s, info_urls=info_urls)
+    if not configured:
+        return None, None
+    conn = pick_server_connection_url(info_urls=info_urls, browser_base=configured)
+    if not conn:
+        return configured, configured
+    if _norm_url(configured) == _norm_url(conn):
+        return configured, conn
+    host = (urlparse(configured).hostname or "").lower()
+    conn_host = urlparse(conn).hostname or ""
+    if host.endswith(".ts.net"):
+        try:
+            if ipaddress.ip_address(conn_host) in _TAILNET_V4:
+                return conn, conn
+        except ValueError:
+            pass
+    return configured, conn
 
 
 def _best_reachable_url(urls: list[str]) -> str | None:
@@ -160,11 +193,9 @@ def resolve_opencode_session_link(
     info_urls: list[str] | None = None,
 ) -> tuple[str | None, str | None, str | None]:
     """Return (deep_link, browser_base, server_connection_url)."""
-    s = settings or load_settings()
-    browser_base = pick_browser_opencode_base(settings=s, info_urls=info_urls)
+    browser_base, conn = align_operator_opencode_origin(settings=settings, info_urls=info_urls)
     if not browser_base or not session_id:
         return None, browser_base, None
-    conn = pick_server_connection_url(info_urls=info_urls, browser_base=browser_base)
     if not conn:
         return None, browser_base, None
     href = session_browser_href(

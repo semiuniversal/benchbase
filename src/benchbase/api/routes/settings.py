@@ -555,8 +555,8 @@ async def creative_lab_config():
             else (s.creative_opencode_auth or "HttpApi")
         ),
         "operator_browser_access": (
-            "Reach the lab over Tailscale. BenchBase opens OpenCode with a one-time browser link — "
-            "no HttpApi password for operators."
+            "Tailscale to the OpenCode host. Session links use one HTTP origin; use pair/connect in the "
+            "browser the same way as a standalone prototype (browser-level HttpApi, not BenchBase login)."
         ),
         "workspace_configured": ws_ok and data_ok,
         "workspace_folder": normalize_workspace_folder(s.creative_workspace_folder or ""),

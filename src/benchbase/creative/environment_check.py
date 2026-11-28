@@ -135,7 +135,7 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
     if public and api_ok:
         try:
             from benchbase.creative.opencode_http import get_info
-            from benchbase.creative.opencode_urls import pick_server_connection_url
+            from benchbase.creative.opencode_urls import align_operator_opencode_origin
 
             info = get_info(probe=True)
             data = info.get("data") if isinstance(info.get("data"), dict) else info
@@ -144,12 +144,14 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
                 if isinstance(data, dict) and isinstance(data.get("urls"), list)
                 else []
             )
-            conn = pick_server_connection_url(info_urls=urls, browser_base=public)
+            open_base, route_key = align_operator_opencode_origin(settings=s, info_urls=urls)
             norm_public = public.rstrip("/")
-            if conn and norm_public:
-                if conn != norm_public:
-                    browser_url_detail = f"{norm_public} (SPA route key: {conn})"
-                elif conn not in urls:
+            if open_base and norm_public:
+                if open_base.rstrip("/") != norm_public:
+                    browser_url_detail = (
+                        f"compose {norm_public} → operators open {open_base.rstrip('/')} (one origin)"
+                    )
+                elif route_key and route_key.rstrip("/") not in urls:
                     browser_url_status = "warn"
                     browser_url_detail = (
                         f"{norm_public} not in OpenCode /api/info urls; deep links may fail"

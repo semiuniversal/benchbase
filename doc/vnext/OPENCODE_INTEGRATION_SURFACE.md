@@ -243,7 +243,7 @@ Read-only `session.get` (2026-11-28): agent seat `inkling2-mini-nvfp4-mx8-mastif
 | `session.message.list` | Saved redacted artifact |
 | `session.compact` | Skipped (session too small) |
 | `session.remove` | OK |
-| Web URL | OpenCode 2.x: `{browser_base}/server/{base64(server)}/session/{id}`. **Operators:** Tailscale only; BenchBase `POST /api/pair` → `/auth/connect/{code}` (no HttpApi password in the browser). |
+| Web URL | OpenCode 2.x: one origin for page + route key (`/server/{b64(server)}/session/{id}`). **Operators:** Tailscale; pair/connect in the browser like a standalone prototype (HttpApi Basic is browser-level, not a BenchBase form). |
 
 **Optional tool step:** not exercised (minimal charter).
 
