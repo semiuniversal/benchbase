@@ -189,6 +189,13 @@ export interface AppSettings {
   creative_opencode_executable?: string | null;
   creative_opencode_prefix?: string | null;
   creative_opencode_version_target?: string | null;
+  creative_opencode_api_url?: string | null;
+  creative_opencode_auth?: string;
+  creative_opencode_service_json?: string | null;
+  creative_opencode_provider_id?: string;
+  creative_opencode_kickoff_message?: string;
+  creative_opencode_observe_sse?: boolean;
+  creative_workspace_host_root?: string | null;
 }
 
 export interface CreativePlaywrightCheckResult {

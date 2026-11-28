@@ -9,6 +9,9 @@
 | Document | Purpose |
 |----------|---------|
 | [BenchBase_Implementation_and_Roadmap_Inventory.md](BenchBase_Implementation_and_Roadmap_Inventory.md) | **Full capability inventory & advisory roadmap** (planning reference) |
+| [CREATIVE_LABORATORY_PRODUCT_SPEC.md](CREATIVE_LABORATORY_PRODUCT_SPEC.md) | **Creative Lab** product spec (OpenCode-assisted) |
+| [CREATIVE_LABORATORY_IMPLEMENTATION_PLAN.md](CREATIVE_LABORATORY_IMPLEMENTATION_PLAN.md) | Creative Lab phased acceptance |
+| [OPENCODE_INTEGRATION_SURFACE.md](OPENCODE_INTEGRATION_SURFACE.md) | OpenCode HttpApi research (Revenant) |
 | [ROADMAP.md](ROADMAP.md) | **Horizons & deferred inventory** (not a task plan) |
 | [HANDOFF.md](HANDOFF.md) | **Current implementation state vs spec v1.2** (agent/owner resume) |
 | [CHECKLIST.md](CHECKLIST.md) | Living acceptance gates and progress |
@@ -26,7 +29,7 @@
 | [plans/WP6-evaluator-adapters.md](plans/WP6-evaluator-adapters.md) | Adapter framework |
 | [plans/WP7-creative-execution-foundation.md](plans/WP7-creative-execution-foundation.md) | Worker, OpenCode, mock harness |
 | [plans/WP8-creative-arena-product.md](plans/WP8-creative-arena-product.md) | Volcano challenge, gallery, source view |
-| [plans/CREATIVE_INTERACTIVE_MVP.md](plans/CREATIVE_INTERACTIVE_MVP.md) | **B0:** host OpenCode — provision, preview, interactive handoff |
+| [plans/CREATIVE_INTERACTIVE_MVP.md](plans/CREATIVE_INTERACTIVE_MVP.md) | **Superseded** by Creative Lab plan (HttpApi kickoff); historical B0 notes |
 | [plans/WP9-integration-sharing.md](plans/WP9-integration-sharing.md) | Provider-neutral, export/import |
 
 ## Branch policy

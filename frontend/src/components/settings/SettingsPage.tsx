@@ -438,6 +438,63 @@ export function SettingsPage() {
                       })
                     }
                   />
+                  <TextInput
+                    label="OpenCode HttpApi URL"
+                    description="BenchBase container reaches the host via host.docker.internal (e.g. http://host.docker.internal:49374)."
+                    value={form.creative_opencode_api_url ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        creative_opencode_api_url: e.currentTarget.value || null,
+                      })
+                    }
+                  />
+                  <Select
+                    label="OpenCode HttpApi auth"
+                    description="Use Basic with service.json on the host, or call opencode api … via CLI."
+                    value={form.creative_opencode_auth ?? "basic"}
+                    onChange={(v) => setForm({ ...form, creative_opencode_auth: v ?? "basic" })}
+                    data={[
+                      { value: "basic", label: "HTTP Basic (service.json)" },
+                      { value: "cli", label: "CLI (opencode api)" },
+                    ]}
+                  />
+                  <TextInput
+                    label="service.json path (host)"
+                    description="Not stored in attempt bootstrap. Path on the API/worker host with OpenCode password."
+                    value={form.creative_opencode_service_json ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        creative_opencode_service_json: e.currentTarget.value || null,
+                      })
+                    }
+                  />
+                  <TextInput
+                    label="LLManifold provider id"
+                    value={form.creative_opencode_provider_id ?? "llmanifold"}
+                    onChange={(e) =>
+                      setForm({ ...form, creative_opencode_provider_id: e.currentTarget.value || "llmanifold" })
+                    }
+                  />
+                  <TextInput
+                    label="Assisted kickoff message"
+                    value={form.creative_opencode_kickoff_message ?? "Read prompt.md and build it."}
+                    onChange={(e) =>
+                      setForm({ ...form, creative_opencode_kickoff_message: e.currentTarget.value })
+                    }
+                  />
+                  <TextInput
+                    label="Host data root (bind mount)"
+                    description="Absolute host path to docker/data so OpenCode session.create sees the same workspace."
+                    value={form.creative_workspace_host_root ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        creative_workspace_host_root: e.currentTarget.value || null,
+                      })
+                    }
+                  />
                 </>
               ) : null}
               <CreativeOpenCodeSetup

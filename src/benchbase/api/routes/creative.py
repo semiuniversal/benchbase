@@ -33,7 +33,18 @@ from benchbase.creative.preview_registry import (
 from benchbase.creative.events import replay, stream_events
 from benchbase.creative.scorecard import build_scorecard
 from benchbase.creative.worker import PREVIEW_CSP, validate_workspace_path
-from benchbase.creative.workspace import provision_attempt_workspace
+from benchbase.creative.bootstrap import build_bootstrap_bundle
+from benchbase.creative.challenge_store import load_challenge_rubric, save_custom_challenge
+from benchbase.creative.opencode_http import OpenCodeHttpError, assisted_kickoff
+from benchbase.creative.snapshots import snapshot_final
+from benchbase.creative.evidence_record import record_creative_session_observation
+from benchbase.creative.telemetry_import import import_session_metrics, write_session_manifest
+from benchbase.creative.workspace import (
+    host_visible_workspace_path,
+    provision_attempt_workspace,
+    workspace_dir_name,
+)
+from benchbase.evidence.capture import capture_deployment_revision
 from benchbase.db.models import CreativeAttempt, CreativeChallengeRevision, Model, ModelStatus
 from benchbase.db.session import get_db
 
@@ -161,6 +172,8 @@ def _summarize_attempt(row: CreativeAttempt, challenge_id: str | None = None) ->
         "tokens_total": sc.get("tokens_total"),
         "compactions": sc.get("compactions"),
         "thumbnail_url": _thumbnail_url(row),
+        "deployment_revision_id": row.deployment_revision_id,
+        "opencode_session_id": telem.get("opencode_session_id"),
     }
 
 
@@ -178,6 +191,10 @@ def _detail_attempt(attempt: CreativeAttempt) -> dict:
         "rating": attempt.rating,
         "notes": attempt.notes,
         "opencode_version": sc.get("opencode_version"),
+        "deployment_revision_id": attempt.deployment_revision_id,
+        "challenge_revision_id": attempt.challenge_revision_id,
+        "opencode_deep_link": telem.get("opencode_deep_link"),
+        "rubric_scores": telem.get("rubric_scores"),
     }
 
 
@@ -232,6 +249,67 @@ async def list_challenges():
     ]
 
 
+class CreateChallengeBody(BaseModel):
+    challenge_id: str = Field(..., min_length=1, max_length=64)
+    title: str = Field(..., min_length=1, max_length=200)
+    prompt_text: str = Field(..., min_length=1)
+    summary: str = ""
+    rubric: list[dict] | None = None
+
+
+class UpdateChallengeBody(BaseModel):
+    title: str | None = None
+    prompt_text: str | None = Field(default=None, min_length=1)
+    summary: str | None = None
+    rubric: list[dict] | None = None
+
+
+@router.post("/challenges")
+async def create_challenge(body: CreateChallengeBody):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    try:
+        ch = save_custom_challenge(
+            body.challenge_id,
+            title=body.title,
+            prompt_text=body.prompt_text,
+            summary=body.summary,
+            rubric=body.rubric,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {
+        "id": ch.id,
+        "title": ch.title,
+        "prompt_sha256": ch.prompt_sha256,
+        "customizable": True,
+    }
+
+
+@router.put("/challenges/{challenge_id}")
+async def update_challenge(challenge_id: str, body: UpdateChallengeBody):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    ch = get_challenge(challenge_id)
+    if ch is None or ch.bundled:
+        raise HTTPException(404, "Challenge not found or not customizable")
+    prompt = body.prompt_text or ch.prompt_path.read_text(encoding="utf-8")
+    title = body.title or ch.title
+    summary = body.summary if body.summary is not None else ch.summary
+    rubric = body.rubric if body.rubric is not None else load_challenge_rubric(challenge_id)
+    try:
+        updated = save_custom_challenge(
+            challenge_id,
+            title=title,
+            prompt_text=prompt,
+            summary=summary,
+            rubric=rubric,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"id": updated.id, "prompt_sha256": updated.prompt_sha256}
+
+
 @router.get("/challenges/{challenge_id}")
 async def get_challenge_detail(challenge_id: str):
     if not _creative_enabled():
@@ -247,6 +325,7 @@ async def get_challenge_detail(challenge_id: str):
         "bundled": ch.bundled,
         "customizable": ch.customizable,
         "prompt_excerpt": ch.prompt_path.read_text(encoding="utf-8")[:800],
+        "rubric": load_challenge_rubric(challenge_id),
     }
 
 
@@ -260,9 +339,9 @@ async def start_attempt(
         raise HTTPException(403, "Creative Arena disabled")
     if body.harness not in ("mock", "opencode"):
         raise HTTPException(400, "harness must be mock or opencode")
-    if body.harness == "opencode":
-        from benchbase.creative.opencode_check import run_presence_check
+    from benchbase.creative.opencode_check import run_presence_check
 
+    if body.harness == "opencode":
         oc = run_presence_check(load_settings())
         if not oc.get("qualified"):
             raise HTTPException(
@@ -271,13 +350,9 @@ async def start_attempt(
                 "(use_existing or install_managed) and run the presence check. Mock harness "
                 "remains available.",
             )
-        raise HTTPException(
-            501,
-            "OpenCode live driver not enabled in this build yet; mock harness is available until "
-            "BENCHBASE_OPENCODE_LIVE=1 on the worker after qualification.",
-        )
 
-    await _require_active_model(db, body.model_name)
+    model = await _require_active_model(db, body.model_name)
+    deployment_rev = await capture_deployment_revision(db, model)
     challenge_id = body.challenge_id or default_challenge_id()
     if not challenge_id:
         raise HTTPException(500, "No creative challenges configured")
@@ -285,36 +360,80 @@ async def start_attempt(
         raise HTTPException(400, "Unknown challenge_id")
     rev = await _ensure_challenge_revision(db, challenge_id)
     attempt_id = str(uuid.uuid4())
+    dir_name = workspace_dir_name(attempt_id, body.model_name)
     root = provision_attempt_workspace(
         attempt_id,
         model_name=body.model_name,
         challenge_id=challenge_id,
         harness=body.harness,
+        dir_name=dir_name,
     )
+    telem: dict = {"harness": body.harness, "model_name": body.model_name}
+    status = "provisioned" if body.harness == "opencode" else "pending"
+
+    if body.harness == "opencode":
+        host_dir = host_visible_workspace_path(root)
+        if load_settings().creative_opencode_observe_sse:
+            telem["observe_sse"] = "optional; use scripts/opencode/observe_session.py on the host"
+        try:
+            kickoff = assisted_kickoff(host_dir, model_id=body.model_name)
+            telem.update(kickoff)
+            status = "active"
+        except OpenCodeHttpError as exc:
+            telem["kickoff_error"] = str(exc)
+            status = "failed"
+        except Exception as exc:
+            telem["kickoff_error"] = str(exc)
+            status = "failed"
+
     attempt = CreativeAttempt(
         attempt_uuid=attempt_id,
         challenge_revision_id=rev.id,
-        status="pending",
+        deployment_revision_id=deployment_rev.id,
+        status=status,
         workspace_path=str(root),
-        telemetry_json=json.dumps({"harness": body.harness, "model_name": body.model_name}),
+        telemetry_json=json.dumps(telem),
     )
     db.add(attempt)
     await db.commit()
 
     import os
 
-    defer = os.environ.get("BENCHBASE_CREATIVE_DEFER_EXEC", "").lower() in ("1", "true", "yes")
-    inline = os.environ.get("BENCHBASE_CREATIVE_INLINE_EXEC", "").lower() in ("1", "true", "yes")
-    if not defer:
-        if inline:
-            await execute_mock_attempt(root, attempt_id, body.model_name)
-        else:
-            background_tasks.add_task(execute_mock_attempt, root, attempt_id, body.model_name)
+    if body.harness == "mock":
+        defer = os.environ.get("BENCHBASE_CREATIVE_DEFER_EXEC", "").lower() in ("1", "true", "yes")
+        inline = os.environ.get("BENCHBASE_CREATIVE_INLINE_EXEC", "").lower() in ("1", "true", "yes")
+        if not defer:
+            if inline:
+                await execute_mock_attempt(root, attempt_id, body.model_name)
+            else:
+                background_tasks.add_task(execute_mock_attempt, root, attempt_id, body.model_name)
+        return {
+            "attempt_uuid": attempt_id,
+            "status": status,
+            "harness": body.harness,
+            "queued_for_worker": defer,
+            "bootstrap": build_bootstrap_bundle(
+                attempt_uuid=attempt_id,
+                workspace_path=root,
+                model_name=body.model_name,
+                challenge_id=challenge_id,
+                telemetry=telem,
+            ),
+        }
+
     return {
         "attempt_uuid": attempt_id,
-        "status": "pending",
+        "status": status,
         "harness": body.harness,
-        "queued_for_worker": defer,
+        "deployment_revision_id": deployment_rev.id,
+        "telemetry": telem,
+        "bootstrap": build_bootstrap_bundle(
+            attempt_uuid=attempt_id,
+            workspace_path=root,
+            model_name=body.model_name,
+            challenge_id=challenge_id,
+            telemetry=telem,
+        ),
     }
 
 
@@ -324,10 +443,101 @@ async def create_mock_attempt(body: MockAttemptBody, db: AsyncSession = Depends(
     return await start_attempt(StartAttemptBody(model_name=body.model_name, harness="mock"), db)
 
 
+@router.get("/attempts/{attempt_uuid}/bootstrap")
+async def get_bootstrap(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    attempt = await _get_attempt(db, attempt_uuid)
+    telem = _parse_telemetry(attempt.telemetry_json)
+    ch_row = await db.get(CreativeChallengeRevision, attempt.challenge_revision_id)
+    ch_id = ch_row.challenge_id if ch_row else ""
+    return build_bootstrap_bundle(
+        attempt_uuid=attempt_uuid,
+        workspace_path=Path(attempt.workspace_path),
+        model_name=str(telem.get("model_name") or ""),
+        challenge_id=ch_id,
+        telemetry=telem,
+    )
+
+
+class FinalizeAttemptBody(BaseModel):
+    outcome: str = Field(..., description="succeeded | failed | abandoned")
+    import_metrics: bool = True
+
+
+@router.post("/attempts/{attempt_uuid}/finalize")
+async def finalize_attempt(
+    attempt_uuid: str,
+    body: FinalizeAttemptBody,
+    db: AsyncSession = Depends(get_db),
+):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    outcome = body.outcome.strip().lower()
+    if outcome not in ("succeeded", "failed", "abandoned"):
+        raise HTTPException(400, "outcome must be succeeded, failed, or abandoned")
+    attempt = await _get_attempt(db, attempt_uuid)
+    if attempt.status in ("succeeded", "failed", "abandoned", "cancelled", "completed"):
+        if outcome == "abandoned" and attempt.status == "cancelled":
+            attempt.status = "abandoned"
+        else:
+            raise HTTPException(400, "Attempt already terminal")
+    root = Path(attempt.workspace_path)
+    snapshot_final(root)
+    telem = _parse_telemetry(attempt.telemetry_json)
+    session_id = telem.get("opencode_session_id")
+    manifest_path: Path | None = None
+    if body.import_metrics and session_id:
+        metrics = import_session_metrics(str(session_id))
+        telem["session_metrics"] = metrics
+        manifest_path = write_session_manifest(root, metrics)
+        await record_creative_session_observation(
+            db,
+            attempt_uuid=attempt_uuid,
+            deployment_revision_id=attempt.deployment_revision_id,
+            metrics=metrics,
+            workspace_manifest=manifest_path,
+        )
+    telem["finalized_outcome"] = outcome
+    attempt.telemetry_json = json.dumps(telem)
+    if outcome == "succeeded":
+        attempt.status = "completed"
+    else:
+        attempt.status = outcome
+    await db.commit()
+    sc = build_scorecard(root, status=attempt.status, harness=telem.get("harness", "mock"))
+    telem["scorecard"] = sc
+    attempt.telemetry_json = json.dumps(telem)
+    await db.commit()
+    return {"attempt_uuid": attempt_uuid, "status": attempt.status, "scorecard": sc}
+
+
+@router.get("/attempts/compare")
+async def compare_attempts(
+    a: str,
+    b: str,
+    db: AsyncSession = Depends(get_db),
+):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    row_a = await _get_attempt(db, a)
+    row_b = await _get_attempt(db, b)
+    if row_a.challenge_revision_id != row_b.challenge_revision_id:
+        raise HTTPException(400, "Attempts must share the same challenge revision")
+    return {
+        "a": _detail_attempt(row_a),
+        "b": _detail_attempt(row_b),
+        "challenge_revision_id": row_a.challenge_revision_id,
+    }
+
+
 @router.get("/attempts")
 async def list_attempts(
     limit: int = 40,
     challenge_id: str | None = None,
+    status: str | None = None,
+    deployment_revision_id: int | None = None,
+    model_name: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     if not _creative_enabled():
@@ -344,8 +554,20 @@ async def list_attempts(
     )
     if challenge_id:
         stmt = stmt.where(CreativeChallengeRevision.challenge_id == challenge_id)
+    if status:
+        stmt = stmt.where(CreativeAttempt.status == status)
+    if deployment_revision_id is not None:
+        stmt = stmt.where(CreativeAttempt.deployment_revision_id == deployment_revision_id)
     pairs = (await db.execute(stmt)).all()
-    return [_summarize_attempt(row, ch_id) for row, ch_id in pairs]
+    rows_out = []
+    for row, ch_id in pairs:
+        summary = _summarize_attempt(row, ch_id)
+        if model_name:
+            telem = _parse_telemetry(row.telemetry_json)
+            if telem.get("model_name") != model_name:
+                continue
+        rows_out.append(summary)
+    return rows_out
 
 
 @router.get("/attempts/{attempt_uuid}")
@@ -536,6 +758,7 @@ async def preview_index(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
 class RateAttemptBody(BaseModel):
     rating: int | None = Field(default=None, ge=1, le=5)
     notes: str | None = Field(default=None, max_length=4000)
+    rubric_scores: dict[str, int | float] | None = None
 
 
 @router.patch("/attempts/{attempt_uuid}/rating")
@@ -545,11 +768,22 @@ async def rate_attempt(
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
-    attempt.rating = body.rating
+    if body.rating is not None:
+        attempt.rating = body.rating
     if body.notes is not None:
         attempt.notes = body.notes
+    if body.rubric_scores is not None:
+        telem = _parse_telemetry(attempt.telemetry_json)
+        telem["rubric_scores"] = body.rubric_scores
+        attempt.telemetry_json = json.dumps(telem)
     await db.commit()
-    return {"attempt_uuid": attempt_uuid, "rating": attempt.rating, "notes": attempt.notes}
+    telem = _parse_telemetry(attempt.telemetry_json)
+    return {
+        "attempt_uuid": attempt_uuid,
+        "rating": attempt.rating,
+        "notes": attempt.notes,
+        "rubric_scores": telem.get("rubric_scores"),
+    }
 
 
 @router.get("/attempts/{attempt_uuid}/preview/{asset_path:path}")

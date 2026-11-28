@@ -357,6 +357,20 @@ def run_presence_check(settings: Settings | None = None) -> dict[str, Any]:
         )
         qualified = template_ok and cli_ok and version_ok
 
+    from benchbase.creative.opencode_http import check_api_reachable
+
+    api_ok, api_detail = check_api_reachable()
+    steps.append(
+        _step(
+            "http_api",
+            "OpenCode HttpApi",
+            "pass" if api_ok else "warn",
+            api_detail,
+        )
+    )
+    if mode != "off" and not api_ok:
+        qualified = False
+
     return {
         "mode": mode,
         "qualified": qualified,

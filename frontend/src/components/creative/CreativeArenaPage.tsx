@@ -15,8 +15,11 @@ import {
   Stack,
   Tabs,
   Text,
+  TextInput,
   Textarea,
   Title,
+  Modal,
+  Anchor,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -58,13 +61,30 @@ type GalleryRow = {
   thumbnail_url?: string | null;
 };
 
+type BootstrapBundle = {
+  schema?: string;
+  kickoff_message?: string;
+  workspace_root_host_hint?: string;
+  opencode?: {
+    session_id?: string;
+    deep_link?: string;
+    api_url?: string;
+    provider_id?: string;
+  };
+  preview?: { iframe?: string; static_index?: string };
+};
+
 type AttemptDetail = {
   attempt_uuid: string;
   status: string;
+  model_name?: string | null;
   scorecard?: Record<string, unknown>;
   preview_ready?: boolean;
   rating?: number | null;
   notes?: string | null;
+  telemetry?: { harness?: string; opencode_session_id?: string };
+  opencode_deep_link?: string | null;
+  rubric_scores?: Record<string, number>;
 };
 
 type DetailTab = "preview" | "source" | "transcript" | "rating";
@@ -111,6 +131,13 @@ export function CreativeArenaPage() {
   const [fileContent, setFileContent] = useState("");
   const [ratingDraft, setRatingDraft] = useState<number>(0);
   const [notesDraft, setNotesDraft] = useState("");
+  const [harness, setHarness] = useState<"mock" | "opencode">("mock");
+  const [compareA, setCompareA] = useState<string | null>(null);
+  const [challengeModal, setChallengeModal] = useState(false);
+  const [newChallengeId, setNewChallengeId] = useState("");
+  const [newChallengeTitle, setNewChallengeTitle] = useState("");
+  const [newChallengePrompt, setNewChallengePrompt] = useState("");
+  const [rubricDraft, setRubricDraft] = useState<Record<string, number>>({});
   const logEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
@@ -164,6 +191,13 @@ export function CreativeArenaPage() {
   }, [challengeId, challenges.data]);
 
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
+  const opencodeCheck = useQuery({
+    queryKey: ["creative-opencode-check"],
+    queryFn: () => api.settings.creativeOpencodeCheck(),
+    enabled: Boolean(settings.data?.creative_arena_enabled),
+    staleTime: 60_000,
+  });
+  const opencodeQualified = Boolean(opencodeCheck.data?.qualified);
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
   const playwrightOff =
     settings.data?.creative_arena_enabled &&
@@ -199,15 +233,42 @@ export function CreativeArenaPage() {
     queryKey: ["creative-attempt", attemptUuid],
     queryFn: () => creativeFetch<AttemptDetail>(`/attempts/${attemptUuid}`),
     enabled: Boolean(attemptUuid),
-    refetchInterval: (q) =>
-      q.state.data?.status === "completed" || q.state.data?.status === "failed" ? false : 2000,
+    refetchInterval: (q) => {
+      const st = q.state.data?.status;
+      if (!st) return 2000;
+      return ["completed", "failed", "cancelled", "abandoned", "succeeded"].includes(st)
+        ? false
+        : 2000;
+    },
+  });
+
+  const challengeDetail = useQuery({
+    queryKey: ["creative-challenge-detail", challengeId],
+    queryFn: () => creativeFetch<{ prompt_excerpt?: string; rubric?: Array<{ id: string; label: string }> }>(
+      `/challenges/${challengeId}`,
+    ),
+    enabled: Boolean(challengeId),
+  });
+
+  const bootstrap = useQuery({
+    queryKey: ["creative-bootstrap", attemptUuid],
+    queryFn: () => creativeFetch<BootstrapBundle>(`/attempts/${attemptUuid}/bootstrap`),
+    enabled: Boolean(attemptUuid),
   });
 
   useEffect(() => {
     const r = attemptDetail.data?.rating;
     if (r != null) setRatingDraft(r);
     if (attemptDetail.data?.notes != null) setNotesDraft(attemptDetail.data.notes ?? "");
-  }, [attemptDetail.data?.rating, attemptDetail.data?.notes, attemptUuid]);
+    const rub = attemptDetail.data?.rubric_scores;
+    if (rub) setRubricDraft(rub as Record<string, number>);
+  }, [attemptDetail.data?.rating, attemptDetail.data?.notes, attemptDetail.data?.rubric_scores, attemptUuid]);
+
+  useEffect(() => {
+    if ((settings.data?.creative_opencode_mode ?? "off") !== "off" && opencodeQualified) {
+      setHarness("opencode");
+    }
+  }, [settings.data?.creative_opencode_mode, opencodeQualified]);
 
   const fileList = useQuery({
     queryKey: ["creative-files", attemptUuid],
@@ -265,19 +326,45 @@ export function CreativeArenaPage() {
     enabled: Boolean(attemptUuid) && detailTab === "transcript",
   });
 
+  const createChallenge = useMutation({
+    mutationFn: () =>
+      creativeFetch("/challenges", {
+        method: "POST",
+        body: JSON.stringify({
+          challenge_id: newChallengeId.trim(),
+          title: newChallengeTitle.trim() || newChallengeId.trim(),
+          prompt_text: newChallengePrompt,
+        }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["creative-challenges"] });
+      setChallengeModal(false);
+      setChallengeId(newChallengeId.trim());
+      notifications.show({ title: "Challenge saved", message: newChallengeId, color: "green" });
+    },
+    onError: (err: Error) => {
+      notifications.show({ title: "Challenge failed", message: err.message, color: "red" });
+    },
+  });
+
   const startAttempt = useMutation({
     mutationFn: (seat: string) =>
-      creativeFetch<{ attempt_uuid: string }>("/attempts/start", {
+      creativeFetch<{ attempt_uuid: string; bootstrap?: BootstrapBundle }>("/attempts/start", {
         method: "POST",
         body: JSON.stringify({
           model_name: seat,
-          harness: "mock",
+          harness,
           challenge_id: challengeId ?? undefined,
         }),
       }),
     onSuccess: (data) => {
-      openAttempt(data.attempt_uuid, "preview");
-      notifications.show({ title: "Attempt started", message: data.attempt_uuid, color: "blue" });
+      openAttempt(data.attempt_uuid, harness === "opencode" ? "preview" : "preview");
+      void queryClient.invalidateQueries({ queryKey: ["creative-bootstrap", data.attempt_uuid] });
+      notifications.show({
+        title: harness === "opencode" ? "OpenCode kickoff" : "Attempt started",
+        message: data.attempt_uuid,
+        color: "blue",
+      });
     },
     onError: (err: Error) => {
       notifications.show({ title: "Start failed", message: err.message, color: "red" });
@@ -292,6 +379,31 @@ export function CreativeArenaPage() {
     },
   });
 
+  const finalizeAttempt = useMutation({
+    mutationFn: (outcome: "succeeded" | "failed" | "abandoned") =>
+      creativeFetch(`/attempts/${attemptUuid}/finalize`, {
+        method: "POST",
+        body: JSON.stringify({ outcome, import_metrics: true }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["creative-attempt", attemptUuid] });
+      void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
+      notifications.show({ title: "Finalized", message: "Outcome recorded", color: "green" });
+    },
+    onError: (err: Error) => {
+      notifications.show({ title: "Finalize failed", message: err.message, color: "red" });
+    },
+  });
+
+  const compareQuery = useQuery({
+    queryKey: ["creative-compare", compareA, attemptUuid],
+    queryFn: () =>
+      creativeFetch<{ a: AttemptDetail; b: AttemptDetail }>(
+        `/attempts/compare?a=${encodeURIComponent(compareA!)}&b=${encodeURIComponent(attemptUuid!)}`,
+      ),
+    enabled: Boolean(compareA && attemptUuid && compareA !== attemptUuid),
+  });
+
   const saveRating = useMutation({
     mutationFn: () =>
       creativeFetch(`/attempts/${attemptUuid}/rating`, {
@@ -299,6 +411,7 @@ export function CreativeArenaPage() {
         body: JSON.stringify({
           rating: ratingDraft > 0 ? ratingDraft : null,
           notes: notesDraft || null,
+          rubric_scores: Object.keys(rubricDraft).length ? rubricDraft : undefined,
         }),
       }),
     onSuccess: () => {
@@ -340,9 +453,8 @@ export function CreativeArenaPage() {
     <Stack p="md" gap="md">
       <Title order={3}>Creative Arena</Title>
       <Text size="sm" c="dimmed">
-        Run models against creative challenges: pick a brief, review interactive previews in the
-        iframe, and rate results. The challenge library is expandable—custom prompts and management
-        UI are on the roadmap. Live OpenCode attempts follow the same flow once qualified.
+        Run models against creative challenges: pick a brief, assisted OpenCode kickoff when qualified,
+        preview static artifacts, declare outcome, and rate with optional rubric criteria.
       </Text>
       {playwrightOff ? (
         <Alert color="yellow" title="Agent browser integration off">
@@ -367,10 +479,42 @@ export function CreativeArenaPage() {
               Each challenge is an immutable prompt revision. Bundled examples ship with BenchBase;
               you will soon be able to add your own from here or Settings.
             </Text>
-            <Button variant="light" disabled title="Challenge editor coming in a future release">
-              Add challenge (soon)
+            <Button variant="light" onClick={() => setChallengeModal(true)}>
+              Add challenge
             </Button>
           </Group>
+          <Modal
+            opened={challengeModal}
+            onClose={() => setChallengeModal(false)}
+            title="New custom challenge"
+          >
+            <Stack gap="sm">
+              <TextInput
+                label="Challenge id"
+                placeholder="my-widget-v1"
+                value={newChallengeId}
+                onChange={(e) => setNewChallengeId(e.currentTarget.value)}
+              />
+              <TextInput
+                label="Title"
+                value={newChallengeTitle}
+                onChange={(e) => setNewChallengeTitle(e.currentTarget.value)}
+              />
+              <Textarea
+                label="Prompt"
+                minRows={6}
+                value={newChallengePrompt}
+                onChange={(e) => setNewChallengePrompt(e.currentTarget.value)}
+              />
+              <Button
+                loading={createChallenge.isPending}
+                disabled={!newChallengeId.trim() || !newChallengePrompt.trim()}
+                onClick={() => createChallenge.mutate()}
+              >
+                Save
+              </Button>
+            </Stack>
+          </Modal>
           <SimpleGrid cols={{ base: 1, sm: 2 }} mb="md">
             {(challenges.data ?? []).map((c) => (
               <Card
@@ -434,16 +578,28 @@ export function CreativeArenaPage() {
                 </Group>
               )}
             />
+            <SegmentedControl
+              value={harness}
+              onChange={(v) => setHarness(v as "mock" | "opencode")}
+              data={[
+                { label: "Mock", value: "mock" },
+                {
+                  label: opencodeQualified ? "OpenCode" : "OpenCode (setup)",
+                  value: "opencode",
+                  disabled: !opencodeQualified,
+                },
+              ]}
+            />
             <Button
-              disabled={!modelName}
+              disabled={!modelName || (harness === "opencode" && !opencodeQualified)}
               loading={startAttempt.isPending}
               onClick={() => modelName && startAttempt.mutate(modelName)}
             >
-              Start attempt (mock)
+              {harness === "opencode" ? "Start + kickoff" : "Start attempt (mock)"}
             </Button>
             {attemptUuid &&
             attemptDetail.data &&
-            !["completed", "failed", "cancelled"].includes(attemptDetail.data.status) ? (
+            !["completed", "failed", "cancelled", "abandoned"].includes(attemptDetail.data.status) ? (
               <Button
                 variant="light"
                 color="red"
@@ -458,7 +614,82 @@ export function CreativeArenaPage() {
                 {attemptDetail.data.status}
               </Badge>
             ) : null}
+            {attemptUuid &&
+            attemptDetail.data?.telemetry?.harness === "opencode" &&
+            !["completed", "failed", "cancelled", "abandoned"].includes(
+              attemptDetail.data.status,
+            ) ? (
+              <Group gap="xs">
+                <Button
+                  size="xs"
+                  color="green"
+                  loading={finalizeAttempt.isPending}
+                  onClick={() => finalizeAttempt.mutate("succeeded")}
+                >
+                  Succeeded
+                </Button>
+                <Button
+                  size="xs"
+                  color="red"
+                  variant="light"
+                  loading={finalizeAttempt.isPending}
+                  onClick={() => finalizeAttempt.mutate("failed")}
+                >
+                  Failed
+                </Button>
+                <Button
+                  size="xs"
+                  variant="subtle"
+                  loading={finalizeAttempt.isPending}
+                  onClick={() => finalizeAttempt.mutate("abandoned")}
+                >
+                  Abandoned
+                </Button>
+              </Group>
+            ) : null}
           </Group>
+
+          {attemptUuid &&
+          (attemptDetail.data?.telemetry?.harness === "opencode" || bootstrap.data?.opencode) ? (
+            <Card withBorder padding="sm" mb="md">
+              <Title order={5} mb="xs">
+                OpenCode handoff
+              </Title>
+              <Text size="xs" c="dimmed" mb="xs">
+                Continue in native OpenCode; bootstrap JSON omits secrets.
+              </Text>
+              <Group gap="md" wrap="wrap">
+                {bootstrap.data?.opencode?.deep_link || attemptDetail.data?.opencode_deep_link ? (
+                  <Anchor
+                    href={
+                      bootstrap.data?.opencode?.deep_link ||
+                      attemptDetail.data?.opencode_deep_link ||
+                      "#"
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open session
+                  </Anchor>
+                ) : null}
+                <Text size="xs" ff="monospace">
+                  Host workspace: {bootstrap.data?.workspace_root_host_hint ?? "—"}
+                </Text>
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(
+                      JSON.stringify(bootstrap.data ?? {}, null, 2),
+                    );
+                    notifications.show({ title: "Copied", message: "Bootstrap JSON", color: "blue" });
+                  }}
+                >
+                  Copy bootstrap
+                </Button>
+              </Group>
+            </Card>
+          ) : null}
 
           {attemptUuid ? (
             <>
@@ -564,6 +795,18 @@ export function CreativeArenaPage() {
                 <Stack gap="sm" maw={480}>
                   <Text size="sm">Subjective quality (optional 1–5)</Text>
                   <Rating value={ratingDraft} onChange={setRatingDraft} />
+                  {(challengeDetail.data?.rubric ?? []).map((c) => (
+                    <Group key={c.id} gap="xs">
+                      <Text size="sm" w={120}>
+                        {c.label}
+                      </Text>
+                      <Rating
+                        count={5}
+                        value={rubricDraft[c.id] ?? 0}
+                        onChange={(v) => setRubricDraft((prev) => ({ ...prev, [c.id]: v }))}
+                      />
+                    </Group>
+                  ))}
                   <Textarea
                     label="Notes"
                     value={notesDraft}
@@ -582,6 +825,18 @@ export function CreativeArenaPage() {
         </Tabs.Panel>
 
         <Tabs.Panel value="gallery" pt="md">
+          {compareA && attemptUuid && compareQuery.data ? (
+            <Alert color="blue" mb="md" title="Compare (same challenge revision)">
+              <Text size="sm">
+                {compareQuery.data.a.model_name ?? "A"} vs {compareQuery.data.b.model_name ?? "B"}
+              </Text>
+              <Group mt="xs">
+                <Button size="xs" variant="subtle" onClick={() => setCompareA(null)}>
+                  Clear compare
+                </Button>
+              </Group>
+            </Alert>
+          ) : null}
           <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
             {(gallery.data ?? []).map((row) => (
               <Card key={row.attempt_uuid} withBorder padding="md">
@@ -608,9 +863,25 @@ export function CreativeArenaPage() {
                   {formatMetric(row.duration_s, "s")} · {row.one_shot_outcome ?? "unknown"}
                   {row.rating ? ` · ★${row.rating}` : " · unrated"}
                 </Text>
-                <Button size="xs" variant="light" mt="md" onClick={() => openAttempt(row.attempt_uuid)}>
-                  Open
-                </Button>
+                <Group mt="md" gap="xs">
+                  <Button size="xs" variant="light" onClick={() => openAttempt(row.attempt_uuid)}>
+                    Open
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    onClick={() => {
+                      setCompareA(row.attempt_uuid);
+                      notifications.show({
+                        title: "Compare A selected",
+                        message: "Open another attempt from Gallery or Run",
+                        color: "blue",
+                      });
+                    }}
+                  >
+                    Compare A
+                  </Button>
+                </Group>
               </Card>
             ))}
           </SimpleGrid>

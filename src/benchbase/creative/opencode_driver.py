@@ -24,6 +24,14 @@ async def run_attempt(*, workspace: str, prompt: str, endpoint_url: str) -> dict
             "endpoint_url": endpoint_url,
             **out,
         }
-    raise NotImplementedError(
-        "Set BENCHBASE_OPENCODE_LIVE=1 only after worker compose pin is verified"
-    )
+    from benchbase.creative.workspace import host_visible_workspace_path
+    from benchbase.creative.opencode_http import assisted_kickoff
+
+    host_dir = host_visible_workspace_path(root)
+    kick = assisted_kickoff(host_dir, model_id=os.environ.get("BENCHBASE_OPENCODE_MODEL", "default"))
+    return {
+        "harness": "opencode",
+        "opencode_version": recommended_version_for_display(),
+        "endpoint_url": endpoint_url,
+        **kick,
+    }

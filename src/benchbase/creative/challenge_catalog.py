@@ -11,7 +11,10 @@ from benchbase import config
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BUNDLED_ROOT = REPO_ROOT / "corpus" / "creative"
-CUSTOM_ROOT = config.DATA_DIR / "creative" / "challenges"
+
+
+def custom_challenge_root() -> Path:
+    return config.DATA_DIR / "creative" / "challenges"
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,8 +75,9 @@ def discover_challenges() -> list[CreativeChallenge]:
             row = _challenge_from_dir(child, bundled=True)
             if row:
                 found[row.id] = row
-    if CUSTOM_ROOT.is_dir():
-        for child in sorted(CUSTOM_ROOT.iterdir()):
+    custom_root = custom_challenge_root()
+    if custom_root.is_dir():
+        for child in sorted(custom_root.iterdir()):
             if not child.is_dir():
                 continue
             row = _challenge_from_dir(child, bundled=False)

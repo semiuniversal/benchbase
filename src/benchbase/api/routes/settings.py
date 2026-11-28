@@ -34,6 +34,13 @@ class SettingsOut(BaseModel):
     creative_opencode_executable: str | None = None
     creative_opencode_prefix: str | None = None
     creative_opencode_version_target: str | None = None
+    creative_opencode_api_url: str | None = None
+    creative_opencode_auth: str = "basic"
+    creative_opencode_service_json: str | None = None
+    creative_opencode_provider_id: str = "llmanifold"
+    creative_opencode_kickoff_message: str = "Read prompt.md and build it."
+    creative_opencode_observe_sse: bool = False
+    creative_workspace_host_root: str | None = None
     diagnostic_analytical_route: str | None = None
 
 
@@ -120,6 +127,13 @@ class SettingsUpdate(BaseModel):
         default=None,
         description="npm install target for opencode-ai (blank = latest from registry).",
     )
+    creative_opencode_api_url: str | None = Field(default=None)
+    creative_opencode_auth: str | None = Field(default=None)
+    creative_opencode_service_json: str | None = Field(default=None)
+    creative_opencode_provider_id: str | None = Field(default=None)
+    creative_opencode_kickoff_message: str | None = Field(default=None)
+    creative_opencode_observe_sse: bool | None = Field(default=None)
+    creative_workspace_host_root: str | None = Field(default=None)
     diagnostic_analytical_route: str | None = Field(
         default=None,
         description="Manifold route for draft diagnostic interpretations.",
@@ -161,10 +175,20 @@ def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
         "creative_opencode_executable",
         "creative_opencode_prefix",
         "creative_opencode_version_target",
+        "creative_opencode_api_url",
+        "creative_opencode_service_json",
+        "creative_opencode_provider_id",
+        "creative_opencode_kickoff_message",
+        "creative_workspace_host_root",
     ):
         if key in update_data:
             val = update_data.get(key)
             update_data[key] = str(val).strip() if val and str(val).strip() else None
+    if "creative_opencode_auth" in update_data:
+        raw = update_data.get("creative_opencode_auth")
+        update_data["creative_opencode_auth"] = (
+            str(raw).strip().lower() if raw and str(raw).strip() else "basic"
+        )
 
     return current.model_copy(update=update_data)
 
@@ -190,6 +214,13 @@ def settings_to_out(settings: Settings) -> SettingsOut:
         creative_opencode_executable=settings.creative_opencode_executable,
         creative_opencode_prefix=settings.creative_opencode_prefix,
         creative_opencode_version_target=settings.creative_opencode_version_target,
+        creative_opencode_api_url=settings.creative_opencode_api_url,
+        creative_opencode_auth=settings.creative_opencode_auth,
+        creative_opencode_service_json=settings.creative_opencode_service_json,
+        creative_opencode_provider_id=settings.creative_opencode_provider_id,
+        creative_opencode_kickoff_message=settings.creative_opencode_kickoff_message,
+        creative_opencode_observe_sse=settings.creative_opencode_observe_sse,
+        creative_workspace_host_root=settings.creative_workspace_host_root,
         diagnostic_analytical_route=settings.diagnostic_analytical_route,
     )
 

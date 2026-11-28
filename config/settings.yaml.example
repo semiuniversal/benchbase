@@ -24,3 +24,12 @@ routine_sample_limit: 50
 batch_model_concurrency: 3
 # Speed-index baseline model name on Compare (100% = that seat's Standard work clock). Empty = raw s/correct only.
 work_clock_reference_model: null
+# Creative Laboratory — assisted OpenCode kickoff (host HttpApi)
+creative_arena_enabled: false
+creative_opencode_mode: off
+creative_opencode_api_url: http://host.docker.internal:49374
+creative_opencode_auth: basic
+# creative_opencode_service_json: /home/you/.config/opencode/service.json
+creative_opencode_provider_id: llmanifold
+creative_opencode_kickoff_message: Read prompt.md and build it.
+# creative_workspace_host_root: /path/to/benchbase/docker/data

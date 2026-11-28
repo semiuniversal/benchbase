@@ -32,7 +32,7 @@ vNext core measurement, comparison cohorts, inspector/arena sessions, heatmap, C
 
 | Item | Horizon | Notes | Where written |
 |------|---------|-------|----------------|
-| **Interactive host OpenCode (B0)** — provision + bootstrap + operator TUI | **Near** | Does not require worker image; see wiring plan | [plans/CREATIVE_INTERACTIVE_MVP.md](plans/CREATIVE_INTERACTIVE_MVP.md) |
+| **Creative Laboratory** — HttpApi assisted kickoff + bootstrap | **Near** | Primary product initiative; OpenCode 2.4.1 HttpApi | [CREATIVE_LABORATORY_IMPLEMENTATION_PLAN.md](CREATIVE_LABORATORY_IMPLEMENTATION_PLAN.md) |
 | Autonomous live driver (`opencode_driver.run_attempt`, worker loop) | Mid | After B0 or in worker image | [ADR-006](decisions/ADR-006-opencode-mock-vs-live.md), `opencode_driver.py` |
 | API `harness=opencode` today → 501 after qualification | Near | Removed when B0 lands | same |
 | Turnkey **worker image** (OpenCode + optional Chromium; browser harness in OpenCode per [ADR-013](decisions/ADR-013-opencode-browser-harness.md)) | Mid | **Deferred plan**, not started | [plans/DEFERRED-external-runtimes-worker-image.md](plans/DEFERRED-external-runtimes-worker-image.md), [ADR-012](decisions/ADR-012-external-runtimes-worker-image.md) |

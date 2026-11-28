@@ -38,6 +38,13 @@ _DEFAULTS: dict[str, Any] = {
     "creative_opencode_executable": None,
     "creative_opencode_prefix": None,
     "creative_opencode_version_target": None,
+    "creative_opencode_api_url": "http://host.docker.internal:49374",
+    "creative_opencode_auth": "basic",
+    "creative_opencode_service_json": None,
+    "creative_opencode_provider_id": "llmanifold",
+    "creative_opencode_kickoff_message": "Read prompt.md and build it.",
+    "creative_opencode_observe_sse": False,
+    "creative_workspace_host_root": None,
     "agentic_omp_enabled": False,
     "upstream_adapters_enabled": False,
     "diagnostic_analytical_route": None,
@@ -102,6 +109,34 @@ class Settings(BaseModel):
     creative_opencode_version_target: str | None = Field(
         default=None,
         description="npm install target for opencode-ai (blank or 'latest' = current npm latest)",
+    )
+    creative_opencode_api_url: str | None = Field(
+        default=None,
+        description="OpenCode HttpApi base URL (e.g. host.docker.internal:49374 from container)",
+    )
+    creative_opencode_auth: str = Field(
+        default="basic",
+        description="HttpApi auth: basic | cli",
+    )
+    creative_opencode_service_json: str | None = Field(
+        default=None,
+        description="Path to opencode service.json for Basic auth (default ~/.config/opencode/service.json)",
+    )
+    creative_opencode_provider_id: str = Field(
+        default="llmanifold",
+        description="OpenCode providerID for session.create",
+    )
+    creative_opencode_kickoff_message: str = Field(
+        default="Read prompt.md and build it.",
+        description="First session.prompt text for assisted kickoff",
+    )
+    creative_opencode_observe_sse: bool = Field(
+        default=False,
+        description="Spawn SSE observe during active opencode attempts (experimental)",
+    )
+    creative_workspace_host_root: str | None = Field(
+        default=None,
+        description="Host path to BENCHBASE data dir (for OpenCode session directory on host)",
     )
     agentic_omp_enabled: bool = False
     upstream_adapters_enabled: bool = False

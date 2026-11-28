@@ -72,6 +72,10 @@ def test_presence_check_mock_qualified():
                 "latest_version": "1.19.6",
             },
         ),
+        patch(
+            "benchbase.creative.opencode_http.check_api_reachable",
+            return_value=(True, "2.4.1"),
+        ),
     ):
         report = run_presence_check(s)
     assert report["qualified"] is True

@@ -1,6 +1,6 @@
 # Creative interactive MVP (host OpenCode)
 
-**Status:** proposed — traction path before turnkey worker image  
+**Status:** superseded (2026-11-28) — see [CREATIVE_LABORATORY_IMPLEMENTATION_PLAN.md](../CREATIVE_LABORATORY_IMPLEMENTATION_PLAN.md) for HttpApi-assisted kickoff. Historical B0 notes below.  
 **Owner intent:** 2026-11-23  
 **Does not replace:** [DEFERRED-external-runtimes-worker-image.md](DEFERRED-external-runtimes-worker-image.md) (Profile A later)  
 **Companion ADRs:** [ADR-006](../decisions/ADR-006-opencode-mock-vs-live.md), [ADR-011](../decisions/ADR-011-creative-preview-headless.md)
