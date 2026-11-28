@@ -9,18 +9,17 @@ from benchbase.config import Settings
 
 
 def host_data_root(settings: Settings) -> tuple[bool, str]:
-    """Host path for OpenCode session.create (not visible inside the API container)."""
+    """BenchBase SQLite / runtime data mount (BENCHBASE_HOST_DATA)."""
     from benchbase import config
 
-    raw = os.environ.get("BENCHBASE_HOST_DATA") or settings.creative_workspace_host_root
+    raw = os.environ.get("BENCHBASE_HOST_DATA")
     if not raw or not str(raw).strip():
         return False, "Unset — set BENCHBASE_HOST_DATA in docker/.env"
     host = str(raw).strip()
     if not host.startswith("/"):
         return False, f"Must be absolute host path: {host}"
-    container_data = config.DATA_DIR
-    if not container_data.is_dir():
-        return False, f"Container data mount missing: {container_data}"
+    if not config.DATA_DIR.is_dir():
+        return False, f"Container data mount missing: {config.DATA_DIR}"
     return True, host
 
 

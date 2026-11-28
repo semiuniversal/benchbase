@@ -15,6 +15,8 @@ def test_http_only_deployment_from_env(monkeypatch):
 
 def test_environment_check_fast_fail(monkeypatch, tmp_path):
     monkeypatch.setenv("BENCHBASE_HOST_DATA", str(tmp_path))
+    monkeypatch.setenv("BENCHBASE_CREATIVE_WORKSPACE_DIR", str(tmp_path / "creative_ws"))
+    (tmp_path / "creative_ws").mkdir()
     monkeypatch.setenv("BENCHBASE_OPENCODE_HTTP_ONLY", "1")
     svc = tmp_path / "service.json"
     svc.write_text('{"password":"x"}', encoding="utf-8")

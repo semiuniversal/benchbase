@@ -15,12 +15,12 @@ def test_merge_settings_browser_fields():
         Settings(),
         SettingsUpdate(
             creative_browser_integration="kasm_playwright",
-            creative_opencode_agent_id=" creative-builder ",
             creative_kasm_cdp_endpoint="http://10.0.0.1:9223",
+            creative_workspace_host_root="/srv/benchbase/data",
         ),
     )
     assert merged.creative_browser_integration == "kasm_playwright"
-    assert merged.creative_opencode_agent_id == "creative-builder"
+    assert merged.creative_workspace_host_root == "/srv/benchbase/data"
 
 
 def test_browser_policy_kasm_skill_name():

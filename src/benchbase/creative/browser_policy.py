@@ -15,9 +15,9 @@ BROWSER_MODES: tuple[BrowserIntegration, ...] = (
 )
 
 EXTENSION_SETUP = [
-    "One-time on the Linux machine where you use Chrome and OpenCode: add OpenCode Browse from the Chrome Web Store.",
-    "Before the first Creative scored run: in native OpenCode, run browse install on the host (registers browse MCP).",
-    "Pair the extension (browse pair or the extension onboarding page), restart OpenCode, then use Check browse in Settings.",
+    "On your local testing computer: add OpenCode Browse from the Chrome Web Store.",
+    "On the OpenCode host: run browse install before the first scored Creative run (registers browse MCP).",
+    "Pair the extension, restart OpenCode, then use Test browse MCP in Settings.",
     "Optional: open a plain OpenCode session and ask the agent to set up browse if you have not paired yet.",
 ]
 

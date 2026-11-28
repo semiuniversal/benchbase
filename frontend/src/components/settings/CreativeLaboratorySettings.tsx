@@ -25,8 +25,8 @@ import { CreativeStackScan } from "./CreativeStackScan";
 
 const BROWSER_SETUP: Record<string, string[]> = {
   opencode_extension: [
-    "On your Linux desktop: install OpenCode Browse from the Chrome Web Store (link below).",
-    "Before Creative: one native OpenCode session — run browse install on the host to register the MCP.",
+    "On your local testing computer: install OpenCode Browse from the Chrome Web Store (link below).",
+    "On the OpenCode host: run browse install once before Creative (registers the MCP).",
     "Pair extension ↔ CLI; restart OpenCode; click Test browse MCP.",
   ],
   playwright_headless: [
@@ -44,7 +44,8 @@ const STEP_LABELS: Record<string, string> = {
   http_api: "OpenCode API reachable",
   service_json: "Authentication valid",
   litellm: "Model catalog available",
-  host_data_root: "Shared workspace accessible",
+  host_data_root: "BenchBase data volume",
+  creative_workspace: "Creative workspace root",
   creative_arena: "Preview service reachable",
   browser_integration: "Agent visual feedback",
 };
@@ -132,21 +133,35 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
             ))}
           </List>
         </Alert>
-        <TextInput
-          label="OpenCode agent id"
-          description="session.create and workspace opencode.jsonc default_agent"
-          value={form.creative_opencode_agent_id ?? "creative-builder"}
-          onChange={(e) => setForm({ ...form, creative_opencode_agent_id: e.currentTarget.value })}
-        />
-        <TextInput
-          label="Workspace directory"
-          readOnly
-          value={
-            configQuery.data?.workspace_configured
-              ? `Host: ${configQuery.data.workspace_summary} · container /app/data`
-              : (configQuery.data?.workspace_summary ?? "Not configured")
-          }
-        />
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>
+            Creative workspace root
+          </Text>
+          <Text size="xs" c="dimmed">
+            New attempts are created under this folder on the OpenCode host (
+            <code>&lt;root&gt;/&lt;challenge&gt;/&lt;timestamp-…&gt;</code>). It does not have to live inside{" "}
+            <code>docker/data</code> — only pick a path BenchBase can reach. In Docker, set{" "}
+            <code>BENCHBASE_CREATIVE_HOST</code> in <code>docker/.env</code> to this same absolute path and recreate
+            the container (compose mounts it at <code>/app/creative_workspaces</code>).
+          </Text>
+          <TextInput
+            label="Host folder for attempt workspaces"
+            placeholder="/home/you/html-lab-workspaces"
+            value={
+              form.creative_workspace_host_root ??
+              configQuery.data?.workspace_host_root ??
+              ""
+            }
+            onChange={(e) =>
+              setForm({ ...form, creative_workspace_host_root: e.currentTarget.value.trim() || null })
+            }
+            description={
+              configQuery.data?.workspace_separate_volume
+                ? `Mounted separately · ${configQuery.data.workspace_summary ?? ""}`
+                : "Default: ${BENCHBASE_HOST_DATA}/creative when unset in compose"
+            }
+          />
+        </Stack>
 
         <Switch
           label="OpenCode assisted kickoff"

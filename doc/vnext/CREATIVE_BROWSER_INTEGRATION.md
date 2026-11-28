@@ -10,16 +10,19 @@ Scored interactive attempts **require** agent browser validation. BenchBase revi
 | `playwright_headless` | OpenCode host (browser-use / Playwright) | `revenant-browser-use`, `browser-use` |
 | `kasm_playwright` | Shared Kasm Chrome; Playwright MCP on loopback → CDP | `kasm-playwright` |
 
-## First run (Linux, same machine as Chrome)
+## First run
 
-Typical lab: OpenCode on a Linux GPU host; you use **Chrome on that same machine** (or the desktop that opens the Tailscale OpenCode URL).
+1. **Local testing computer** (Windows / Mac / Linux): [Chrome Web Store — OpenCode Browse](https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg).
+2. **OpenCode host (once, before Creative):** `curl -fsSL https://opencode.ai/browse/install | bash`.
+3. **Pair**, restart OpenCode, **Test browse MCP** in BenchBase Settings.
 
-1. **Human:** [OpenCode Browse in Chrome Web Store](https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg) → Add to Chrome.
-2. **OpenCode host (once, before Creative):** `curl -fsSL https://opencode.ai/browse/install | bash` — registers `mcp.servers.browse` in `~/.config/opencode/opencode.jsonc`.
-3. **Pair:** `browse pair` or extension onboarding; restart OpenCode.
-4. **BenchBase Settings:** Test browse MCP → must match `GET /api/mcp` **connected**.
+Extension on your laptop; MCP on the GPU/server running OpenCode — common when you use Tailscale to open sessions.
 
-**Alternative:** start a plain OpenCode session and ask the agent to set up browse; OpenCode can guide install/pairing as a task. Still complete this before scored Creative runs.
+**Alternative:** plain OpenCode session — ask the agent to set up browse.
+
+## Workspace location
+
+Creative attempts live under `<creative workspace root>/<challenge>/<attempt-dir>/`. This can be **outside** `docker/data`: set the path in Settings and `BENCHBASE_CREATIVE_HOST` in `docker/.env` (bind mount to `/app/creative_workspaces`). The SQLite database stays on `BENCHBASE_HOST_DATA`. OpenCode `session.create` must use the same host path BenchBase shows in Settings.
 
 ## Workspace vs host config
 

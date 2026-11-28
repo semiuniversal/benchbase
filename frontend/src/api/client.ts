@@ -197,7 +197,6 @@ export interface AppSettings {
   creative_opencode_observe_sse?: boolean;
   creative_workspace_host_root?: string | null;
   creative_browser_integration?: string;
-  creative_opencode_agent_id?: string;
   creative_kasm_cdp_endpoint?: string | null;
   creative_kasm_mcp_url?: string | null;
   creative_kasm_ui_url?: string | null;
@@ -908,7 +907,9 @@ export const api = {
         credentials_mounted: boolean;
         browser_integration?: string;
         browser_setup_steps?: string[];
-        opencode_agent_id?: string;
+        workspace_host_root?: string | null;
+        workspace_container_root?: string | null;
+        workspace_separate_volume?: boolean;
       }>("/settings/creative-lab-config"),
   },
 };

@@ -28,6 +28,10 @@ def test_environment_not_scored_ready_without_browse():
     with (
         patch("benchbase.creative.environment_check.check_api_reachable", return_value=(True, "2.4.1")),
         patch("benchbase.creative.environment_check.host_data_root", return_value=(True, "/data")),
+        patch(
+            "benchbase.creative.environment_check.creative_workspace_ready",
+            return_value=(True, "/lab → /app/creative_workspaces"),
+        ),
         patch("benchbase.creative.environment_check.service_json_ready", return_value=(True, "ok")),
         patch(
             "benchbase.creative.environment_check.mcp_browse_status",

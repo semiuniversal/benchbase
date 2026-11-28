@@ -10,6 +10,7 @@ from typing import Any
 
 from benchbase.config import Settings, inference_server_origin, load_settings
 from benchbase.creative.deployment import host_data_root, http_only_deployment, service_json_ready
+from benchbase.creative.paths import creative_workspace_ready
 from benchbase.creative.opencode_check import OPENCODE_TEMPLATE, _step
 from benchbase.creative.browse_check import mcp_browse_status
 from benchbase.creative.opencode_http import check_api_reachable
@@ -56,13 +57,23 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
         )
     )
 
-    host_ok, host_detail = host_data_root(s)
+    data_ok, data_detail = host_data_root(s)
     steps.append(
         _step(
             "host_data_root",
-            "Host workspace bind mount",
-            "pass" if host_ok else "fail",
-            host_detail,
+            "BenchBase data volume",
+            "pass" if data_ok else "fail",
+            data_detail,
+        )
+    )
+
+    ws_ok, ws_detail = creative_workspace_ready(s)
+    steps.append(
+        _step(
+            "creative_workspace",
+            "Creative workspace root",
+            "pass" if ws_ok else "fail",
+            ws_detail,
         )
     )
 
@@ -194,7 +205,8 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
     opencode_qualified = (
         mode != "off"
         and template_ok
-        and host_ok
+        and data_ok
+        and ws_ok
         and svc_ok
         and api_ok
         and (http_only or True)

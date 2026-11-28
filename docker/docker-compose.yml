@@ -15,6 +15,8 @@ services:
     volumes:
       # Persistent runtime data (SQLite + WAL + run logs). Never mount :ro.
       - ${BENCHBASE_HOST_DATA:-./data}:/app/data
+      # Creative attempt workspaces (optional separate host folder; defaults to $HOST_DATA/creative).
+      - ${BENCHBASE_CREATIVE_HOST:-${BENCHBASE_HOST_DATA:-./data}/creative}:/app/creative_workspaces
       # Settings (litellm URL, API key, sample limits). Writable — UI saves here.
       - ${BENCHBASE_HOST_CONFIG:-../config}:/app/config
       # OpenCode HttpApi Basic auth (host file; never commit password). See doc/vnext/OPENCODE_INTEGRATION_SURFACE.md
@@ -28,6 +30,8 @@ services:
       BENCHBASE_DATA_DIR: /app/data
       BENCHBASE_DB_URL: sqlite+aiosqlite:////app/data/benchbase.db
       BENCHBASE_HOST_DATA: ${BENCHBASE_HOST_DATA}
+      BENCHBASE_CREATIVE_WORKSPACE_DIR: /app/creative_workspaces
+      BENCHBASE_CREATIVE_HOST: ${BENCHBASE_CREATIVE_HOST:-}
       BENCHBASE_OPENCODE_HTTP_ONLY: ${BENCHBASE_OPENCODE_HTTP_ONLY:-1}
       BENCHBASE_OPENCODE_API_URL: ${BENCHBASE_OPENCODE_API_URL:-http://host.docker.internal:49374}
       BENCHBASE_OPENCODE_WEB_PUBLIC_URL: ${BENCHBASE_OPENCODE_WEB_PUBLIC_URL:-}

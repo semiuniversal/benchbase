@@ -74,6 +74,7 @@ Set **absolute** host paths (Portainer does not resolve `../` reliably):
 | Variable | Example | Purpose |
 |----------|---------|---------|
 | `BENCHBASE_HOST_DATA` | `/path/to/benchbase/docker/data` | Database and run logs |
+| `BENCHBASE_CREATIVE_HOST` | optional; default `$HOST_DATA/creative` | Creative attempt workspaces (OpenCode trees) |
 | `BENCHBASE_HOST_CONFIG` | `/path/to/benchbase/config` | `settings.yaml` |
 | `BENCHBASE_PORT` | `8000` | Host port published to the UI |
 

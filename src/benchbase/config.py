@@ -142,7 +142,7 @@ class Settings(BaseModel):
     )
     creative_workspace_host_root: str | None = Field(
         default=None,
-        description="Host path to BENCHBASE data dir (for OpenCode session directory on host)",
+        description="Host path for Creative attempt workspaces (OpenCode session directory); optional separate from data DB",
     )
     creative_opencode_web_public_url: str | None = Field(
         default=None,
@@ -187,9 +187,9 @@ def _apply_deployment_env(settings: Settings) -> Settings:
         raw = os.environ.get(env_key)
         if raw and str(raw).strip():
             patch[field] = str(raw).strip()
-    host_data = os.environ.get("BENCHBASE_HOST_DATA")
-    if host_data and str(host_data).strip():
-        patch["creative_workspace_host_root"] = str(host_data).strip()
+    creative_host = os.environ.get("BENCHBASE_CREATIVE_HOST")
+    if creative_host and str(creative_host).strip():
+        patch["creative_workspace_host_root"] = str(creative_host).strip()
     if os.environ.get("BENCHBASE_OPENCODE_HTTP_ONLY", "").lower() in ("1", "true", "yes"):
         patch["creative_opencode_auth"] = "basic"
         patch["creative_opencode_executable"] = None

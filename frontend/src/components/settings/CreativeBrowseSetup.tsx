@@ -40,7 +40,7 @@ function CopyBlock({ lines, caption }: { lines: string[]; caption?: string }) {
     <Paper withBorder p="xs" bg="dark.7">
       <Group justify="space-between" mb={4} gap="xs">
         <Text size="xs" c="dimmed">
-          {caption ?? "Copy — run on your Linux OpenCode host"}
+          {caption ?? "Copy — run on the OpenCode host"}
         </Text>
         <Button
           size="compact-xs"
@@ -93,9 +93,9 @@ export function CreativeBrowseSetup({ form, browserOpencodeUrl }: CreativeBrowse
     <Stack gap="sm" mt="sm">
       <Title order={5}>Before your first Creative scored run</Title>
       <Text size="sm" c="dimmed">
-        We assume <strong>Chrome and OpenCode on the same Linux machine</strong> (typical lab: Revenant with a
-        desktop browser). BenchBase does not install the extension — you do, once, then OpenCode hosts the browse
-        MCP.
+        Install the extension on <strong>your local testing computer</strong> (the machine where you run Chrome —
+        Windows, Mac, or Linux). Register the browse MCP on the <strong>OpenCode host</strong> before Creative
+        attempts.
       </Text>
 
       <Button
@@ -169,7 +169,7 @@ export function CreativeBrowseSetup({ form, browserOpencodeUrl }: CreativeBrowse
           </Alert>
         ) : (
           <Alert color="orange" title="Finish Browse first">
-            Install the store extension in Chrome on this machine, run{" "}
+            Install the store extension on your testing computer, run{" "}
             <code>curl -fsSL https://opencode.ai/browse/install | bash</code> on the OpenCode host, pair, restart
             OpenCode, then test again.
           </Alert>

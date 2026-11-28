@@ -17,8 +17,8 @@ INSTALL_SCRIPT = "curl -fsSL https://opencode.ai/browse/install | bash"
 PAIR_CMD = "browse pair"
 
 FIRST_RUN_CHECKLIST = [
-    "Do this once on the Linux machine where you run Chrome and open the OpenCode web UI (same box as the OpenCode daemon in typical lab setups).",
-    "Before the first Creative scored attempt: complete Browse setup in native OpenCode, not only in BenchBase.",
+    "On your local testing computer (Windows, Mac, or Linux): install OpenCode Browse from the Chrome Web Store.",
+    "On the OpenCode server: run browse install once before your first scored Creative attempt (registers the MCP).",
     "BenchBase only verifies the result (browse MCP connected on GET /api/mcp).",
 ]
 
@@ -27,7 +27,7 @@ LINUX_SETUP_STEPS = [
         "id": "chrome_extension",
         "title": "1 — Install OpenCode Browse in Chrome",
         "summary": (
-            "On your Linux desktop, open Chrome (or Chromium) and add **OpenCode Browse** from the Chrome Web Store. "
+            "On your local testing computer, open Chrome and add **OpenCode Browse** from the Chrome Web Store. "
             "BenchBase cannot install the extension for you."
         ),
         "chrome_web_store_url": CHROME_WEB_STORE_URL,
@@ -44,7 +44,7 @@ LINUX_SETUP_STEPS = [
             "Register the browse MCP on the OpenCode host and pair the extension."
         ),
         "commands": [
-            "# On the OpenCode host (same Linux machine):",
+            "# On the machine where the OpenCode daemon runs:",
             INSTALL_SCRIPT,
             "# This installs ~/.local/bin/browse and adds mcp.servers.browse to ~/.config/opencode/opencode.jsonc",
             "systemctl --user restart opencode.service   # or restart your opencode daemon",
@@ -84,7 +84,6 @@ def browse_install_recipes() -> dict[str, Any]:
     return {
         "product_url": PRODUCT_URL,
         "chrome_web_store_url": CHROME_WEB_STORE_URL,
-        "linux_same_host": True,
         "first_run_checklist": FIRST_RUN_CHECKLIST,
         "agent_assisted_alternative": AGENT_ASSISTED_ALTERNATIVE,
         "install_script": INSTALL_SCRIPT,
@@ -101,9 +100,8 @@ def browse_install_recipes() -> dict[str, Any]:
             for step in LINUX_SETUP_STEPS
         ],
         "operator_note": (
-            "Assume Chrome and OpenCode on the same Linux machine. Install the store extension in the "
-            "browser you actually use; run browse install on the OpenCode host before the first Creative "
-            "scored run. BenchBase probes GET /api/mcp for browse.connected."
+            "Extension on the operator's local testing computer; browse MCP on the OpenCode host. "
+            "Run browse install before the first scored Creative run. BenchBase probes GET /api/mcp."
         ),
     }
 
