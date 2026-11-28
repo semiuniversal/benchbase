@@ -303,27 +303,40 @@ export function CreativeArenaPage() {
   }, [opencodeQualified]);
 
   const openOpencodeSession = useCallback(
-    async (sessionLink: string) => {
+    async (sessionLink: string, attemptId?: string | null) => {
+      const aid = attemptId ?? attemptUuid;
       setOpencodeWatchUrl(sessionLink);
       let connectUrl: string | null = null;
       let finalSession = sessionLink;
-      if (attemptUuid) {
+      if (aid) {
         try {
           const entry = await creativeFetch<{
             connect_url: string;
             session_url: string;
-          }>(`/attempts/${attemptUuid}/opencode-browser-entry`);
+          }>(`/attempts/${aid}/opencode-browser-entry`);
           connectUrl = entry.connect_url;
           finalSession = entry.session_url || sessionLink;
-        } catch {
-          /* fallback: direct session URL */
+        } catch (err) {
+          notifications.show({
+            title: "Could not open OpenCode (pair)",
+            message: err instanceof Error ? err.message : "Use Re-open session",
+            color: "red",
+          });
+          return;
         }
+      } else if (harness === "opencode" && opencodeQualified) {
+        notifications.show({
+          title: "OpenCode session not ready",
+          message: "Wait for the attempt to load, then click Re-open session.",
+          color: "yellow",
+        });
+        return;
       }
       const goSession = (target: Window) => {
         window.setTimeout(() => {
           if (target.closed) return;
           navigateOpencodeWatch(target, finalSession);
-        }, 1200);
+        }, 2800);
       };
       const first = connectUrl || finalSession;
       const w = opencodeWindowRef.current;
@@ -337,7 +350,7 @@ export function CreativeArenaPage() {
         if (connectUrl) goSession(opened);
       }
     },
-    [attemptUuid],
+    [attemptUuid, harness, opencodeQualified],
   );
 
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
@@ -547,7 +560,7 @@ export function CreativeArenaPage() {
         return;
       }
       if (sessionLink && harness === "opencode") {
-        openOpencodeSession(sessionLink);
+        void openOpencodeSession(sessionLink, data.attempt_uuid);
         notifications.show({
           title: "OpenCode opened",
           message: "Watch the agent in the OpenCode tab. Preview here fills in when files exist.",
