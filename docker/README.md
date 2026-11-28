@@ -164,9 +164,9 @@ In the UI: **Settings → Validate Creative environment** (5s probes, HttpApi-on
 |-------|-----|
 | Empty UI / no models | Set model proxy URL (e.g. revenant Tailscale `:20004/v1`) and save API key in Settings |
 | OpenCode `http_api` timeout from container | UFW rule above; confirm `BENCHBASE_OPENCODE_API_URL` is the bridge gateway, not Tailscale |
-| Session link broken in browser | Set `BENCHBASE_OPENCODE_WEB_PUBLIC_URL` (MagicDNS ok); BenchBase pairs it with the Tailscale `100.x` URL from OpenCode `/api/info` for the route key |
+| Session link broken in browser | Set `BENCHBASE_OPENCODE_WEB_PUBLIC_URL` (MagicDNS ok); BenchBase aligns the route key with the Tailscale `100.x` URL from OpenCode `/api/info` — operator auth stays in the OpenCode browser app |
 | OpenCode SPA `reading 'type'` / blank session | Same as above — hostname in compose must resolve to OpenCode; route key must match an advertised URL |
-| OpenCode browser login / session errors | Session links use one Tailscale origin (often `100.x` when MagicDNS ≠ `/api/info`); pair in the browser as in your prototype |
+| OpenCode browser login / session errors | Session links use one Tailscale origin (often `100.x` when MagicDNS ≠ `/api/info`); authenticate in OpenCode’s web UI on that origin before using Creative links |
 | `database is locked` | Ensure only one container uses the data dir; restart container |
 | Health check failing | Wait for `start_period` (40s); check logs in Portainer |
 | Permission errors on data dir | `chown` data dir to UID the container uses, or run with matching user |

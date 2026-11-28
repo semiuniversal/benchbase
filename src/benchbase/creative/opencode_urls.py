@@ -66,8 +66,8 @@ def pick_server_connection_url(
     ServerConnection route key must match a URL OpenCode advertises in GET /api/info.
 
     Operators may configure MagicDNS (revenant.foo.ts.net) while /api/info lists the Tailscale
-    IPv4 (100.x.x.x). Use :func:`align_operator_opencode_origin` so pair + SPA share one origin
-    (browser HTTP Basic auth is per-origin, not "server login").
+    IPv4 (100.x.x.x). Use :func:`align_operator_opencode_origin` so session links and the SPA share one
+    origin (operator browser auth is independent of BenchBase).
     """
     urls = [_norm_url(u) for u in (info_urls or []) if u and u.strip()]
     origin = _norm_url(browser_base) if browser_base else ""

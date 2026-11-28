@@ -480,7 +480,7 @@ async def create_mock_attempt(body: MockAttemptBody, db: AsyncSession = Depends(
 
 @router.get("/attempts/{attempt_uuid}/opencode-browser-entry")
 async def opencode_browser_entry(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
-    """Fresh OpenCode session deep link (single browser origin). Pair in the browser if you use it."""
+    """Session deep link only — same string as bootstrap/attempt. No auth, pair, or redirect orchestration."""
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)

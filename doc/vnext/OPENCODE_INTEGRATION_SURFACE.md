@@ -59,6 +59,8 @@ Research deliverables (no production config / route changes):
 
 HttpApi protection shows up as the **browser’s** HTTP Basic dialog and/or a **redeemed pairing session** on the **OpenCode origin only** (e.g. `http://100.x.x.x:49374`). BenchBase never holds operator credentials; kicking off uses `service.json` inside the container.
 
+Per [OpenCode Web](https://opencode.ai/docs/cli/web/), a successful connect stores a **session cookie (~30 days)** on that origin; changing the server password clears all sessions. If the operator is not signed in, **navigating any OpenCode URL** (including BenchBase’s session deep link) is enough: the **OpenCode web app** runs its own connect / auth workflow — BenchBase does not gate, prefetch, or drive that flow.
+
 Two different “pair” concepts:
 
 | Layer | What pairs | Where the “other half” lives |
@@ -67,6 +69,15 @@ Two different “pair” concepts:
 | **Browse (scored Creative)** | `browse pair` + OpenCode Browse extension | Extension storage on the **testing laptop** + browse relay/MCP on the OpenCode **host** (`GET /api/mcp` → `browse` connected). |
 
 **Theory check (your prototype):** after a good connect on origin *O*, DevTools → Application → **Cookies** / **Local storage** for *O* should show OpenCode session or saved-server data; an **incognito** tab on the same deep link should fail until you pair again. A tab opened from BenchBase (`benchbase.semiuniversal.com`) does not inherit *O*’s storage—only tabs whose address bar is *O*.
+
+### BenchBase ↔ operator browser boundary
+
+OpenCode’s web UI is an **independent external application** (often already authenticated for up to 30 days on that origin). BenchBase’s job ends at:
+
+1. **HttpApi** (container / CLI): session create, kickoff prompt, telemetry import — using `service.json` or configured HttpApi credentials **only on the server**.
+2. **Operator UI**: compute the canonical session URL (`/server/{b64(server)}/session/{id}` on one public origin) and show it as a **normal `<a target="_blank">`**. No query tokens, no `POST /api/pair` for the operator, no `auth_token=` injection, no `window.open` choreography, no home→session redirects, and no inspection of browser cookies or localStorage.
+
+Server-side credentials **must not** appear in links, redirects, or client-side fetches aimed at OpenCode’s origin.
 
 ```bash
 # Host-only: JSON redeem returns token (what the web app stores); not a browser cookie.
@@ -111,8 +122,8 @@ BenchBase **creative_scored_ready** treats `browse` **connected** as browser qua
 
 | Symptom | Likely cause |
 |---------|--------------|
-| `host-apis` / `reading 'type'` on direct session URL | Cold navigation to `/server/…/session/…` before this browser profile has the server on that origin (localStorage). Open **home** on the same host, pair if needed, then the session — BenchBase does home → session in the watch window. |
-| Native Basic auth loop | No redeemed pair on that **exact** origin (`100.x` ≠ MagicDNS). |
+| `host-apis` / `reading 'type'` on session URL ([#61001](https://github.com/anomalyco/opencode/issues/61001)) | OpenCode SPA routing bug and/or path the router does not recognise — auth-agnostic. BenchBase does not work around this with redirects; operator opens the same URL manually on an authenticated profile. |
+| Native Basic auth loop ([#47062](https://github.com/anomalyco/opencode/issues/47062)) | OpenCode web not authenticated on that **exact** origin (`100.x` ≠ MagicDNS). Fix in the OpenCode app / browser; BenchBase does not append `auth_token` or run pair on the operator’s behalf. |
 | 401 on raw HTTP | Wrong auth scheme (use Basic or CLI) |
 | 404 `SessionNotFoundError` on delete | Session already removed or wrong location scope |
 | Compaction fails on image-heavy threads | Summarizer route without `capabilities.input: ["text"]` ([#66911](https://github.com/anomalyco/opencode/issues/66911)) |
@@ -265,7 +276,7 @@ Read-only `session.get` (2026-11-28): agent seat `inkling2-mini-nvfp4-mx8-mastif
 | `session.message.list` | Saved redacted artifact |
 | `session.compact` | Skipped (session too small) |
 | `session.remove` | OK |
-| Web URL | OpenCode 2.x: one origin for page + route key (`/server/{b64(server)}/session/{id}`). **Operators:** Tailscale; pair/connect in the browser like a standalone prototype (HttpApi Basic is browser-level, not a BenchBase form). |
+| Web URL | OpenCode 2.x: one origin for page + route key (`/server/{b64(server)}/session/{id}`). **Operators:** Tailscale; authenticate in OpenCode’s web UI separately; BenchBase only hyperlinks the session URL. |
 
 **Optional tool step:** not exercised (minimal charter).
 
