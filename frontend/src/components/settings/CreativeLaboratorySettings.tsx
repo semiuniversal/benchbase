@@ -116,7 +116,12 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
             ) : null
           }
         />
-        <TextInput label="Authentication" readOnly value={configQuery.data?.auth_mode ?? "HTTP Basic"} />
+        <TextInput
+          label="BenchBase → OpenCode API"
+          description="Container automation only (host service.json). Operators use Tailscale + your org login (e.g. Google) in the browser — no separate BenchBase password."
+          readOnly
+          value={configQuery.data?.auth_mode ?? "HttpApi (container)"}
+        />
         <Select
           label="Agent browser for scored attempts"
           value={browserMode}

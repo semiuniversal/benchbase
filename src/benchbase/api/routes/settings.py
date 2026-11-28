@@ -549,7 +549,12 @@ async def creative_lab_config():
         "browser_integration": bpol["integration"],
         "browser_setup_steps": bpol["setup_steps"],
         "internal_api_url": (s.creative_opencode_api_url or "").strip() or None,
-        "auth_mode": "HTTP Basic" if (s.creative_opencode_auth or "basic") == "basic" else s.creative_opencode_auth,
+        "auth_mode": (
+            "HttpApi (BenchBase container only)"
+            if (s.creative_opencode_auth or "basic") == "basic"
+            else (s.creative_opencode_auth or "HttpApi")
+        ),
+        "operator_browser_access": "Tailscale; org identity (e.g. Google) — no BenchBase operator password",
         "workspace_configured": ws_ok and data_ok,
         "workspace_folder": normalize_workspace_folder(s.creative_workspace_folder or ""),
         "workspace_label": browse.get("selected_label"),

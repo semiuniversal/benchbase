@@ -90,6 +90,7 @@ type AttemptDetail = {
     opencode_session_id?: string;
     kickoff_error?: string;
     opencode_deep_link?: string;
+    opencode_web_base?: string;
   };
   opencode_deep_link?: string | null;
   rubric_scores?: Record<string, number>;
@@ -858,9 +859,19 @@ export function CreativeArenaPage() {
           (attemptDetail.data?.telemetry?.harness === "opencode" || harness === "opencode") ? (
             <Alert color="blue" title="Watch live in OpenCode" mb="md">
               <Text size="sm" mb="sm">
-                The agent runs on the OpenCode server — not inside BenchBase. Preview here only shows
-                built HTML after the agent writes files; use OpenCode to watch tools, browse, and chat.
+                The agent runs in <strong>OpenCode</strong> on the lab host, not inside BenchBase. Use the
+                Tailscale OpenCode URL below — if you can reach the fleet over Tailscale, you are on the
+                network; identity is whatever your org uses there (e.g. Google), not a BenchBase username.
+                BenchBase kickoff uses a server-side API credential you never see in the browser.
               </Text>
+              {bootstrap.data?.opencode?.session_id ||
+              attemptDetail.data?.telemetry?.opencode_session_id ? (
+                <Text size="xs" c="dimmed" mb="sm" ff="monospace">
+                  Session:{" "}
+                  {bootstrap.data?.opencode?.session_id ||
+                    attemptDetail.data?.telemetry?.opencode_session_id}
+                </Text>
+              ) : null}
               <Group>
                 <Button
                   component="a"

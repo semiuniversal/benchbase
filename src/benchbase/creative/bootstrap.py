@@ -22,13 +22,13 @@ def build_bootstrap_bundle(
     project = workspace_path / "project"
     telem = telemetry or {}
     session_id = telem.get("opencode_session_id")
-    from benchbase.creative.opencode_urls import pick_browser_opencode_base
+    from benchbase.creative.opencode_urls import pick_browser_opencode_base, session_browser_href
 
     deep = telem.get("opencode_deep_link")
     if session_id and not deep:
         browser_base = telem.get("opencode_web_base") or pick_browser_opencode_base(settings=settings)
         if browser_base:
-            deep = f"{str(browser_base).rstrip('/')}/session/{session_id}"
+            deep = session_browser_href(session_id, browser_base=str(browser_base))
     preview_urls = {
         "iframe": f"/api/creative/attempts/{attempt_uuid}/preview/window",
         "static_index": f"/api/creative/attempts/{attempt_uuid}/preview/",
