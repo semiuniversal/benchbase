@@ -1,31 +1,47 @@
 ---
 name: opencode-chrome-extension
 description: >-
-  Validate Creative Lab UIs with the OpenCode Chrome extension and browse MCP
-  on the operator's machine (default BenchBase browser integration).
+  Validate Creative Lab UIs with OpenCode Browse (Chrome extension + browse MCP)
+  on the same Linux machine as OpenCode (default BenchBase integration).
 metadata:
   opencode/autoinvoke: false
 ---
 
-# OpenCode Chrome extension (default)
+# OpenCode Browse (default)
 
 BenchBase default: **creative_browser_integration = opencode_extension**.
 
-## Setup (operator, once per machine)
+## Assumption
 
-1. Install the OpenCode browser extension from the OpenCode web UI (Settings → Browser / Extension).
-2. Open the session URL from Creative → Run on the **same** machine as Chrome.
-3. Connect the extension when prompted.
+Chrome and the OpenCode daemon run on the **same Linux host** (or you use Chrome on the machine where you open the OpenCode web UI). BenchBase in Docker only **verifies** `GET /api/mcp` → `browse` **connected**.
 
-Host `~/.config/opencode/opencode.jsonc` often includes local `mcp.servers.browse` (browse relay). Workspaces copy skills only; **global MCP + extension stay on the host**.
+## Operator setup (once, before first Creative scored run)
 
-## Agent workflow
+1. **Chrome Web Store:** install **OpenCode Browse**  
+   https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg  
+   (BenchBase cannot install this for you.)
+
+2. **OpenCode host:** register MCP (not Creative-specific):
+
+   ```bash
+   curl -fsSL https://opencode.ai/browse/install | bash
+   systemctl --user restart opencode.service   # if you use user service
+   ```
+
+3. **Pair:** `browse pair` and complete the code in the extension Options page, or follow the extension onboarding after install.
+
+4. **Verify:** `browse pair --list` and OpenCode `GET /api/mcp` → `browse` status `connected`.
+
+## If browse is missing
+
+Open a **normal** OpenCode session (before Creative) and ask the agent to set up browse — e.g. run the install script above. OpenCode may prompt you with tasks until the extension and MCP are paired.
+
+## Agent workflow (Creative attempts)
 
 1. Build under `project/` per **interactive-html-lab**.
-2. For interactive specs: use browser tools (browse / `browser_*`) to load the dev or static URL.
-3. Smoke-test controls the brief claims; save `media/preview.png` when useful.
-4. Do not assume headless Playwright or Kasm unless Settings switched integration mode.
+2. Use **browser_*** / browse MCP against the served app URL.
+3. Save `media/preview.png` when useful.
 
 ## Dev servers
 
-Bind to `127.0.0.1` only. The operator's browser reaches the app via port-forward or Tailscale to the GPU host.
+Bind to `127.0.0.1`. Chrome on the same machine reaches localhost; remote operators use Tailscale to the OpenCode UI, not to bind `0.0.0.0`.

@@ -25,10 +25,9 @@ import { CreativeStackScan } from "./CreativeStackScan";
 
 const BROWSER_SETUP: Record<string, string[]> = {
   opencode_extension: [
-    "Install the browse extension from Chrome Web Store (OpenCode walks you through this).",
-    "On the OpenCode host: curl -fsSL https://opencode.ai/browse/install | bash",
-    "Pair: browse pair (or let install open the extension setup page).",
-    "Restart OpenCode; GET /api/mcp must show browse status connected.",
+    "On your Linux desktop: install OpenCode Browse from the Chrome Web Store (link below).",
+    "Before Creative: one native OpenCode session — run browse install on the host to register the MCP.",
+    "Pair extension ↔ CLI; restart OpenCode; click Test browse MCP.",
   ],
   playwright_headless: [
     "Set Agent browser above to Headless, then enable Playwright mode in Advanced.",
@@ -166,7 +165,9 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
           }
         />
 
-        {browserMode === "opencode_extension" ? <CreativeBrowseSetup form={form} /> : null}
+        {browserMode === "opencode_extension" ? (
+          <CreativeBrowseSetup form={form} browserOpencodeUrl={configQuery.data?.browser_opencode_url} />
+        ) : null}
 
         <Button variant="light" fullWidth loading={check.isPending} onClick={() => check.mutate()}>
           Test environment connection

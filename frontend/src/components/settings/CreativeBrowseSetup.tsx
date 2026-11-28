@@ -5,18 +5,28 @@ import {
   Button,
   Code,
   Group,
+  List,
   Paper,
   Stack,
   Text,
   Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconCheck, IconClipboard, IconPlayerPlay, IconX } from "@tabler/icons-react";
+import { IconCheck, IconClipboard, IconExternalLink, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, type AppSettings } from "../../api/client";
 
 type Step = { id: string; title: string; status: string; detail: string };
-type RecipeStep = { id: string; title: string; commands: string[] };
+type RecipeStep = {
+  id: string;
+  title: string;
+  summary?: string;
+  chrome_web_store_url?: string;
+  commands: string[];
+};
+
+const CHROME_STORE_FALLBACK =
+  "https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg";
 
 function stepColor(status: string) {
   if (status === "pass") return "green";
@@ -24,13 +34,13 @@ function stepColor(status: string) {
   return "gray";
 }
 
-function CopyBlock({ lines }: { lines: string[] }) {
+function CopyBlock({ lines, caption }: { lines: string[]; caption?: string }) {
   const text = lines.join("\n");
   return (
     <Paper withBorder p="xs" bg="dark.7">
       <Group justify="space-between" mb={4} gap="xs">
         <Text size="xs" c="dimmed">
-          Copy — run on the machine that has Chrome (operator) and on the OpenCode host for MCP
+          {caption ?? "Copy — run on your Linux OpenCode host"}
         </Text>
         <Button
           size="compact-xs"
@@ -55,9 +65,10 @@ function CopyBlock({ lines }: { lines: string[] }) {
 
 export type CreativeBrowseSetupProps = {
   form: Partial<AppSettings>;
+  browserOpencodeUrl?: string | null;
 };
 
-export function CreativeBrowseSetup({ form }: CreativeBrowseSetupProps) {
+export function CreativeBrowseSetup({ form, browserOpencodeUrl }: CreativeBrowseSetupProps) {
   const recipesQuery = useQuery({
     queryKey: ["creative-browse-recipes"],
     queryFn: () => api.settings.creativeBrowseRecipes(),
@@ -74,27 +85,71 @@ export function CreativeBrowseSetup({ form }: CreativeBrowseSetupProps) {
   const steps = (checkMutation.data?.steps ?? []) as Step[];
   const qualified = Boolean(checkMutation.data?.qualified);
   const recipeSteps = (recipesQuery.data?.steps_help ?? []) as RecipeStep[];
+  const storeUrl = recipesQuery.data?.chrome_web_store_url ?? CHROME_STORE_FALLBACK;
+  const checklist = recipesQuery.data?.first_run_checklist ?? [];
+  const agentAlt = recipesQuery.data?.agent_assisted_alternative;
 
   return (
     <Stack gap="sm" mt="sm">
-      <Title order={5}>Browse extension pairing</Title>
+      <Title order={5}>Before your first Creative scored run</Title>
       <Text size="sm" c="dimmed">
-        Scored Creative attempts need agent visual feedback. Default path: OpenCode{" "}
-        <strong>browse</strong> MCP plus the Chrome extension named <code>browse</code> (your real
-        browser, not headless Playwright in the container).{" "}
-        <Anchor href="https://opencode.ai/product/browse" target="_blank" rel="noreferrer">
-          Product docs
-        </Anchor>
+        We assume <strong>Chrome and OpenCode on the same Linux machine</strong> (typical lab: Revenant with a
+        desktop browser). BenchBase does not install the extension — you do, once, then OpenCode hosts the browse
+        MCP.
       </Text>
+
+      <Button
+        component="a"
+        href={storeUrl}
+        target="_blank"
+        rel="noreferrer"
+        variant="filled"
+        leftSection={<IconExternalLink size={16} />}
+        fullWidth
+      >
+        Install OpenCode Browse from Chrome Web Store
+      </Button>
+
+      {checklist.length > 0 ? (
+        <List size="sm" spacing={4}>
+          {checklist.map((line, i) => (
+            <List.Item key={i}>{line}</List.Item>
+          ))}
+        </List>
+      ) : null}
 
       {recipeSteps.map((rs) => (
         <Paper key={rs.id} withBorder p="sm" radius="md">
-          <Text fw={600} size="sm" mb="xs">
+          <Text fw={600} size="sm" mb={4}>
             {rs.title}
           </Text>
+          {rs.summary ? (
+            <Text size="sm" c="dimmed" mb="xs">
+              {rs.summary}
+            </Text>
+          ) : null}
+          {rs.chrome_web_store_url ? (
+            <Anchor href={rs.chrome_web_store_url} target="_blank" rel="noreferrer" size="sm">
+              Chrome Web Store link
+            </Anchor>
+          ) : null}
           <CopyBlock lines={rs.commands} />
         </Paper>
       ))}
+
+      {agentAlt ? (
+        <Alert variant="light" title="No MCP yet? Use OpenCode once">
+          {agentAlt}
+          {browserOpencodeUrl ? (
+            <>
+              {" "}
+              <Anchor href={browserOpencodeUrl} target="_blank" rel="noreferrer">
+                Open OpenCode UI
+              </Anchor>
+            </>
+          ) : null}
+        </Alert>
+      ) : null}
 
       <Group>
         <Button
@@ -102,22 +157,21 @@ export function CreativeBrowseSetup({ form }: CreativeBrowseSetupProps) {
           loading={checkMutation.isPending}
           onClick={() => checkMutation.mutate()}
         >
-          Check browse MCP on OpenCode
+          Test browse MCP (after install + pair)
         </Button>
       </Group>
 
       {checkMutation.data ? (
         qualified ? (
-          <Alert color="green" title="Browse connected">
-            OpenCode reports <code>browse</code> MCP status <strong>connected</strong>. Pairing left
-            a trace in the CLI (<code>browse pair --list</code>) and in OpenCode{" "}
-            <code>GET /api/mcp</code>.
+          <Alert color="green" title="Browse ready for Creative">
+            OpenCode <code>GET /api/mcp</code> reports browse <strong>connected</strong>. You can start scored
+            attempts from Creative → Run.
           </Alert>
         ) : (
-          <Alert color="orange" title="Browse not ready">
-            Install the extension, run <code>browse install</code> on the OpenCode host, pair Chrome,
-            restart OpenCode, then check again. BenchBase will not show scored runs as ready until
-            this passes.
+          <Alert color="orange" title="Finish Browse first">
+            Install the store extension in Chrome on this machine, run{" "}
+            <code>curl -fsSL https://opencode.ai/browse/install | bash</code> on the OpenCode host, pair, restart
+            OpenCode, then test again.
           </Alert>
         )
       ) : null}

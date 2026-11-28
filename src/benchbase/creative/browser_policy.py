@@ -15,10 +15,10 @@ BROWSER_MODES: tuple[BrowserIntegration, ...] = (
 )
 
 EXTENSION_SETUP = [
-    "Install the OpenCode browser extension in Chrome (OpenCode web UI → Settings → Browser / Extension).",
-    "Open the Creative session link on the same machine as Chrome (Tailscale or LAN URL from Settings).",
-    "Connect the extension when prompted; the browse MCP uses your local Chrome (see host opencode.jsonc mcp.servers.browse).",
-    "Validate interactive UIs before finishing — static iframe preview alone is not enough for scored attempts.",
+    "One-time on the Linux machine where you use Chrome and OpenCode: add OpenCode Browse from the Chrome Web Store.",
+    "Before the first Creative scored run: in native OpenCode, run browse install on the host (registers browse MCP).",
+    "Pair the extension (browse pair or the extension onboarding page), restart OpenCode, then use Check browse in Settings.",
+    "Optional: open a plain OpenCode session and ask the agent to set up browse if you have not paired yet.",
 ]
 
 PLAYWRIGHT_HEADLESS_SETUP = [

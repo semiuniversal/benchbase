@@ -81,7 +81,9 @@ Agent visual feedback for scored attempts uses the **browse** MCP + Chrome exten
 |-------|--------|
 | MCP registered / live | `GET /api/mcp` → `{ "data": [{ "name": "browse", "status": { "status": "connected" } }] }` |
 | Pairing trace (host) | `browse pair --list` |
-| Install | `curl -fsSL https://opencode.ai/browse/install \| bash` → adds `mcp.servers.browse` to `opencode.jsonc` |
+| Chrome extension | [Chrome Web Store — OpenCode Browse](https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg) (human installs on the Linux machine that runs the browser) |
+| MCP install (host) | `curl -fsSL https://opencode.ai/browse/install \| bash` → adds `mcp.servers.browse` to `opencode.jsonc` — **do once in native OpenCode before BenchBase Creative scored runs** |
+| Agent-assisted setup | Plain OpenCode session: ask agent to set up browse (install script); extension pairing may appear as tasks |
 
 BenchBase **creative_scored_ready** treats `browse` **connected** as browser qualified when `creative_browser_integration` is `opencode_extension`.
 

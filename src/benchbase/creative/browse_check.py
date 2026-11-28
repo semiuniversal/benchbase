@@ -9,59 +9,101 @@ from benchbase.config import Settings, load_settings
 from benchbase.creative.opencode_check import _hostname, _step
 from benchbase.creative.opencode_http import check_api_reachable, get_agents, list_mcp
 
-
 PRODUCT_URL = "https://opencode.ai/product/browse"
+CHROME_WEB_STORE_URL = (
+    "https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg"
+)
 INSTALL_SCRIPT = "curl -fsSL https://opencode.ai/browse/install | bash"
 PAIR_CMD = "browse pair"
+
+FIRST_RUN_CHECKLIST = [
+    "Do this once on the Linux machine where you run Chrome and open the OpenCode web UI (same box as the OpenCode daemon in typical lab setups).",
+    "Before the first Creative scored attempt: complete Browse setup in native OpenCode, not only in BenchBase.",
+    "BenchBase only verifies the result (browse MCP connected on GET /api/mcp).",
+]
+
+LINUX_SETUP_STEPS = [
+    {
+        "id": "chrome_extension",
+        "title": "1 — Install OpenCode Browse in Chrome",
+        "summary": (
+            "On your Linux desktop, open Chrome (or Chromium) and add **OpenCode Browse** from the Chrome Web Store. "
+            "BenchBase cannot install the extension for you."
+        ),
+        "chrome_web_store_url": CHROME_WEB_STORE_URL,
+        "commands": [
+            f"# Open in Chrome on this machine:\n# {CHROME_WEB_STORE_URL}",
+            "# Add to Chrome, then pin the extension if you like.",
+        ],
+    },
+    {
+        "id": "opencode_first_session",
+        "title": "2 — One OpenCode session before Creative",
+        "summary": (
+            "Open native OpenCode (web UI or CLI) once before BenchBase Creative runs. "
+            "Register the browse MCP on the OpenCode host and pair the extension."
+        ),
+        "commands": [
+            "# On the OpenCode host (same Linux machine):",
+            INSTALL_SCRIPT,
+            "# This installs ~/.local/bin/browse and adds mcp.servers.browse to ~/.config/opencode/opencode.jsonc",
+            "systemctl --user restart opencode.service   # or restart your opencode daemon",
+        ],
+    },
+    {
+        "id": "pair_extension",
+        "title": "3 — Pair extension ↔ browse CLI",
+        "summary": (
+            "Complete pairing in the extension onboarding page, or run browse pair and enter the code in "
+            "Extensions → OpenCode Browse → Options."
+        ),
+        "commands": [
+            PAIR_CMD,
+            "browse pair --list",
+        ],
+    },
+    {
+        "id": "verify_mcp",
+        "title": "4 — Verify, then use Creative",
+        "summary": "Run the check below in BenchBase Settings, or on the host: curl OpenCode GET /api/mcp.",
+        "commands": [
+            "# Expect: {\"name\":\"browse\",\"status\":{\"status\":\"connected\"}}",
+            "curl -fsS -u opencode:<password> http://127.0.0.1:49374/api/mcp",
+        ],
+    },
+]
+
+AGENT_ASSISTED_ALTERNATIVE = (
+    "If browse is not connected yet, start a normal OpenCode session (not Creative) and ask the agent "
+    'to set up browse — e.g. "Set up browse so you can use my Chrome: run '
+    f"{INSTALL_SCRIPT}\". OpenCode may walk you through extension install and pairing as a task."
+)
 
 
 def browse_install_recipes() -> dict[str, Any]:
     return {
         "product_url": PRODUCT_URL,
-        "chrome_store_note": "Chrome Web Store extension name: browse (by Anomaly / OpenCode).",
+        "chrome_web_store_url": CHROME_WEB_STORE_URL,
+        "linux_same_host": True,
+        "first_run_checklist": FIRST_RUN_CHECKLIST,
+        "agent_assisted_alternative": AGENT_ASSISTED_ALTERNATIVE,
         "install_script": INSTALL_SCRIPT,
         "pair_command": PAIR_CMD,
         "list_pairing_command": "browse pair --list",
         "steps_help": [
             {
-                "id": "chrome_extension",
-                "title": "1 — Install Chrome extension",
-                "commands": [
-                    "# Open Chrome Web Store and add the 'browse' extension",
-                    "# Or run the install script on the operator machine (same machine as Chrome):",
-                    INSTALL_SCRIPT,
-                ],
-            },
-            {
-                "id": "browse_mcp_config",
-                "title": "2 — Register browse MCP in OpenCode",
-                "commands": [
-                    "# install script adds mcp.servers.browse to ~/.config/opencode/opencode.jsonc",
-                    "# Example:",
-                    '  "browse": { "type": "local", "command": ["~/.local/bin/browse", "mcp"] }',
-                ],
-            },
-            {
-                "id": "pair_extension",
-                "title": "3 — Pair extension with CLI",
-                "commands": [
-                    PAIR_CMD,
-                    "# Or complete pairing in the extension Options page when install opens it",
-                    "browse pair --list   # should list Chrome profiles after pairing",
-                ],
-            },
-            {
-                "id": "opencode_restart",
-                "title": "4 — Reload OpenCode",
-                "commands": [
-                    "systemctl --user restart opencode.service   # or restart your opencode daemon",
-                    "# OpenCode /api/mcp should show browse status connected",
-                ],
-            },
+                "id": step["id"],
+                "title": step["title"],
+                "summary": step.get("summary", ""),
+                "chrome_web_store_url": step.get("chrome_web_store_url"),
+                "commands": step["commands"],
+            }
+            for step in LINUX_SETUP_STEPS
         ],
         "operator_note": (
-            "Visual validation runs on your machine: extension + browse MCP on the OpenCode host. "
-            "BenchBase probes OpenCode HttpApi GET /api/mcp for browse.connected."
+            "Assume Chrome and OpenCode on the same Linux machine. Install the store extension in the "
+            "browser you actually use; run browse install on the OpenCode host before the first Creative "
+            "scored run. BenchBase probes GET /api/mcp for browse.connected."
         ),
     }
 
@@ -87,7 +129,10 @@ def mcp_browse_status() -> tuple[str, str]:
         if status.lower() == "connected":
             return "pass", "OpenCode browse MCP connected (extension paired)"
         return "warn", f"browse MCP present but status={status!r} — pair extension or restart OpenCode"
-    return "fail", "No browse MCP in OpenCode — run browse install on the OpenCode host"
+    return (
+        "fail",
+        "No browse MCP — complete first-run OpenCode setup (browse install + pair) before Creative",
+    )
 
 
 def _agent_ready(settings: Settings) -> tuple[str, str]:
@@ -130,11 +175,15 @@ def run_browse_presence_check(settings: Settings | None = None) -> dict[str, Any
     steps.append(_step("creative_agent", "creative-builder agent", agent_st, agent_detail))
 
     qualified = api_ok and browse_st == "pass"
+    recipes = browse_install_recipes()
     return {
         "mode": "opencode_extension",
         "qualified": qualified,
         "checked_at": datetime.now(UTC).isoformat(),
         "host": {"hostname": _hostname()},
         "steps": steps,
-        "recipes": browse_install_recipes(),
+        "recipes": recipes,
+        "chrome_web_store_url": CHROME_WEB_STORE_URL,
+        "first_run_checklist": FIRST_RUN_CHECKLIST,
+        "agent_assisted_alternative": AGENT_ASSISTED_ALTERNATIVE,
     }

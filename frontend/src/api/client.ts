@@ -873,8 +873,17 @@ export const api = {
     creativeBrowseRecipes: () =>
       request<{
         product_url?: string;
+        chrome_web_store_url?: string;
+        first_run_checklist?: string[];
+        agent_assisted_alternative?: string;
         install_script?: string;
-        steps_help?: Array<{ id: string; title: string; commands: string[] }>;
+        steps_help?: Array<{
+          id: string;
+          title: string;
+          summary?: string;
+          chrome_web_store_url?: string;
+          commands: string[];
+        }>;
       }>("/settings/creative-browse-recipes"),
     creativeBrowseCheck: () =>
       request<CreativePlaywrightCheckResult>("/settings/creative-browse-check", { method: "POST" }),
