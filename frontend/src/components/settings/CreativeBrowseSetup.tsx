@@ -93,9 +93,9 @@ export function CreativeBrowseSetup({ form, browserOpencodeUrl }: CreativeBrowse
     <Stack gap="sm" mt="sm">
       <Title order={5}>Before your first Creative scored run</Title>
       <Text size="sm" c="dimmed">
-        Install the extension on <strong>your local testing computer</strong> (the machine where you run Chrome —
-        Windows, Mac, or Linux). Register the browse MCP on the <strong>OpenCode host</strong> before Creative
-        attempts.
+        Install the extension on <strong>your local testing computer</strong> (Windows, Mac, or Linux). Register
+        browse on the server from <strong>OpenCode in your browser</strong> (agent setup task) if the environment
+        check is not green — no SSH to the GPU host required.
       </Text>
 
       <Button

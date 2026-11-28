@@ -7,6 +7,31 @@ from pathlib import Path
 
 from benchbase import config
 from benchbase.config import Settings, load_settings
+import re
+
+_FOLDER_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._\- ]{0,63}$")
+
+
+def normalize_workspace_folder(value: str | None) -> str:
+    if not value or not str(value).strip():
+        return ""
+    raw = str(value).replace("\\", "/").strip("/")
+    parts: list[str] = []
+    for seg in raw.split("/"):
+        seg = seg.strip()
+        if not seg or seg in (".", ".."):
+            continue
+        if not _FOLDER_RE.match(seg):
+            raise ValueError(f"Invalid folder name segment: {seg!r}")
+        parts.append(seg)
+    return "/".join(parts)
+
+
+def active_container_root(settings: Settings | None = None) -> Path:
+    s = settings or load_settings()
+    base = creative_workspaces_container_root()
+    rel = normalize_workspace_folder(getattr(s, "creative_workspace_folder", None) or "")
+    return base / rel if rel else base
 
 
 def creative_workspaces_container_root() -> Path:
@@ -17,8 +42,8 @@ def creative_workspaces_container_root() -> Path:
     return config.DATA_DIR / "creative"
 
 
-def creative_workspaces_host_root(settings: Settings | None = None) -> str | None:
-    """Host path OpenCode must use for session.create (may differ from BENCHBASE_HOST_DATA)."""
+def creative_workspaces_host_mount_root(settings: Settings | None = None) -> str | None:
+    """Host path of the lab vault mount (deployment; not shown to remote operators)."""
     s = settings or load_settings()
     env = os.environ.get("BENCHBASE_CREATIVE_HOST")
     if env and str(env).strip():
@@ -32,9 +57,19 @@ def creative_workspaces_host_root(settings: Settings | None = None) -> str | Non
     return None
 
 
+def creative_workspaces_host_root(settings: Settings | None = None) -> str | None:
+    """Host path where attempts are created (vault mount + optional subfolder from Settings)."""
+    mount = creative_workspaces_host_mount_root(settings)
+    if not mount:
+        return None
+    s = settings or load_settings()
+    rel = normalize_workspace_folder(getattr(s, "creative_workspace_folder", None) or "")
+    return str(Path(mount) / rel) if rel else mount
+
+
 def host_visible_workspace_path(container_root: Path, settings: Settings | None = None) -> str:
     host_root = creative_workspaces_host_root(settings)
-    base = creative_workspaces_container_root()
+    base = active_container_root(settings)
     if host_root:
         try:
             rel = container_root.relative_to(base)
@@ -45,23 +80,19 @@ def host_visible_workspace_path(container_root: Path, settings: Settings | None 
 
 
 def creative_workspace_ready(settings: Settings | None = None) -> tuple[bool, str]:
-    """Container can write workspaces; host path is configured for OpenCode."""
+    """Container can write workspaces; host mapping exists for OpenCode."""
     s = settings or load_settings()
-    croot = creative_workspaces_container_root()
-    host = creative_workspaces_host_root(s)
-    if not host:
-        return (
-            False,
-            "Set Creative workspace root in Settings, and BENCHBASE_CREATIVE_HOST in docker/.env when using Docker",
-        )
+    vault = creative_workspaces_container_root()
+    active = active_container_root(s)
+    if not creative_workspaces_host_mount_root(s):
+        return False, "Lab storage not configured on the server (deployment)"
     try:
-        croot.mkdir(parents=True, exist_ok=True)
-        probe = croot / ".benchbase_write_probe"
+        active.mkdir(parents=True, exist_ok=True)
+        probe = active / ".benchbase_write_probe"
         probe.write_text("ok", encoding="utf-8")
         probe.unlink(missing_ok=True)
     except OSError as exc:
-        return False, f"Cannot write attempt workspaces at {croot}: {exc}"
-    mount_hint = os.environ.get("BENCHBASE_CREATIVE_WORKSPACE_DIR")
-    if mount_hint:
-        return True, f"{host} (host) → {croot} (container)"
-    return True, f"{host} (under main data volume {config.DATA_DIR}/creative)"
+        return False, f"Cannot write to selected lab folder: {exc}"
+    rel = normalize_workspace_folder(s.creative_workspace_folder or "")
+    label = "Lab storage" if not rel else f"Lab storage / {rel.replace('/', ' / ')}"
+    return True, f"{label} is writable"

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from benchbase.config import Settings
 from benchbase.creative.paths import (
+    active_container_root,
     creative_workspaces_container_root,
     creative_workspaces_host_root,
     host_visible_workspace_path,
@@ -30,6 +31,16 @@ def test_host_root_from_settings(monkeypatch):
     monkeypatch.delenv("BENCHBASE_CREATIVE_HOST", raising=False)
     s = Settings(creative_workspace_host_root="/srv/lab/creative")
     assert creative_workspaces_host_root(s) == "/srv/lab/creative"
+
+
+def test_host_root_includes_selected_subfolder(monkeypatch):
+    monkeypatch.delenv("BENCHBASE_CREATIVE_HOST", raising=False)
+    s = Settings(
+        creative_workspace_host_root="/srv/lab/creative",
+        creative_workspace_folder="operator-runs",
+    )
+    assert creative_workspaces_host_root(s) == "/srv/lab/creative/operator-runs"
+    assert active_container_root(s).name == "operator-runs"
 
 
 def test_host_visible_maps_separate_roots(monkeypatch, tmp_path: Path):

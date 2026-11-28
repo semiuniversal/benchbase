@@ -196,10 +196,20 @@ export interface AppSettings {
   creative_opencode_kickoff_message?: string;
   creative_opencode_observe_sse?: boolean;
   creative_workspace_host_root?: string | null;
+  creative_workspace_folder?: string;
   creative_browser_integration?: string;
   creative_kasm_cdp_endpoint?: string | null;
   creative_kasm_mcp_url?: string | null;
   creative_kasm_ui_url?: string | null;
+}
+
+export interface CreativeWorkspaceBrowseResult {
+  folder: string;
+  breadcrumbs: Array<{ name: string; folder: string }>;
+  entries: Array<{ name: string; folder: string; kind: string }>;
+  selected_folder: string;
+  selected_label: string;
+  vault_ready?: boolean;
 }
 
 export interface CreativePlaywrightCheckResult {
@@ -897,6 +907,16 @@ export const api = {
         steps?: Array<{ id: string; title: string; status: string; detail: string }>;
         hints?: Record<string, string | null>;
       }>("/settings/creative-environment-check", { method: "POST" }),
+    creativeWorkspaceBrowse: (folder: string = "") =>
+      request<CreativeWorkspaceBrowseResult>(
+        `/settings/creative-workspace/browse?folder=${encodeURIComponent(folder)}`,
+      ),
+    creativeWorkspaceCreateFolder: (body: { parent: string; name: string }) =>
+      request<CreativeWorkspaceBrowseResult>("/settings/creative-workspace/folder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
     creativeLabConfig: () =>
       request<{
         browser_opencode_url: string | null;
@@ -907,8 +927,8 @@ export const api = {
         credentials_mounted: boolean;
         browser_integration?: string;
         browser_setup_steps?: string[];
-        workspace_host_root?: string | null;
-        workspace_container_root?: string | null;
+        workspace_folder?: string;
+        workspace_label?: string | null;
         workspace_separate_volume?: boolean;
       }>("/settings/creative-lab-config"),
   },

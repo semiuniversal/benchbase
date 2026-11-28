@@ -3,13 +3,14 @@
 **Status:** approved for implementation (Revenant Profile B)  
 **Authority:** [BENCHBASE_CREATIVE_LABORATORY_CHARTER.md](BENCHBASE_CREATIVE_LABORATORY_CHARTER.md)  
 **Integration:** [OPENCODE_INTEGRATION_SURFACE.md](OPENCODE_INTEGRATION_SURFACE.md)  
-**Supersedes in part:** [plans/CREATIVE_INTERACTIVE_MVP.md](plans/CREATIVE_INTERACTIVE_MVP.md) (HttpApi-assisted kickoff)
+**Supersedes in part:** [plans/CREATIVE_INTERACTIVE_MVP.md](plans/CREATIVE_INTERACTIVE_MVP.md) (HttpApi-assisted kickoff)  
+**Remote operator:** [ADR-014](decisions/ADR-014-creative-remote-operator.md) — initiate, observe, complete, review over LAN/Tailscale **without** host SSH.
 
 ## Product workflow
 
 1. Select or create a **challenge** (versioned prompt + optional starting materials and rubric).
 2. Choose an active **model seat** (deployment revision captured at start).
-3. **Provision** a unique workspace under `BENCHBASE_DATA_DIR/creative/…` with `project/prompt.md`.
+3. **Provision** a unique workspace under the configured creative root (default or `BENCHBASE_CREATIVE_HOST`) with `project/prompt.md`.
 4. **Assisted kickoff:** BenchBase calls OpenCode HttpApi (`session.create`, `session.prompt`, `experimental.session.wait`) with *“Read prompt.md and build it.”*
 5. Operator continues in **native OpenCode** (TUI/web) — no BenchBase chat.
 6. Operator reviews **preview** and **source** in BenchBase; declares **outcome** (succeeded / failed / abandoned).

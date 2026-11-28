@@ -11,10 +11,7 @@ from pathlib import Path
 from benchbase import config
 from benchbase.config import load_settings
 from benchbase.creative.challenge_catalog import default_challenge_id, get_challenge
-from benchbase.creative.paths import (
-    creative_workspaces_container_root,
-    host_visible_workspace_path as _host_visible,
-)
+from benchbase.creative.paths import active_container_root, host_visible_workspace_path as _host_visible
 from benchbase.creative.opencode_policy import opencode_env_for_workspace, opencode_policy_dict
 from benchbase.creative.browser_policy import browser_policy_dict
 from benchbase.creative.opencode_workspace_config import materialize_workspace_opencode
@@ -36,11 +33,11 @@ def workspace_dir_name(attempt_uuid: str, model_name: str, when: datetime | None
 
 def attempt_root(attempt_uuid: str, challenge_id: str) -> Path:
     """Legacy layout (uuid directory) — used only when workspace_path unknown."""
-    return creative_workspaces_container_root() / challenge_id / attempt_uuid
+    return active_container_root(load_settings()) / challenge_id / attempt_uuid
 
 
 def attempt_workspace_path(challenge_id: str, dir_name: str) -> Path:
-    return creative_workspaces_container_root() / challenge_id / dir_name
+    return active_container_root(load_settings()) / challenge_id / dir_name
 
 
 def host_visible_workspace_path(container_root: Path) -> str:

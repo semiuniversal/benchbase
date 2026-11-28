@@ -1,0 +1,20 @@
+---
+description: Creative Lab remote operator — no SSH required for initiate/observe/complete/review
+alwaysApply: true
+---
+
+# Creative Lab — remote operator (ADR-014)
+
+Users may access BenchBase **only** via LAN/Tailscale in the browser, with **no** SSH or filesystem access to the GPU host.
+
+They must still be able to: **initiate** attempts, **observe** (OpenCode session link + Browse on their laptop), **complete** (outcome/rubric), and **review** (preview, gallery, source).
+
+Do **not** design operator flows that require:
+
+- SSH to the execution host
+- Editing `docker/.env` on the host (admin-once is OK; document as deployment, not operator UX)
+- Server-side directory pickers (use Settings text path + admin mount)
+
+Operator setup for Browse: **Chrome Web Store on local testing computer**; browse MCP via **OpenCode in the browser** (agent task), not assumed shell on the host.
+
+Distinguish **fleet admin** (compose, mounts, firewall) vs **remote operator** (Creative UI + OpenCode URL).

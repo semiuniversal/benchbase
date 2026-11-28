@@ -45,6 +45,7 @@ _DEFAULTS: dict[str, Any] = {
     "creative_opencode_kickoff_message": "Read prompt.md and build it.",
     "creative_opencode_observe_sse": False,
     "creative_workspace_host_root": None,
+    "creative_workspace_folder": "",
     "creative_opencode_web_public_url": None,
     "creative_browser_integration": "opencode_extension",
     "creative_opencode_agent_id": "creative-builder",
@@ -142,7 +143,11 @@ class Settings(BaseModel):
     )
     creative_workspace_host_root: str | None = Field(
         default=None,
-        description="Host path for Creative attempt workspaces (OpenCode session directory); optional separate from data DB",
+        description="Host vault mount (deployment); operators use creative_workspace_folder in UI",
+    )
+    creative_workspace_folder: str = Field(
+        default="",
+        description="Subfolder under lab vault for attempts (relative, no absolute paths)",
     )
     creative_opencode_web_public_url: str | None = Field(
         default=None,

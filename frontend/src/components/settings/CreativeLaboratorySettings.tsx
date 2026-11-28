@@ -22,6 +22,7 @@ import { CreativeBrowseSetup } from "./CreativeBrowseSetup";
 import { CreativeOpenCodeSetup } from "./CreativeOpenCodeSetup";
 import { CreativePlaywrightSetup } from "./CreativePlaywrightSetup";
 import { CreativeStackScan } from "./CreativeStackScan";
+import { CreativeWorkspaceBrowser } from "./CreativeWorkspaceBrowser";
 
 const BROWSER_SETUP: Record<string, string[]> = {
   opencode_extension: [
@@ -45,7 +46,7 @@ const STEP_LABELS: Record<string, string> = {
   service_json: "Authentication valid",
   litellm: "Model catalog available",
   host_data_root: "BenchBase data volume",
-  creative_workspace: "Creative workspace root",
+  creative_workspace: "Lab storage folder",
   creative_arena: "Preview service reachable",
   browser_integration: "Agent visual feedback",
 };
@@ -133,35 +134,13 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
             ))}
           </List>
         </Alert>
-        <Stack gap={4}>
-          <Text size="sm" fw={500}>
-            Creative workspace root
+        {form.creative_arena_enabled ? (
+          <CreativeWorkspaceBrowser form={form} setForm={setForm} />
+        ) : (
+          <Text size="sm" c="dimmed">
+            Enable Creative Arena to pick a lab storage folder for new attempts.
           </Text>
-          <Text size="xs" c="dimmed">
-            New attempts are created under this folder on the OpenCode host (
-            <code>&lt;root&gt;/&lt;challenge&gt;/&lt;timestamp-…&gt;</code>). It does not have to live inside{" "}
-            <code>docker/data</code> — only pick a path BenchBase can reach. In Docker, set{" "}
-            <code>BENCHBASE_CREATIVE_HOST</code> in <code>docker/.env</code> to this same absolute path and recreate
-            the container (compose mounts it at <code>/app/creative_workspaces</code>).
-          </Text>
-          <TextInput
-            label="Host folder for attempt workspaces"
-            placeholder="/home/you/html-lab-workspaces"
-            value={
-              form.creative_workspace_host_root ??
-              configQuery.data?.workspace_host_root ??
-              ""
-            }
-            onChange={(e) =>
-              setForm({ ...form, creative_workspace_host_root: e.currentTarget.value.trim() || null })
-            }
-            description={
-              configQuery.data?.workspace_separate_volume
-                ? `Mounted separately · ${configQuery.data.workspace_summary ?? ""}`
-                : "Default: ${BENCHBASE_HOST_DATA}/creative when unset in compose"
-            }
-          />
-        </Stack>
+        )}
 
         <Switch
           label="OpenCode assisted kickoff"

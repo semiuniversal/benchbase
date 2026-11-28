@@ -6,6 +6,10 @@ Prepare a reconciled implementation plan, not code. Review the OpenCode integrat
 ## Product workflow
 Select or create a challenge, choose a model, provision a clean workspace, start a native OpenCode session with `Read prompt.md and build it.`, observe and refine the work, declare the outcome, score it and return to the preserved artifact later.
 
+## Remote operator rule ([ADR-014](decisions/ADR-014-creative-remote-operator.md))
+
+A user on **BenchBase only** (LAN/Tailscale browser, **no** SSH or host filesystem) must be able to **initiate, observe, complete, and review** a creative challenge. Host provisioning is **admin-once**; day-to-day work stays in the BenchBase + OpenCode browser surfaces.
+
 ## Requirements
 
 | Area | Requirements |

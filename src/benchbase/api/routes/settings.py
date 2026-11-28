@@ -42,6 +42,7 @@ class SettingsOut(BaseModel):
     creative_opencode_kickoff_message: str = "Read prompt.md and build it."
     creative_opencode_observe_sse: bool = False
     creative_workspace_host_root: str | None = None
+    creative_workspace_folder: str = ""
     creative_browser_integration: str = "opencode_extension"
     creative_kasm_cdp_endpoint: str | None = None
     creative_kasm_mcp_url: str | None = "http://127.0.0.1:9004/mcp"
@@ -139,6 +140,10 @@ class SettingsUpdate(BaseModel):
     creative_opencode_kickoff_message: str | None = Field(default=None)
     creative_opencode_observe_sse: bool | None = Field(default=None)
     creative_workspace_host_root: str | None = Field(default=None)
+    creative_workspace_folder: str | None = Field(
+        default=None,
+        description="Subfolder under lab vault (relative path, UI browser)",
+    )
     creative_browser_integration: str | None = Field(
         default=None,
         description="opencode_extension | playwright_headless | kasm_playwright",
@@ -186,6 +191,16 @@ def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
         update_data["creative_browser_integration"] = normalize_browser_integration(
             str(raw) if raw is not None else None
         )
+    if "creative_workspace_folder" in update_data:
+        from benchbase.creative.paths import normalize_workspace_folder
+
+        raw = update_data.get("creative_workspace_folder")
+        try:
+            update_data["creative_workspace_folder"] = normalize_workspace_folder(
+                str(raw) if raw is not None else ""
+            )
+        except ValueError:
+            update_data["creative_workspace_folder"] = ""
     for key in (
         "creative_playwright_executable",
         "creative_playwright_browsers_path",
@@ -245,6 +260,7 @@ def settings_to_out(settings: Settings) -> SettingsOut:
         creative_kasm_mcp_url=settings.creative_kasm_mcp_url,
         creative_kasm_ui_url=settings.creative_kasm_ui_url,
         creative_workspace_host_root=settings.creative_workspace_host_root,
+        creative_workspace_folder=settings.creative_workspace_folder or "",
         diagnostic_analytical_route=settings.diagnostic_analytical_route,
     )
 
@@ -475,6 +491,40 @@ async def creative_environment_check():
 
 
 @router.get(
+    "/creative-workspace/browse",
+    operation_id="browse_creative_workspace",
+    summary="List folders in lab storage (operator-safe, no host paths)",
+)
+async def creative_workspace_browse(folder: str = Query(default="")):
+    from benchbase.creative.workspace_fs import browse_folder
+
+    try:
+        return browse_folder(folder, load_settings())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post(
+    "/creative-workspace/folder",
+    operation_id="create_creative_workspace_folder",
+    summary="Create a subfolder in lab storage",
+)
+async def creative_workspace_mkdir(body: dict[str, str]):
+    from benchbase.creative.workspace_fs import create_folder
+
+    parent = str(body.get("parent") or "")
+    name = str(body.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="name required")
+    try:
+        return create_folder(parent=parent, name=name, settings=load_settings())
+    except FileExistsError:
+        raise HTTPException(status_code=409, detail="Folder already exists") from None
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get(
     "/creative-lab-config",
     operation_id="get_creative_lab_config",
     summary="Read-only Creative Lab deployment display (no secrets)",
@@ -484,16 +534,13 @@ async def creative_lab_config():
     import os
 
     from benchbase.creative.deployment import host_data_root
-    from benchbase.creative.paths import (
-        creative_workspace_ready,
-        creative_workspaces_container_root,
-        creative_workspaces_host_root,
-    )
+    from benchbase.creative.paths import creative_workspace_ready, normalize_workspace_folder
+    from benchbase.creative.workspace_fs import browse_folder
 
     s = load_settings()
     data_ok, _ = host_data_root(s)
     ws_ok, ws_detail = creative_workspace_ready(s)
-    host_path = creative_workspaces_host_root(s)
+    browse = browse_folder(s.creative_workspace_folder or "", s)
     browser = (s.creative_opencode_web_public_url or "").strip() or None
     bpol = browser_policy_dict(s)
     separate_mount = bool(os.environ.get("BENCHBASE_CREATIVE_WORKSPACE_DIR", "").strip())
@@ -504,8 +551,8 @@ async def creative_lab_config():
         "internal_api_url": (s.creative_opencode_api_url or "").strip() or None,
         "auth_mode": "HTTP Basic" if (s.creative_opencode_auth or "basic") == "basic" else s.creative_opencode_auth,
         "workspace_configured": ws_ok and data_ok,
-        "workspace_host_root": host_path,
-        "workspace_container_root": str(creative_workspaces_container_root()),
+        "workspace_folder": normalize_workspace_folder(s.creative_workspace_folder or ""),
+        "workspace_label": browse.get("selected_label"),
         "workspace_separate_volume": separate_mount,
         "workspace_summary": ws_detail,
         "credentials_mounted": bool(s.creative_opencode_service_json),
