@@ -26,7 +26,7 @@ import { notifications } from "@mantine/notifications";
 import { IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { buildModelMaps, ModelDot, modelColor } from "../models/ModelColor";
 import { ConfirmDangerDialog } from "../ConfirmDangerDialog";
@@ -205,7 +205,9 @@ export function CreativeArenaPage() {
     queryKey: ["creative-environment-check"],
     queryFn: () => api.settings.creativeEnvironmentCheck(),
     enabled: Boolean(settings.data?.creative_arena_enabled),
-    staleTime: 60_000,
+    staleTime: 30_000,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
   const opencodeQualified = Boolean(envCheck.data?.opencode_qualified);
 
@@ -527,13 +529,48 @@ export function CreativeArenaPage() {
       </Text>
       {settings.data?.creative_arena_enabled &&
       (settings.data?.creative_opencode_mode ?? "off") !== "off" &&
+      envCheck.isSuccess &&
       !scoredReady ? (
-        <Alert color="yellow" title="Scored runs need agent browser feedback">
-          OpenCode kickoff is on, but visual validation is not ready (
-          {browserIntegration === "opencode_extension"
-            ? "pair the Browse Chrome extension — Settings → Creative Laboratory"
-            : "finish the browser path in Settings → Creative Laboratory"}
-          ). Mock harness still works; iframe preview is for reviewers only.
+        <Alert
+          color="yellow"
+          title="Scored runs need agent browser feedback"
+          withCloseButton
+          onClose={() => void envCheck.refetch()}
+        >
+          {envCheck.data?.browser_detail ||
+            (browserIntegration === "opencode_extension"
+              ? "OpenCode must show browse MCP as connected (extension paired on your testing machine)."
+              : "Finish the browser path in Settings → Creative Laboratory.")}{" "}
+          Saved Settings are unchanged — this is a live check against OpenCode. Pairing can drop after
+          OpenCode restarts until browse is connected again.
+          <Group mt="xs">
+            <Button
+              size="xs"
+              variant="light"
+              loading={envCheck.isFetching}
+              onClick={() => void envCheck.refetch()}
+            >
+              Re-check now
+            </Button>
+            <Button size="xs" variant="subtle" component={Link} to="/settings">
+              Creative Laboratory settings
+            </Button>
+          </Group>
+        </Alert>
+      ) : null}
+      {settings.data?.creative_arena_enabled &&
+      (settings.data?.creative_opencode_mode ?? "off") !== "off" &&
+      envCheck.isSuccess &&
+      scoredReady ? (
+        <Alert color="green" variant="light" title="Ready for scored runs">
+          OpenCode and browse MCP passed at{" "}
+          {envCheck.data?.checked_at
+            ? new Date(envCheck.data.checked_at).toLocaleTimeString()
+            : "last check"}
+          .{" "}
+          <Anchor size="xs" onClick={() => void envCheck.refetch()}>
+            Re-check
+          </Anchor>
         </Alert>
       ) : null}
 

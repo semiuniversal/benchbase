@@ -57,6 +57,7 @@ export function SettingsPage() {
       setApiKeyInput("");
       queryClient.invalidateQueries({ queryKey: ["settings"] });
       queryClient.invalidateQueries({ queryKey: ["model-scorecard"] });
+      queryClient.invalidateQueries({ queryKey: ["creative-environment-check"] });
       notifications.show({ title: "Saved", message: "Settings updated.", color: "green" });
     },
     onError: (err: Error) => {

@@ -898,11 +898,13 @@ export const api = {
       request<CreativePlaywrightCheckResult>("/settings/creative-browse-check", { method: "POST" }),
     creativeEnvironmentCheck: () =>
       request<{
+        checked_at?: string;
         opencode_qualified?: boolean;
         browser_qualified?: boolean;
         creative_ready?: boolean;
         creative_scored_ready?: boolean;
         browser_integration?: string;
+        browser_detail?: string;
         http_only_deployment?: boolean;
         steps?: Array<{ id: string; title: string; status: string; detail: string }>;
         hints?: Record<string, string | null>;
