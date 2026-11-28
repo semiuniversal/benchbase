@@ -118,6 +118,31 @@ def check_api_reachable() -> tuple[bool, str]:
         return False, msg
 
 
+def create_pair_connect_url(browser_base: str) -> str:
+    """One-time browser link (no HttpApi password prompt). Expires in ~5 minutes."""
+    base = (browser_base or "").strip().rstrip("/")
+    if not base:
+        raise OpenCodeHttpError("browser_base required for pair")
+    if _auth_mode() == "cli":
+        proc = subprocess.run(
+            ["opencode", "pair", "--url", base, "-y"],
+            capture_output=True,
+            text=True,
+            timeout=30.0,
+        )
+        for line in (proc.stdout or "").splitlines():
+            line = line.strip()
+            if line.startswith("http") and "/auth/connect/" in line:
+                return line
+        raise OpenCodeHttpError(f"pair failed: {(proc.stdout or proc.stderr or '')[:300]}")
+    resp = _http_request("POST", "/api/pair", body={"url": base}, timeout=15.0)
+    data = resp.get("data") if isinstance(resp.get("data"), dict) else resp
+    code = data.get("code") if isinstance(data, dict) else None
+    if not code:
+        raise OpenCodeHttpError(f"pair missing code: {resp!r}")
+    return f"{base}/auth/connect/{code}"
+
+
 def web_base_from_info(info: dict[str, Any]) -> str:
     data = info.get("data") if isinstance(info.get("data"), dict) else info
     urls = data.get("urls") if isinstance(data, dict) else None

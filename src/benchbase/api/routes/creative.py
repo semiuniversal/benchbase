@@ -478,6 +478,49 @@ async def create_mock_attempt(body: MockAttemptBody, db: AsyncSession = Depends(
     return await start_attempt(StartAttemptBody(model_name=body.model_name, harness="mock"), db)
 
 
+@router.get("/attempts/{attempt_uuid}/opencode-browser-entry")
+async def opencode_browser_entry(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
+    """Tailscale-safe OpenCode entry: one-time connect link (no operator password)."""
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    attempt = await _get_attempt(db, attempt_uuid)
+    telem = _parse_telemetry(attempt.telemetry_json)
+    session_id = telem.get("opencode_session_id")
+    if not session_id:
+        raise HTTPException(404, "No OpenCode session for this attempt")
+    session_url = _opencode_session_link(telem)
+    if not session_url:
+        raise HTTPException(503, "Session URL not available")
+    from benchbase.creative.opencode_urls import resolve_opencode_session_link
+
+    info_urls = telem.get("opencode_info_urls")
+    urls = [str(u) for u in info_urls] if isinstance(info_urls, list) else None
+    if not urls:
+        try:
+            from benchbase.creative.opencode_http import get_info
+
+            info = get_info(probe=True)
+            data = info.get("data") if isinstance(info.get("data"), dict) else info
+            if isinstance(data, dict) and isinstance(data.get("urls"), list):
+                urls = [str(u) for u in data["urls"]]
+        except Exception as exc:
+            raise HTTPException(503, f"OpenCode unavailable: {exc}") from exc
+    _, browser_base, _ = resolve_opencode_session_link(str(session_id), info_urls=urls)
+    if not browser_base:
+        raise HTTPException(503, "Browser OpenCode URL not configured")
+    try:
+        from benchbase.creative.opencode_http import create_pair_connect_url
+
+        connect_url = create_pair_connect_url(browser_base)
+    except Exception as exc:
+        raise HTTPException(503, f"OpenCode pair failed: {exc}") from exc
+    return {
+        "connect_url": connect_url,
+        "session_url": session_url,
+        "expires_in": 300,
+    }
+
+
 @router.get("/attempts/{attempt_uuid}/bootstrap")
 async def get_bootstrap(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
     if not _creative_enabled():

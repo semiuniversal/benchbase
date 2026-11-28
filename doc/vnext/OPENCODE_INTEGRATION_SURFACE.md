@@ -243,7 +243,7 @@ Read-only `session.get` (2026-11-28): agent seat `inkling2-mini-nvfp4-mx8-mastif
 | `session.message.list` | Saved redacted artifact |
 | `session.compact` | Skipped (session too small) |
 | `session.remove` | OK |
-| Web URL | OpenCode 2.x: `{browser_base}/server/{base64(browser_base)}/session/{id}` (not legacy `/session/{id}`). **Operators:** Tailscale reachability + org identity (e.g. Google) — **not** HttpApi `service.json` credentials in the browser. |
+| Web URL | OpenCode 2.x: `{browser_base}/server/{base64(server)}/session/{id}`. **Operators:** Tailscale only; BenchBase `POST /api/pair` → `/auth/connect/{code}` (no HttpApi password in the browser). |
 
 **Optional tool step:** not exercised (minimal charter).
 
