@@ -1,5 +1,7 @@
 # Creative Lab — browser integration (three paths)
 
+**Product default (OpenCode 2.x):** pair the **Browse** Chrome extension with the OpenCode host (`browse install` / `browse pair`). This superseded earlier spec language that treated Playwright-on-the-worker as the main path.
+
 Scored interactive attempts **require** agent browser validation. BenchBase reviewer **iframe** preview does not satisfy that requirement.
 
 | Settings `creative_browser_integration` | Who runs the browser | Primary skills |

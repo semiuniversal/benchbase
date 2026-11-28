@@ -73,6 +73,18 @@ Research deliverables (no production config / route changes):
 
 Optional: `agent` in create body; model/agent switches: `session.switchModel`, `session.switchAgent`.
 
+### Browse (Creative Lab default — OpenCode 2.x)
+
+Agent visual feedback for scored attempts uses the **browse** MCP + Chrome extension ([product docs](https://opencode.ai/product/browse)).
+
+| Check | Method |
+|-------|--------|
+| MCP registered / live | `GET /api/mcp` → `{ "data": [{ "name": "browse", "status": { "status": "connected" } }] }` |
+| Pairing trace (host) | `browse pair --list` |
+| Install | `curl -fsSL https://opencode.ai/browse/install \| bash` → adds `mcp.servers.browse` to `opencode.jsonc` |
+
+BenchBase **creative_scored_ready** treats `browse` **connected** as browser qualified when `creative_browser_integration` is `opencode_extension`.
+
 ### Failure modes
 
 | Symptom | Likely cause |

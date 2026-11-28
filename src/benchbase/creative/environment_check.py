@@ -11,6 +11,7 @@ from typing import Any
 from benchbase.config import Settings, inference_server_origin, load_settings
 from benchbase.creative.deployment import host_data_root, http_only_deployment, service_json_ready
 from benchbase.creative.opencode_check import OPENCODE_TEMPLATE, _step
+from benchbase.creative.browse_check import mcp_browse_status
 from benchbase.creative.opencode_http import check_api_reachable
 from benchbase.creative.browser_policy import browser_policy_dict
 from benchbase.creative.opencode_policy import normalize_opencode_mode
@@ -129,39 +130,66 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
 
     browser = browser_policy_dict(s)
     bmode = browser["integration"]
+    browser_qualified = False
+    browser_detail = ""
     if bmode == "opencode_extension":
-        steps.append(
-            _step(
-                "browser_integration",
-                "Agent browser (Chrome extension)",
-                "pass" if public else "warn",
-                "Install OpenCode Chrome extension; open session URL on same machine as Chrome.",
+        if api_ok and mode != "off":
+            browse_st, browse_detail = mcp_browse_status()
+            browser_qualified = browse_st == "pass"
+            browser_detail = browse_detail
+            steps.append(
+                _step(
+                    "browser_integration",
+                    "Agent visual feedback (browse MCP)",
+                    browse_st,
+                    browse_detail,
+                )
             )
-        )
+        else:
+            steps.append(
+                _step(
+                    "browser_integration",
+                    "Agent visual feedback (browse MCP)",
+                    "skip" if mode == "off" else "fail",
+                    "Enable OpenCode kickoff and fix API checks first, then pair browse extension.",
+                )
+            )
     elif bmode == "playwright_headless":
-        pw = normalize_playwright_mode(s.creative_playwright_mode)
+        from benchbase.creative.playwright_check import run_presence_check
+
+        pw_report = run_presence_check(s)
+        browser_qualified = bool(pw_report.get("qualified"))
+        if browser_qualified:
+            browser_detail = "Playwright + Chromium qualified on this BenchBase host"
+        else:
+            fails = [
+                st.get("detail", "")
+                for st in (pw_report.get("steps") or [])
+                if isinstance(st, dict) and st.get("status") == "fail"
+            ]
+            browser_detail = fails[0] if fails else "Enable Playwright mode and run the headless browser wizard"
         steps.append(
             _step(
                 "browser_integration",
-                "Agent browser (headless Playwright / browser-use)",
-                "pass" if pw != "off" else "warn",
-                f"creative_playwright_mode={pw} (enable use_existing or install_managed in Advanced)",
+                "Agent visual feedback (headless browser)",
+                "pass" if browser_qualified else ("skip" if mode == "off" else "fail"),
+                browser_detail,
             )
         )
     else:
         cdp = browser.get("kasm_cdp_endpoint")
+        browser_qualified = bool(cdp)
+        browser_detail = cdp or "Set Kasm CDP in Settings"
         steps.append(
             _step(
                 "browser_integration",
-                "Agent browser (Kasm Playwright MCP)",
-                "pass" if cdp else "warn",
-                cdp or "Set creative_kasm_cdp_endpoint in Settings; start kasm-playwright-mcp on host",
+                "Agent visual feedback (Kasm Playwright MCP)",
+                "pass" if browser_qualified else "fail",
+                browser_detail,
             )
         )
 
-    pw_required = bmode == "playwright_headless" and normalize_playwright_mode(
-        s.creative_playwright_mode
-    ) == "off"
+    pw_required = bmode == "playwright_headless"
 
     opencode_qualified = (
         mode != "off"
@@ -171,12 +199,13 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
         and api_ok
         and (http_only or True)
     )
-    ready_to_run = (
+    scored_ready = (
         s.creative_arena_enabled
+        and mode != "off"
         and opencode_qualified
-        if mode != "off"
-        else s.creative_arena_enabled
+        and browser_qualified
     )
+    ready_to_run = scored_ready if mode != "off" else s.creative_arena_enabled
 
     return {
         "checked_at": datetime.now(UTC).isoformat(),
@@ -184,10 +213,13 @@ def run_creative_environment_check(settings: Settings | None = None) -> dict[str
         "http_only_deployment": http_only,
         "opencode_mode": mode,
         "opencode_qualified": opencode_qualified,
+        "browser_qualified": browser_qualified if mode != "off" else True,
         "creative_ready": ready_to_run,
+        "creative_scored_ready": scored_ready,
         "mock_always_available": True,
         "browser_integration": bmode,
         "browser_setup_steps": browser.get("setup_steps"),
+        "browser_detail": browser_detail,
         "playwright_required": pw_required,
         "steps": steps,
         "hints": {

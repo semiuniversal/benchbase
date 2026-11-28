@@ -18,24 +18,25 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { api, type AppSettings } from "../../api/client";
+import { CreativeBrowseSetup } from "./CreativeBrowseSetup";
 import { CreativeOpenCodeSetup } from "./CreativeOpenCodeSetup";
 import { CreativePlaywrightSetup } from "./CreativePlaywrightSetup";
 import { CreativeStackScan } from "./CreativeStackScan";
 
 const BROWSER_SETUP: Record<string, string[]> = {
   opencode_extension: [
-    "Install the OpenCode browser extension (OpenCode UI → Settings → Browser / Extension).",
-    "Open the Creative session URL on the same machine as Chrome.",
-    "Connect the extension; agents use browse MCP on the OpenCode host.",
+    "Install the browse extension from Chrome Web Store (OpenCode walks you through this).",
+    "On the OpenCode host: curl -fsSL https://opencode.ai/browse/install | bash",
+    "Pair: browse pair (or let install open the extension setup page).",
+    "Restart OpenCode; GET /api/mcp must show browse status connected.",
   ],
   playwright_headless: [
-    "Configure Playwright or browser-use on the OpenCode host (Advanced wizard below).",
-    "Set Agent browser to headless mode above; save Settings.",
-    "Agents use revenant-browser-use in each workspace.",
+    "Set Agent browser above to Headless, then enable Playwright mode in Advanced.",
+    "Run the headless browser wizard on the OpenCode worker host (not only inside Docker).",
   ],
   kasm_playwright: [
-    "Start kasm-playwright-mcp on the OpenCode host (systemd user service).",
-    "Add streamable-http MCP in ~/.config/opencode/opencode.jsonc.",
+    "Start kasm-playwright-mcp on the OpenCode host.",
+    "Register streamable-http MCP in ~/.config/opencode/opencode.jsonc.",
     "Fill Kasm CDP / MCP URLs in Advanced; save Settings.",
   ],
 };
@@ -46,6 +47,7 @@ const STEP_LABELS: Record<string, string> = {
   litellm: "Model catalog available",
   host_data_root: "Shared workspace accessible",
   creative_arena: "Preview service reachable",
+  browser_integration: "Agent visual feedback",
 };
 
 type EnvStep = { id: string; title: string; status: string; detail: string };
@@ -62,6 +64,8 @@ export type CreativeLaboratorySettingsProps = {
 };
 
 export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratorySettingsProps) {
+  const browserMode = form.creative_browser_integration ?? "opencode_extension";
+
   const configQuery = useQuery({
     queryKey: ["creative-lab-config"],
     queryFn: () => api.settings.creativeLabConfig(),
@@ -83,7 +87,9 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
   const displaySteps = (data?.steps ?? []).filter((s: EnvStep) => s.id in STEP_LABELS) as EnvStep[];
 
   const opencodeOn = (form.creative_opencode_mode ?? "off") !== "off";
-  const ready = Boolean(data?.opencode_qualified);
+  const transportOk = Boolean(data?.opencode_qualified);
+  const browserOk = Boolean(data?.browser_qualified);
+  const scoredReady = Boolean(data?.creative_scored_ready);
   const mockOnly = !opencodeOn;
 
   return (
@@ -92,8 +98,9 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
         Creative Laboratory
       </Title>
       <Text size="sm" c="dimmed" mb="md">
-        Run challenges from <Link to="/creative">Creative</Link> — pick the model there, not here. This panel
-        only checks that the server can talk to OpenCode and your shared workspace.
+        Run challenges from <Link to="/creative">Creative</Link> — pick the model there, not here.
+        Scored interactive attempts require <strong>agent visual feedback</strong> (browse extension by
+        default). Mock runs skip OpenCode; iframe preview alone is not enough for scored validation.
       </Text>
 
       <Stack gap="md">
@@ -111,22 +118,19 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
         <TextInput label="Authentication" readOnly value={configQuery.data?.auth_mode ?? "HTTP Basic"} />
         <Select
           label="Agent browser for scored attempts"
-          description="Interactive challenges expect validation on this path. Reviewer iframe preview is separate."
-          value={form.creative_browser_integration ?? "opencode_extension"}
+          value={browserMode}
           onChange={(v) => setForm({ ...form, creative_browser_integration: v ?? "opencode_extension" })}
           data={[
-            { value: "opencode_extension", label: "OpenCode Chrome extension (default)" },
+            { value: "opencode_extension", label: "OpenCode Browse + Chrome extension (default)" },
             { value: "playwright_headless", label: "Headless Playwright / browser-use on OpenCode host" },
             { value: "kasm_playwright", label: "Kasm Chrome + Playwright MCP (CDP)" },
           ]}
         />
-        <Alert variant="light" title="Browser setup">
+        <Alert variant="light" title="What you need for scored runs">
           <List size="sm" spacing={4}>
-            {(BROWSER_SETUP[form.creative_browser_integration ?? "opencode_extension"] ?? []).map(
-              (step, i) => (
-                <List.Item key={i}>{step}</List.Item>
-              ),
-            )}
+            {(BROWSER_SETUP[browserMode] ?? []).map((step, i) => (
+              <List.Item key={i}>{step}</List.Item>
+            ))}
           </List>
         </Alert>
         <TextInput
@@ -149,8 +153,8 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
           label="OpenCode assisted kickoff"
           description={
             mockOnly
-              ? "Mock-only until you enable kickoff and tests pass (Save Settings after toggling)."
-              : "BenchBase creates an OpenCode session and kickoff prompt; you continue in native OpenCode."
+              ? "Mock-only until you enable kickoff (save after toggling)."
+              : "BenchBase creates an OpenCode session and kickoff prompt; continue in native OpenCode."
           }
           checked={opencodeOn}
           onChange={(e) =>
@@ -162,31 +166,44 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
           }
         />
 
+        {browserMode === "opencode_extension" ? <CreativeBrowseSetup form={form} /> : null}
+
         <Button variant="light" fullWidth loading={check.isPending} onClick={() => check.mutate()}>
           Test environment connection
         </Button>
 
         {data ? (
           <Stack gap={6}>
-            {ready && !mockOnly ? (
-              <Alert color="green" title="Ready for Creative → Run (OpenCode)">
-                Save Settings if you just enabled kickoff, then start an attempt from Creative.
+            {mockOnly ? (
+              <Alert color="blue" title="Mock runs only">
+                Creative → Run works with Mock (no OpenCode). Enable assisted kickoff when you want live
+                scored attempts.
               </Alert>
-            ) : ready && mockOnly ? (
-              <Alert color="blue" title="Ready for mock runs">
-                Creative → Run works now with Mock. Enable OpenCode kickoff when you want live sessions.
+            ) : scoredReady ? (
+              <Alert color="green" title="Ready for scored Creative → Run">
+                BenchBase ↔ OpenCode and agent browser checks passed. Save Settings if you changed anything.
               </Alert>
-            ) : !mockOnly ? (
-              <Alert color="orange" title="Fix failed checks below">
-                Mock runs still work. OpenCode needs deployment fixes (often docker/.env + UFW).
+            ) : transportOk && !browserOk ? (
+              <Alert color="orange" title="OpenCode connected — browser not ready">
+                The server can reach OpenCode, but agent visual feedback is not qualified. Complete Browse
+                pairing (default) or the headless/Kasm path above — do not assume scored runs are ready.
               </Alert>
-            ) : null}
+            ) : (
+              <Alert color="orange" title="Not ready for scored runs">
+                Fix failed checks below. Mock runs still work.
+              </Alert>
+            )}
             {displaySteps.map((s) => (
-              <Group key={s.id} gap="sm" wrap="nowrap">
+              <Group key={s.id} gap="sm" wrap="nowrap" align="flex-start">
                 <Dot status={s.status} />
-                <Text size="sm" style={{ flex: 1 }}>
-                  {STEP_LABELS[s.id] ?? s.title}
-                </Text>
+                <Stack gap={2} style={{ flex: 1 }}>
+                  <Text size="sm">{STEP_LABELS[s.id] ?? s.title}</Text>
+                  {s.id === "browser_integration" && s.detail ? (
+                    <Text size="xs" c="dimmed">
+                      {s.detail}
+                    </Text>
+                  ) : null}
+                </Stack>
                 <Badge size="sm" variant="light" color={s.status === "pass" ? "green" : s.status === "fail" ? "red" : "gray"}>
                   {s.status}
                 </Badge>
@@ -202,9 +219,10 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
           <Accordion.Panel>
             <Stack gap="sm">
               <Text size="xs" c="dimmed">
-                Playwright install paths, Kasm endpoints, host scans, and operator overrides.
+                Host scans and alternate browser paths. When Browse extension is selected, you do not need
+                Playwright here.
               </Text>
-              {(form.creative_browser_integration ?? "opencode_extension") === "kasm_playwright" ? (
+              {browserMode === "kasm_playwright" ? (
                 <Stack gap="xs">
                   <TextInput
                     label="Kasm CDP endpoint"
@@ -227,22 +245,26 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
                   />
                 </Stack>
               ) : null}
-              <Select
-                label="Playwright install (headless mode only)"
-                value={form.creative_playwright_mode ?? "off"}
-                onChange={(v) => setForm({ ...form, creative_playwright_mode: v ?? "off" })}
-                data={[
-                  { value: "off", label: "Off" },
-                  { value: "use_existing", label: "Use existing" },
-                  { value: "install_managed", label: "Managed install" },
-                ]}
-              />
+              {browserMode === "playwright_headless" ? (
+                <>
+                  <Select
+                    label="Playwright install (required for this mode)"
+                    value={form.creative_playwright_mode ?? "off"}
+                    onChange={(v) => setForm({ ...form, creative_playwright_mode: v ?? "off" })}
+                    data={[
+                      { value: "off", label: "Off — not ready" },
+                      { value: "use_existing", label: "Use existing" },
+                      { value: "install_managed", label: "Managed install" },
+                    ]}
+                  />
+                  <CreativePlaywrightSetup form={form} onApplySuggested={(patch) => setForm({ ...form, ...patch })} />
+                </>
+              ) : null}
               <CreativeStackScan
                 enabled={Boolean(form.creative_arena_enabled)}
                 form={form}
                 onApply={(patch) => setForm({ ...form, ...patch })}
               />
-              <CreativePlaywrightSetup form={form} onApplySuggested={(patch) => setForm({ ...form, ...patch })} />
               <CreativeOpenCodeSetup form={form} onApplySuggested={(patch) => setForm({ ...form, ...patch })} />
             </Stack>
           </Accordion.Panel>

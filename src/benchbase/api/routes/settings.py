@@ -449,6 +449,28 @@ async def creative_opencode_check():
     return run_presence_check(load_settings())
 
 
+@router.get(
+    "/creative-browse-recipes",
+    operation_id="get_creative_browse_recipes",
+    summary="OpenCode Browse (Chrome extension) install steps",
+)
+async def creative_browse_recipes():
+    from benchbase.creative.browse_check import browse_install_recipes
+
+    return browse_install_recipes()
+
+
+@router.post(
+    "/creative-browse-check",
+    operation_id="check_creative_browse",
+    summary="Probe OpenCode browse MCP (Chrome extension pairing)",
+)
+async def creative_browse_check():
+    from benchbase.creative.browse_check import run_browse_presence_check
+
+    return run_browse_presence_check(load_settings())
+
+
 @router.post(
     "/creative-environment-check",
     operation_id="check_creative_environment",

@@ -198,10 +198,9 @@ export function CreativeArenaPage() {
     staleTime: 60_000,
   });
   const opencodeQualified = Boolean(envCheck.data?.opencode_qualified);
+  const scoredReady = Boolean(envCheck.data?.creative_scored_ready);
+  const browserIntegration = envCheck.data?.browser_integration ?? "opencode_extension";
   const models = useQuery({ queryKey: ["models"], queryFn: api.models.list });
-  const playwrightOff =
-    settings.data?.creative_arena_enabled &&
-    (settings.data?.creative_playwright_mode ?? "off") === "off";
   const modelMaps = useMemo(() => buildModelMaps(models.data ?? []), [models.data]);
   const runningModels = useMemo(
     () => (models.data ?? []).filter((m) => m.is_active || m.status === "active"),
@@ -265,10 +264,10 @@ export function CreativeArenaPage() {
   }, [attemptDetail.data?.rating, attemptDetail.data?.notes, attemptDetail.data?.rubric_scores, attemptUuid]);
 
   useEffect(() => {
-    if ((settings.data?.creative_opencode_mode ?? "off") !== "off" && opencodeQualified) {
+    if ((settings.data?.creative_opencode_mode ?? "off") !== "off" && scoredReady) {
       setHarness("opencode");
     }
-  }, [settings.data?.creative_opencode_mode, opencodeQualified]);
+  }, [settings.data?.creative_opencode_mode, scoredReady]);
 
   const fileList = useQuery({
     queryKey: ["creative-files", attemptUuid],
@@ -456,11 +455,16 @@ export function CreativeArenaPage() {
         Run models against creative challenges: pick a brief, assisted OpenCode kickoff when qualified,
         preview static artifacts, declare outcome, and rate with optional rubric criteria.
       </Text>
-      {playwrightOff ? (
-        <Text size="xs" c="dimmed">
-          Playwright off — optional agent screenshots only. Preview and rating work in your browser
-          (Tailscale).
-        </Text>
+      {settings.data?.creative_arena_enabled &&
+      (settings.data?.creative_opencode_mode ?? "off") !== "off" &&
+      !scoredReady ? (
+        <Alert color="yellow" title="Scored runs need agent browser feedback">
+          OpenCode kickoff is on, but visual validation is not ready (
+          {browserIntegration === "opencode_extension"
+            ? "pair the Browse Chrome extension — Settings → Creative Laboratory"
+            : "finish the browser path in Settings → Creative Laboratory"}
+          ). Mock harness still works; iframe preview is for reviewers only.
+        </Alert>
       ) : null}
 
       <Tabs value={pageTab} onChange={(v) => v && setPage(v as PageTab)}>

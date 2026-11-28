@@ -93,6 +93,20 @@ def get_info(*, probe: bool = False) -> dict[str, Any]:
     return _http_request("GET", "/api/info", timeout=timeout)
 
 
+def list_mcp(*, probe: bool = False) -> dict[str, Any]:
+    timeout = HTTP_PROBE_TIMEOUT if probe else HTTP_KICKOFF_TIMEOUT
+    if _auth_mode() == "cli":
+        return _cli_api("GET", "/api/mcp", timeout=timeout)
+    return _http_request("GET", "/api/mcp", timeout=timeout)
+
+
+def get_agents(*, probe: bool = False) -> dict[str, Any]:
+    timeout = HTTP_PROBE_TIMEOUT if probe else HTTP_KICKOFF_TIMEOUT
+    if _auth_mode() == "cli":
+        return _cli_api("GET", "/api/agent", timeout=timeout)
+    return _http_request("GET", "/api/agent", timeout=timeout)
+
+
 def check_api_reachable() -> tuple[bool, str]:
     try:
         info = get_info(probe=True)
