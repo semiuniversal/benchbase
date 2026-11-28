@@ -18,7 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from benchbase.config import load_settings
-from benchbase.creative.attempt_tasks import cancel_attempt, execute_mock_attempt, terminal_event
+from benchbase.creative.attempt_delete import delete_attempt_record, prune_vault_workspaces
+from benchbase.creative.attempt_tasks import (
+    attempt_is_active,
+    cancel_attempt,
+    execute_mock_attempt,
+    terminal_event,
+)
 from benchbase.creative.challenge_catalog import (
     default_challenge_id,
     discover_challenges,
@@ -575,6 +581,46 @@ async def list_attempts(
                 continue
         rows_out.append(summary)
     return rows_out
+
+
+@router.delete(
+    "/attempts",
+    operation_id="delete_all_creative_attempts",
+    summary="Delete all creative attempts",
+)
+async def delete_all_attempts(db: AsyncSession = Depends(get_db)):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    rows = list(await db.scalars(select(CreativeAttempt)))
+    if any(attempt_is_active(r.attempt_uuid) for r in rows):
+        raise HTTPException(400, "A mock attempt is still running; cancel it first.")
+    deleted = 0
+    workspaces = 0
+    for row in rows:
+        try:
+            result = await delete_attempt_record(db, row, remove_files=True)
+            if result.get("workspace_removed"):
+                workspaces += 1
+            deleted += 1
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+    pruned = prune_vault_workspaces()
+    return {"deleted": deleted, "workspaces_removed": workspaces, "vault_pruned": pruned}
+
+
+@router.delete(
+    "/attempts/{attempt_uuid}",
+    operation_id="delete_creative_attempt",
+    summary="Delete one creative attempt",
+)
+async def delete_one_attempt(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    attempt = await _get_attempt(db, attempt_uuid)
+    try:
+        return await delete_attempt_record(db, attempt, remove_files=True)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @router.get("/attempts/{attempt_uuid}")

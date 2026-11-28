@@ -21,12 +21,15 @@ import {
   Modal,
   Anchor,
 } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
+import { IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { buildModelMaps, ModelDot, modelColor } from "../models/ModelColor";
+import { ConfirmDangerDialog } from "../ConfirmDangerDialog";
 import { CreativePreviewPanel } from "./CreativePreviewPanel";
 import { CreativeSourceViewer } from "./CreativeSourceViewer";
 
@@ -143,6 +146,8 @@ export function CreativeArenaPage() {
   const [newChallengeTitle, setNewChallengeTitle] = useState("");
   const [newChallengePrompt, setNewChallengePrompt] = useState("");
   const [rubricDraft, setRubricDraft] = useState<Record<string, number>>({});
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [clearAllOpen, { open: openClearAll, close: closeClearAll }] = useDisclosure(false);
   const logEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
@@ -395,6 +400,46 @@ export function CreativeArenaPage() {
     },
   });
 
+  const deleteAttempt = useMutation({
+    mutationFn: (uuid: string) =>
+      creativeFetch<{ deleted: boolean }>(`/attempts/${uuid}`, { method: "DELETE" }),
+    onSuccess: (_data, uuid) => {
+      void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
+      void queryClient.removeQueries({ queryKey: ["creative-attempt", uuid] });
+      if (attemptUuid === uuid) {
+        setAttemptUuid(null);
+        const next = new URLSearchParams(searchParams);
+        next.delete("attempt");
+        setSearchParams(next, { replace: true });
+      }
+      notifications.show({ title: "Deleted", message: uuid.slice(0, 8), color: "green" });
+      setDeleteTarget(null);
+    },
+    onError: (err: Error) => {
+      notifications.show({ title: "Delete failed", message: err.message, color: "red" });
+    },
+  });
+
+  const deleteAllAttempts = useMutation({
+    mutationFn: () => creativeFetch<{ deleted: number }>("/attempts", { method: "DELETE" }),
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
+      setAttemptUuid(null);
+      const next = new URLSearchParams(searchParams);
+      next.delete("attempt");
+      setSearchParams(next, { replace: true });
+      closeClearAll();
+      notifications.show({
+        title: "Gallery cleared",
+        message: `${data.deleted} attempt(s) removed`,
+        color: "green",
+      });
+    },
+    onError: (err: Error) => {
+      notifications.show({ title: "Clear failed", message: err.message, color: "red" });
+    },
+  });
+
   const cancelRun = useMutation({
     mutationFn: (uuid: string) =>
       creativeFetch(`/attempts/${uuid}/cancel`, { method: "POST" }),
@@ -625,6 +670,18 @@ export function CreativeArenaPage() {
             >
               {harness === "opencode" ? "Start + kickoff" : "Start attempt (mock)"}
             </Button>
+            {attemptUuid ? (
+              <Button
+                variant="light"
+                color="red"
+                size="compact-sm"
+                leftSection={<IconTrash size={14} />}
+                loading={deleteAttempt.isPending && deleteTarget === attemptUuid}
+                onClick={() => setDeleteTarget(attemptUuid)}
+              >
+                Delete attempt
+              </Button>
+            ) : null}
             {attemptUuid &&
             attemptDetail.data &&
             !["completed", "failed", "cancelled", "abandoned"].includes(attemptDetail.data.status) ? (
@@ -872,6 +929,21 @@ export function CreativeArenaPage() {
         </Tabs.Panel>
 
         <Tabs.Panel value="gallery" pt="md">
+          <Group justify="space-between" mb="md">
+            <Text size="sm" c="dimmed">
+              Past runs for this lab; delete mistakes or clear the list.
+            </Text>
+            <Button
+              variant="light"
+              color="red"
+              size="xs"
+              leftSection={<IconTrash size={14} />}
+              disabled={!(gallery.data?.length ?? 0)}
+              onClick={openClearAll}
+            >
+              Clear all attempts
+            </Button>
+          </Group>
           {compareA && attemptUuid && compareQuery.data ? (
             <Alert color="blue" mb="md" title="Compare (same challenge revision)">
               <Text size="sm">
@@ -928,12 +1000,39 @@ export function CreativeArenaPage() {
                   >
                     Compare A
                   </Button>
+                  <Button
+                    size="xs"
+                    variant="light"
+                    color="red"
+                    onClick={() => setDeleteTarget(row.attempt_uuid)}
+                  >
+                    Delete
+                  </Button>
                 </Group>
               </Card>
             ))}
           </SimpleGrid>
         </Tabs.Panel>
       </Tabs>
+
+      <ConfirmDangerDialog
+        opened={Boolean(deleteTarget)}
+        onCancel={() => setDeleteTarget(null)}
+        title="Delete this attempt?"
+        body="Removes the database row and workspace on the server. Cannot be undone."
+        confirmLabel="Delete attempt"
+        loading={deleteAttempt.isPending}
+        onConfirm={() => deleteTarget && deleteAttempt.mutate(deleteTarget)}
+      />
+      <ConfirmDangerDialog
+        opened={clearAllOpen}
+        onCancel={closeClearAll}
+        title="Clear all creative attempts?"
+        body="Deletes every gallery entry and attempt workspace. Challenges and settings are kept."
+        confirmLabel="Clear all"
+        loading={deleteAllAttempts.isPending}
+        onConfirm={() => deleteAllAttempts.mutate()}
+      />
     </Stack>
   );
 }

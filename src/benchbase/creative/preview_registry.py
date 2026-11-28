@@ -69,6 +69,16 @@ def _save_disk() -> None:
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
+def unregister_project(attempt_uuid: str) -> bool:
+    """Drop preview registration for an attempt."""
+    ensure_bootstrapped()
+    if attempt_uuid not in _registry:
+        return False
+    _registry.pop(attempt_uuid, None)
+    _save_disk()
+    return True
+
+
 def register_project(attempt_uuid: str, project_root: Path) -> PreviewRegistration:
     resolved = project_root.resolve()
     if not resolved.is_dir():
