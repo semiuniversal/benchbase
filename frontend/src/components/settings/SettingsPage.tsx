@@ -1,5 +1,4 @@
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -22,9 +21,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type AppSettings, type SettingsUpdatePayload } from "../../api/client";
 import { ConfirmDangerDialog } from "../ConfirmDangerDialog";
-import { CreativeEnvironmentCard } from "./CreativeEnvironmentCard";
-import { CreativePlaywrightSetup } from "./CreativePlaywrightSetup";
-import { CreativeStackScan } from "./CreativeStackScan";
+import { CreativeLaboratorySettings } from "./CreativeLaboratorySettings";
 
 function buildSettingsPayload(
   form: Partial<AppSettings>,
@@ -322,80 +319,15 @@ export function SettingsPage() {
 
           <Title order={4}>Features</Title>
           <Switch
-            label="Creative Arena"
-            description="Creative challenges, attempts, gallery, and previews. Off by default on fresh installs."
+            label="Creative Laboratory"
+            description="Challenges, assisted OpenCode kickoff, gallery, and static previews."
             checked={Boolean(form.creative_arena_enabled)}
             onChange={(e) =>
               setForm({ ...form, creative_arena_enabled: e.currentTarget.checked })
             }
           />
           {form.creative_arena_enabled ? (
-            <Stack gap="xs" mt="xs">
-              <CreativeStackScan
-                enabled={Boolean(form.creative_arena_enabled)}
-                form={form}
-                onApply={(patch) => setForm({ ...form, ...patch })}
-              />
-              <Select
-                label="Agent browser (Playwright)"
-                description="OpenCode agents may use headless Chromium during attempts. Reviewers always use the iframe static preview."
-                value={form.creative_playwright_mode ?? "off"}
-                onChange={(v) => setForm({ ...form, creative_playwright_mode: v ?? "off" })}
-                data={[
-                  { value: "off", label: "Off — no agent browser checks" },
-                  { value: "use_existing", label: "Use existing Playwright/Chromium install" },
-                  { value: "install_managed", label: "Managed install (owner runs playwright install)" },
-                ]}
-              />
-              {(form.creative_playwright_mode ?? "off") === "off" ? (
-                <Text size="xs" c="dimmed">
-                  Playwright is optional (agent screenshots in gallery). Static iframe preview uses
-                  your browser via Tailscale; no Playwright required on the server.
-                </Text>
-              ) : null}
-              {(form.creative_playwright_mode ?? "off") === "use_existing" ||
-              (form.creative_playwright_mode ?? "off") === "install_managed" ? (
-                <>
-                  <TextInput
-                    label="Chromium executable"
-                    description="Auto-detected when possible. Override only if the worker host differs from this server."
-                    placeholder="Filled by host scan when Chromium is found"
-                    value={form.creative_playwright_executable ?? ""}
-                    onChange={(e) =>
-                      setForm({ ...form, creative_playwright_executable: e.currentTarget.value || null })
-                    }
-                  />
-                  <TextInput
-                    label="PLAYWRIGHT_BROWSERS_PATH"
-                    description="Usually ~/.cache/ms-playwright — we scan and fill this for you."
-                    value={form.creative_playwright_browsers_path ?? ""}
-                    onChange={(e) =>
-                      setForm({ ...form, creative_playwright_browsers_path: e.currentTarget.value || null })
-                    }
-                  />
-                </>
-              ) : null}
-              {(form.creative_playwright_mode ?? "off") === "install_managed" ? (
-                <Alert color="blue" title="Owner install — guided below">
-                  BenchBase will not install browsers automatically. Use the setup wizard for
-                  copy-paste commands and step-by-step presence checks.
-                </Alert>
-              ) : null}
-              <CreativePlaywrightSetup
-                form={form}
-                onApplySuggested={(patch) => setForm({ ...form, ...patch })}
-              />
-              <CreativeEnvironmentCard
-                opencodeMode={form.creative_opencode_mode ?? "off"}
-                onOpencodeMode={(mode) =>
-                  setForm({
-                    ...form,
-                    creative_opencode_mode: mode,
-                    creative_opencode_executable: null,
-                  })
-                }
-              />
-            </Stack>
+            <CreativeLaboratorySettings form={form} setForm={setForm} />
           ) : null}
 
           <Divider my="sm" />

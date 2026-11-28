@@ -183,7 +183,13 @@ def assisted_kickoff(
     if not session_id:
         raise OpenCodeHttpError(f"session.create missing id: {created!r}")
     session_prompt(session_id, text)
-    wait_result = session_wait(session_id, timeout=wait_timeout)
+    wait_result: dict[str, Any] = {}
+    wait_status = "completed"
+    try:
+        wait_result = session_wait(session_id, timeout=wait_timeout)
+    except Exception as exc:
+        wait_status = "timeout"
+        wait_result = {"status": "timeout", "detail": str(exc)[:200]}
     from benchbase.creative.opencode_urls import pick_browser_opencode_base
 
     info_urls = None
@@ -198,6 +204,7 @@ def assisted_kickoff(
         "opencode_deep_link": deep,
         "kickoff_text": text,
         "wait_result": wait_result,
+        "kickoff_wait_status": wait_status,
         "provider_id": provider_id or settings.creative_opencode_provider_id or "llmanifold",
         "model_id": model_id,
     }

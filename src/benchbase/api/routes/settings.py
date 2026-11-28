@@ -429,6 +429,27 @@ async def creative_environment_check():
 
 
 @router.get(
+    "/creative-lab-config",
+    operation_id="get_creative_lab_config",
+    summary="Read-only Creative Lab deployment display (no secrets)",
+)
+async def creative_lab_config():
+    from benchbase.creative.deployment import host_data_root
+
+    s = load_settings()
+    host_ok, host_detail = host_data_root(s)
+    browser = (s.creative_opencode_web_public_url or "").strip() or None
+    return {
+        "browser_opencode_url": browser,
+        "internal_api_url": (s.creative_opencode_api_url or "").strip() or None,
+        "auth_mode": "HTTP Basic" if (s.creative_opencode_auth or "basic") == "basic" else s.creative_opencode_auth,
+        "workspace_configured": host_ok,
+        "workspace_summary": host_detail if host_ok else "Configure BENCHBASE_HOST_DATA in docker/.env",
+        "credentials_mounted": bool(s.creative_opencode_service_json),
+    }
+
+
+@router.get(
     "/creative-opencode-detect",
     operation_id="detect_creative_opencode_paths",
     summary="Auto-detect OpenCode CLI and managed prefix",

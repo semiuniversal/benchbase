@@ -873,5 +873,14 @@ export const api = {
         steps?: Array<{ id: string; title: string; status: string; detail: string }>;
         hints?: Record<string, string | null>;
       }>("/settings/creative-environment-check", { method: "POST" }),
+    creativeLabConfig: () =>
+      request<{
+        browser_opencode_url: string | null;
+        internal_api_url: string | null;
+        auth_mode: string;
+        workspace_configured: boolean;
+        workspace_summary: string;
+        credentials_mounted: boolean;
+      }>("/settings/creative-lab-config"),
   },
 };
