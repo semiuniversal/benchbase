@@ -91,6 +91,7 @@ type AttemptDetail = {
     kickoff_error?: string;
     opencode_deep_link?: string;
     opencode_web_base?: string;
+    finalized_outcome?: string;
   };
   opencode_deep_link?: string | null;
   rubric_scores?: Record<string, number>;
@@ -99,6 +100,15 @@ type AttemptDetail = {
 type DetailTab = "preview" | "source" | "transcript" | "rating";
 type PageTab = "challenges" | "run" | "gallery";
 
+class CreativeApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "CreativeApiError";
+    this.status = status;
+  }
+}
+
 async function creativeFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/creative${path}`, {
     ...init,
@@ -106,7 +116,7 @@ async function creativeFetch<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const detail = await res.text();
-    throw new Error(detail || res.statusText);
+    throw new CreativeApiError(detail || res.statusText, res.status);
   }
   if (res.headers.get("content-type")?.includes("application/json")) {
     return res.json();
@@ -149,6 +159,7 @@ export function CreativeArenaPage() {
   const [rubricDraft, setRubricDraft] = useState<Record<string, number>>({});
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [opencodeWatchUrl, setOpencodeWatchUrl] = useState<string | null>(null);
+  const [outcomeReady, setOutcomeReady] = useState(false);
   const [clearAllOpen, { open: openClearAll, close: closeClearAll }] = useDisclosure(false);
   const logEndRef = useRef<HTMLDivElement>(null);
   const opencodeWindowRef = useRef<Window | null>(null);
@@ -161,6 +172,30 @@ export function CreativeArenaPage() {
       setSearchParams(next, { replace: true });
     },
     [searchParams, setSearchParams],
+  );
+
+  const detachAttempt = useCallback(
+    (uuid?: string | null) => {
+      const id = uuid ?? attemptUuid;
+      setAttemptUuid(null);
+      setDetailTab("preview");
+      setEvents([]);
+      setSelectedFile(null);
+      setFileContent("");
+      setOpencodeWatchUrl(null);
+      setOutcomeReady(false);
+      if (id) {
+        queryClient.removeQueries({ queryKey: ["creative-attempt", id] });
+        queryClient.removeQueries({ queryKey: ["creative-bootstrap", id] });
+        queryClient.removeQueries({ queryKey: ["creative-files", id] });
+        queryClient.removeQueries({ queryKey: ["creative-preview-urls", id] });
+        queryClient.removeQueries({ queryKey: ["creative-transcript", id] });
+      }
+      const next = new URLSearchParams(searchParams);
+      next.delete("attempt");
+      setSearchParams(next, { replace: true });
+    },
+    [attemptUuid, queryClient, searchParams, setSearchParams],
   );
 
   const openAttempt = useCallback(
@@ -185,6 +220,10 @@ export function CreativeArenaPage() {
       setAttemptUuid(attemptFromUrl);
     }
   }, [attemptFromUrl, attemptUuid]);
+
+  useEffect(() => {
+    setOutcomeReady(false);
+  }, [attemptUuid]);
 
   useEffect(() => {
     if (tabFromUrl && tabFromUrl !== detailTab) {
@@ -281,7 +320,9 @@ export function CreativeArenaPage() {
     queryKey: ["creative-attempt", attemptUuid],
     queryFn: () => creativeFetch<AttemptDetail>(`/attempts/${attemptUuid}`),
     enabled: Boolean(attemptUuid),
+    retry: (count, err) => !(err instanceof CreativeApiError && err.status === 404) && count < 1,
     refetchInterval: (q) => {
+      if (q.state.error) return false;
       const st = q.state.data?.status;
       if (!st) return 2000;
       return ["completed", "failed", "cancelled", "abandoned", "succeeded"].includes(st)
@@ -289,6 +330,14 @@ export function CreativeArenaPage() {
         : 2000;
     },
   });
+
+  useEffect(() => {
+    if (!attemptUuid || !attemptDetail.isError) return;
+    const err = attemptDetail.error;
+    if (err instanceof CreativeApiError && err.status === 404) {
+      detachAttempt(attemptUuid);
+    }
+  }, [attemptUuid, attemptDetail.isError, attemptDetail.error, detachAttempt]);
 
   const challengeDetail = useQuery({
     queryKey: ["creative-challenge-detail", challengeId],
@@ -298,10 +347,13 @@ export function CreativeArenaPage() {
     enabled: Boolean(challengeId),
   });
 
+  const attemptLoaded = attemptDetail.isSuccess && Boolean(attemptDetail.data);
+
   const bootstrap = useQuery({
     queryKey: ["creative-bootstrap", attemptUuid],
     queryFn: () => creativeFetch<BootstrapBundle>(`/attempts/${attemptUuid}/bootstrap`),
-    enabled: Boolean(attemptUuid),
+    enabled: attemptLoaded,
+    retry: (count, err) => !(err instanceof CreativeApiError && err.status === 404) && count < 1,
   });
 
   useEffect(() => {
@@ -321,12 +373,20 @@ export function CreativeArenaPage() {
   const fileList = useQuery({
     queryKey: ["creative-files", attemptUuid],
     queryFn: () => creativeFetch<{ files: string[] }>(`/attempts/${attemptUuid}/source`),
-    enabled: Boolean(attemptUuid),
-    refetchInterval: attemptDetail.data?.status === "completed" ? false : 1500,
+    enabled: attemptLoaded,
+    retry: (count, err) => !(err instanceof CreativeApiError && err.status === 404) && count < 1,
+    refetchInterval: (q) => {
+      if (q.state.error) return false;
+      const st = attemptDetail.data?.status;
+      if (!st || ["completed", "failed", "cancelled", "abandoned"].includes(st)) return false;
+      return 1500;
+    },
   });
 
   useEffect(() => {
-    if (!attemptUuid) return;
+    if (!attemptUuid || !attemptLoaded) return;
+    const st = attemptDetail.data?.status;
+    if (st && ["completed", "failed", "cancelled", "abandoned"].includes(st)) return;
     const es = new EventSource(`/api/creative/attempts/${attemptUuid}/events`);
     const push = (data: string) => {
       try {
@@ -345,18 +405,18 @@ export function CreativeArenaPage() {
       es.close();
     });
     return () => es.close();
-  }, [attemptUuid, queryClient]);
+  }, [attemptUuid, attemptLoaded, attemptDetail.data?.status, queryClient]);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [events.length]);
 
   useEffect(() => {
-    if (!attemptUuid || !selectedFile) return;
+    if (!attemptUuid || !selectedFile || !attemptLoaded) return;
     creativeFetch<{ content: string }>(`/attempts/${attemptUuid}/source/${selectedFile}`)
       .then((d) => setFileContent(d.content))
       .catch(() => setFileContent(""));
-  }, [attemptUuid, selectedFile, fileList.dataUpdatedAt]);
+  }, [attemptUuid, selectedFile, fileList.dataUpdatedAt, attemptLoaded]);
 
   const gallery = useQuery({
     queryKey: ["creative-gallery", challengeId],
@@ -468,12 +528,13 @@ export function CreativeArenaPage() {
       creativeFetch<{ deleted: boolean }>(`/attempts/${uuid}`, { method: "DELETE" }),
     onSuccess: (_data, uuid) => {
       void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
-      void queryClient.removeQueries({ queryKey: ["creative-attempt", uuid] });
       if (attemptUuid === uuid) {
-        setAttemptUuid(null);
-        const next = new URLSearchParams(searchParams);
-        next.delete("attempt");
-        setSearchParams(next, { replace: true });
+        detachAttempt(uuid);
+      } else {
+        queryClient.removeQueries({ queryKey: ["creative-attempt", uuid] });
+        queryClient.removeQueries({ queryKey: ["creative-bootstrap", uuid] });
+        queryClient.removeQueries({ queryKey: ["creative-files", uuid] });
+        queryClient.removeQueries({ queryKey: ["creative-preview-urls", uuid] });
       }
       notifications.show({ title: "Deleted", message: uuid.slice(0, 8), color: "green" });
       setDeleteTarget(null);
@@ -487,10 +548,7 @@ export function CreativeArenaPage() {
     mutationFn: () => creativeFetch<{ deleted: number }>("/attempts", { method: "DELETE" }),
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
-      setAttemptUuid(null);
-      const next = new URLSearchParams(searchParams);
-      next.delete("attempt");
-      setSearchParams(next, { replace: true });
+      detachAttempt();
       closeClearAll();
       notifications.show({
         title: "Gallery cleared",
@@ -518,6 +576,7 @@ export function CreativeArenaPage() {
         body: JSON.stringify({ outcome, import_metrics: true }),
       }),
     onSuccess: () => {
+      setOutcomeReady(false);
       void queryClient.invalidateQueries({ queryKey: ["creative-attempt", attemptUuid] });
       void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
       notifications.show({ title: "Finalized", message: "Outcome recorded", color: "green" });
@@ -574,7 +633,8 @@ export function CreativeArenaPage() {
         window_url: string;
         standalone?: { command?: string };
       }>(`/attempts/${attemptUuid}/preview/urls`),
-    enabled: Boolean(attemptUuid),
+      enabled: attemptLoaded,
+    retry: (count, err) => !(err instanceof CreativeApiError && err.status === 404) && count < 1,
   });
   const appUrl = previewUrls.data?.app_url ?? null;
   const windowUrl = previewUrls.data?.window_url ?? null;
@@ -585,6 +645,32 @@ export function CreativeArenaPage() {
     bootstrap.data?.opencode?.session_link ||
     attemptDetail.data?.opencode_deep_link ||
     null;
+
+  const attemptStatus = attemptDetail.data?.status ?? "";
+  const kickoffFailed = Boolean(attemptDetail.data?.telemetry?.kickoff_error);
+  const finalizedOutcome = attemptDetail.data?.telemetry?.finalized_outcome;
+  const terminalStatuses = new Set(["completed", "failed", "cancelled", "abandoned"]);
+  const runInProgress = Boolean(
+    attemptStatus && ["active", "provisioned", "pending", "running"].includes(attemptStatus),
+  );
+  const scoringUnlocked =
+    Boolean(attemptUuid && attemptStatus && terminalStatuses.has(attemptStatus)) &&
+    !(attemptStatus === "failed" && kickoffFailed && !finalizedOutcome);
+
+  useEffect(() => {
+    if (!scoringUnlocked && detailTab === "rating") {
+      setDetailTab("preview");
+    }
+  }, [scoringUnlocked, detailTab]);
+
+  const statusBadgeColor =
+    attemptStatus === "completed"
+      ? "green"
+      : attemptStatus === "failed"
+        ? "red"
+        : attemptStatus === "cancelled" || attemptStatus === "abandoned"
+          ? "gray"
+          : "blue";
 
   return (
     <Stack p="md" gap="md">
@@ -730,132 +816,159 @@ export function CreativeArenaPage() {
         </Tabs.Panel>
 
         <Tabs.Panel value="run" pt="md">
-          <Group align="flex-end" wrap="wrap" mb="md">
-            <Select
-              label="Challenge"
-              data={(challenges.data ?? []).map((c) => ({ value: c.id, label: c.title }))}
-              value={challengeId}
-              onChange={setChallengeId}
-              style={{ flex: 1, minWidth: 200 }}
-            />
-            <Select
-              label="Model seat"
-              data={modelOptions}
-              value={modelName}
-              onChange={setModelName}
-              searchable
-              style={{ flex: 1, minWidth: 280 }}
-              renderOption={({ option }) => (
-                <Group gap="xs">
-                  <ModelDot color={modelColor(modelMaps, { name: option.value })} />
-                  <span>{option.label}</span>
-                </Group>
-              )}
-            />
-            {opencodeQualified ? (
-              <Badge variant="light" color="blue">
-                OpenCode harness
-              </Badge>
-            ) : (
-              <SegmentedControl
-                value={harness}
-                onChange={(v) => setHarness(v as "mock" | "opencode")}
-                data={[
-                  { label: "Mock (offline)", value: "mock" },
-                  { label: "OpenCode (setup)", value: "opencode", disabled: true },
-                ]}
+          <Card withBorder padding="md" mb="md" radius="md">
+            <Text size="sm" fw={600} mb="sm">
+              New run
+            </Text>
+            <Group align="flex-end" wrap="wrap" gap="md">
+              <Select
+                label="Challenge"
+                size="sm"
+                data={(challenges.data ?? []).map((c) => ({ value: c.id, label: c.title }))}
+                value={challengeId}
+                onChange={setChallengeId}
+                style={{ flex: 1, minWidth: 200 }}
               />
-            )}
-            <Button
-              disabled={!modelName || (harness === "opencode" && !opencodeQualified)}
-              loading={startAttempt.isPending}
-              onClick={() => {
-                if (harness === "opencode" && opencodeQualified) {
-                  primeOpencodeWatchWindow();
-                }
-                if (modelName) startAttempt.mutate(modelName);
-              }}
-            >
-              {startAttempt.isPending && harness === "opencode"
-                ? "Creating OpenCode session…"
-                : harness === "opencode"
-                  ? "Start + kickoff"
-                  : "Start attempt (mock)"}
-            </Button>
-            {attemptUuid ? (
+              <Select
+                label="Model seat"
+                size="sm"
+                data={modelOptions}
+                value={modelName}
+                onChange={setModelName}
+                searchable
+                style={{ flex: 1, minWidth: 280 }}
+                renderOption={({ option }) => (
+                  <Group gap="xs">
+                    <ModelDot color={modelColor(modelMaps, { name: option.value })} />
+                    <span>{option.label}</span>
+                  </Group>
+                )}
+              />
+              {!opencodeQualified ? (
+                <SegmentedControl
+                  size="sm"
+                  value={harness}
+                  onChange={(v) => setHarness(v as "mock" | "opencode")}
+                  data={[
+                    { label: "Mock (offline)", value: "mock" },
+                    { label: "OpenCode (setup)", value: "opencode", disabled: true },
+                  ]}
+                />
+              ) : null}
               <Button
-                variant="light"
-                color="red"
-                size="compact-sm"
-                leftSection={<IconTrash size={14} />}
-                loading={deleteAttempt.isPending && deleteTarget === attemptUuid}
-                onClick={() => setDeleteTarget(attemptUuid)}
+                size="sm"
+                disabled={!modelName || (harness === "opencode" && !opencodeQualified)}
+                loading={startAttempt.isPending}
+                onClick={() => {
+                  if (harness === "opencode" && opencodeQualified) {
+                    primeOpencodeWatchWindow();
+                  }
+                  if (modelName) startAttempt.mutate(modelName);
+                }}
               >
-                Delete attempt
+                {startAttempt.isPending && harness === "opencode"
+                  ? "Creating OpenCode session…"
+                  : harness === "opencode"
+                    ? "Start + kickoff"
+                    : "Start mock run"}
               </Button>
+            </Group>
+            {opencodeQualified ? (
+              <Text size="xs" c="dimmed" mt="xs">
+                Harness: OpenCode (live agent on the lab host)
+              </Text>
             ) : null}
-            {attemptUuid &&
-            attemptDetail.data &&
-            !["completed", "failed", "cancelled", "abandoned"].includes(attemptDetail.data.status) ? (
-              <Button
-                variant="light"
-                color="red"
-                loading={cancelRun.isPending}
-                onClick={() => cancelRun.mutate(attemptUuid)}
-              >
-                Cancel
-              </Button>
-            ) : null}
-            {attemptDetail.data ? (
-              <Badge
-                color={
-                  attemptDetail.data.status === "completed"
-                    ? "green"
-                    : attemptDetail.data.status === "failed"
-                      ? "red"
-                      : "blue"
-                }
-              >
-                {attemptDetail.data.status}
-              </Badge>
-            ) : null}
-            {attemptUuid &&
-            attemptDetail.data?.telemetry?.harness === "opencode" &&
-            !["completed", "failed", "cancelled", "abandoned"].includes(
-              attemptDetail.data.status,
-            ) ? (
-              <Group gap="xs">
-                <Button
-                  size="xs"
-                  color="green"
-                  loading={finalizeAttempt.isPending}
-                  onClick={() => finalizeAttempt.mutate("succeeded")}
-                >
-                  Succeeded
-                </Button>
-                <Button
-                  size="xs"
-                  color="red"
-                  variant="light"
-                  loading={finalizeAttempt.isPending}
-                  onClick={() => finalizeAttempt.mutate("failed")}
-                >
-                  Mark failed
-                </Button>
-                <Button
-                  size="xs"
-                  variant="subtle"
-                  loading={finalizeAttempt.isPending}
-                  onClick={() => finalizeAttempt.mutate("abandoned")}
-                >
-                  Abandoned
-                </Button>
+          </Card>
+
+          {attemptUuid && attemptDetail.data ? (
+            <Card withBorder padding="md" mb="md" radius="md">
+              <Group justify="space-between" align="center" mb="sm" wrap="wrap">
+                <Group gap="sm">
+                  <Text size="sm" fw={600}>
+                    This attempt
+                  </Text>
+                  <Badge size="sm" variant="light" color={statusBadgeColor}>
+                    {attemptStatus.replace(/_/g, " ")}
+                  </Badge>
+                </Group>
+                <Group gap="xs">
+                  {attemptDetail.data.telemetry?.harness === "mock" && runInProgress ? (
+                    <Button
+                      size="sm"
+                      variant="default"
+                      loading={cancelRun.isPending}
+                      onClick={() => cancelRun.mutate(attemptUuid)}
+                    >
+                      Stop mock run
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="default"
+                    color="red"
+                    leftSection={<IconTrash size={14} />}
+                    loading={deleteAttempt.isPending && deleteTarget === attemptUuid}
+                    onClick={() => setDeleteTarget(attemptUuid)}
+                  >
+                    Delete
+                  </Button>
+                </Group>
               </Group>
-            ) : null}
-          </Group>
+              {runInProgress &&
+              attemptDetail.data.telemetry?.harness === "opencode" &&
+              !outcomeReady ? (
+                <Button size="sm" variant="light" onClick={() => setOutcomeReady(true)}>
+                  Agent finished in OpenCode — record outcome
+                </Button>
+              ) : null}
+              {outcomeReady &&
+              !scoringUnlocked &&
+              attemptDetail.data.telemetry?.harness === "opencode" ? (
+                <Stack gap="xs" mt="sm">
+                  <Text size="sm" c="dimmed">
+                    How did the run go? This closes the attempt and unlocks rating.
+                  </Text>
+                  <Group gap="sm">
+                    <Button
+                      size="sm"
+                      variant="filled"
+                      loading={finalizeAttempt.isPending}
+                      onClick={() => finalizeAttempt.mutate("succeeded")}
+                    >
+                      Met the brief
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      color="red"
+                      loading={finalizeAttempt.isPending}
+                      onClick={() => finalizeAttempt.mutate("failed")}
+                    >
+                      Did not meet brief
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="subtle"
+                      color="gray"
+                      loading={finalizeAttempt.isPending}
+                      onClick={() => finalizeAttempt.mutate("abandoned")}
+                    >
+                      Abandoned
+                    </Button>
+                  </Group>
+                </Stack>
+              ) : null}
+              {scoringUnlocked && finalizedOutcome ? (
+                <Text size="xs" c="dimmed" mt="xs">
+                  Recorded outcome: {String(finalizedOutcome)}. Use Preview / Rating below.
+                </Text>
+              ) : null}
+            </Card>
+          ) : null}
 
           {attemptUuid &&
           watchUrl &&
+          runInProgress &&
           (attemptDetail.data?.telemetry?.harness === "opencode" || harness === "opencode") ? (
             <Alert color="blue" title="Watch live in OpenCode" mb="md">
               <Text size="sm" mb="sm">
@@ -874,15 +987,15 @@ export function CreativeArenaPage() {
               ) : null}
               <Group>
                 <Button
+                  size="sm"
                   component="a"
                   href={watchUrl}
                   target="_blank"
                   rel="noreferrer"
-                  color="blue"
                 >
                   Open OpenCode session
                 </Button>
-                <Button variant="light" onClick={() => openOpencodeSession(watchUrl)}>
+                <Button size="sm" variant="default" onClick={() => openOpencodeSession(watchUrl)}>
                   Re-open session
                 </Button>
               </Group>
@@ -908,63 +1021,30 @@ export function CreativeArenaPage() {
             </Alert>
           ) : null}
 
-          {attemptUuid &&
-          (attemptDetail.data?.telemetry?.harness === "opencode" || bootstrap.data?.opencode) ? (
-            <Card withBorder padding="sm" mb="md">
-              <Title order={5} mb="xs">
-                OpenCode handoff
-              </Title>
-              <Text size="xs" c="dimmed" mb="xs">
-                Continue in native OpenCode; bootstrap JSON omits secrets.
-              </Text>
-              <Group gap="md" wrap="wrap">
-                {bootstrap.data?.opencode?.session_link || attemptDetail.data?.opencode_deep_link ? (
-                  <Anchor
-                    href={
-                      bootstrap.data?.opencode?.session_link ||
-                      attemptDetail.data?.opencode_deep_link ||
-                      "#"
-                    }
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open session
-                  </Anchor>
-                ) : null}
-                <Text size="xs" ff="monospace">
-                  Host workspace: {bootstrap.data?.workspace_root_host_hint ?? "—"}
-                </Text>
-                <Button
-                  size="compact-xs"
-                  variant="light"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(
-                      JSON.stringify(bootstrap.data ?? {}, null, 2),
-                    );
-                    notifications.show({ title: "Copied", message: "Bootstrap JSON", color: "blue" });
-                  }}
-                >
-                  Copy bootstrap
-                </Button>
-              </Group>
-            </Card>
-          ) : null}
-
           {attemptUuid ? (
             <>
-              <Card withBorder padding="sm" mb="md">
-                <Group gap="lg">
-                  <Text size="xs">
-                    Duration: {formatMetric(sc.duration_s, "s")}
+              {scoringUnlocked ? (
+                <Card withBorder padding="sm" mb="md" radius="md">
+                  <Text size="sm" fw={600} mb="xs">
+                    Run metrics
                   </Text>
-                  <Text size="xs">One-shot: {formatMetric(sc.one_shot_outcome)}</Text>
-                  <Text size="xs">Tokens: {formatMetric(sc.tokens_total)}</Text>
-                  <Text size="xs">Compactions: {formatMetric(sc.compactions)}</Text>
-                </Group>
-              </Card>
+                  <Group gap="lg">
+                    <Text size="sm">Duration: {formatMetric(sc.duration_s, "s")}</Text>
+                    <Text size="sm">One-shot: {formatMetric(sc.one_shot_outcome)}</Text>
+                    <Text size="sm">Tokens: {formatMetric(sc.tokens_total)}</Text>
+                    <Text size="sm">Compactions: {formatMetric(sc.compactions)}</Text>
+                  </Group>
+                </Card>
+              ) : (
+                <Text size="sm" c="dimmed" mb="md">
+                  Preview and source update as the agent writes files. Rating unlocks after you record an
+                  outcome.
+                </Text>
+              )}
 
               <SegmentedControl
                 mb="sm"
+                size="sm"
                 value={detailTab}
                 onChange={(v) => {
                   const t = v as DetailTab;
@@ -977,7 +1057,7 @@ export function CreativeArenaPage() {
                   { label: "Preview", value: "preview" },
                   { label: "Source", value: "source" },
                   { label: "Transcript", value: "transcript" },
-                  { label: "Rating", value: "rating" },
+                  ...(scoringUnlocked ? [{ label: "Rating", value: "rating" as const }] : []),
                 ]}
               />
 
@@ -1050,7 +1130,7 @@ export function CreativeArenaPage() {
                 </Grid>
               )}
 
-              {detailTab === "rating" && (
+              {detailTab === "rating" && scoringUnlocked && (
                 <Stack gap="sm" maw={480}>
                   <Text size="sm">Subjective quality (optional 1–5)</Text>
                   <Rating value={ratingDraft} onChange={setRatingDraft} />
