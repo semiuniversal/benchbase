@@ -55,6 +55,26 @@ Research deliverables (no production config / route changes):
 | HTTP Basic `opencode:<service.json password>` | **Works** |
 | `Authorization: Bearer <service.json password>` | **401** |
 
+### Operator browser auth (not BenchBase)
+
+HttpApi protection shows up as the **browser’s** HTTP Basic dialog and/or a **redeemed pairing session** on the **OpenCode origin only** (e.g. `http://100.x.x.x:49374`). BenchBase never holds operator credentials; kicking off uses `service.json` inside the container.
+
+Two different “pair” concepts:
+
+| Layer | What pairs | Where the “other half” lives |
+|-------|------------|-------------------------------|
+| **Server / web UI** | `POST /api/pair` → open `/auth/connect/{code}` on the **same host** you will use for sessions | Operator Chrome: **session cookie** and/or **localStorage** server entry (`url` + token used as password for `Authorization` on `/api/*`). Redeem by **navigating** the link (not `curl` JSON). See [Web](https://opencode.ai/docs/cli/web/). |
+| **Browse (scored Creative)** | `browse pair` + OpenCode Browse extension | Extension storage on the **testing laptop** + browse relay/MCP on the OpenCode **host** (`GET /api/mcp` → `browse` connected). |
+
+**Theory check (your prototype):** after a good connect on origin *O*, DevTools → Application → **Cookies** / **Local storage** for *O* should show OpenCode session or saved-server data; an **incognito** tab on the same deep link should fail until you pair again. A tab opened from BenchBase (`benchbase.semiuniversal.com`) does not inherit *O*’s storage—only tabs whose address bar is *O*.
+
+```bash
+# Host-only: JSON redeem returns token (what the web app stores); not a browser cookie.
+curl -fsS -X POST -u opencode:$PW -H 'Content-Type: application/json' \
+  -d '{"url":"http://100.88.17.92:49374"}' http://127.0.0.1:49374/api/pair
+curl -fsS "http://127.0.0.1:49374/auth/connect/<code>"   # → {"token":"..."}
+```
+
 ### Prompt contract
 
 - `session.prompt` returns when the message is **queued**, not when the agent finishes.
