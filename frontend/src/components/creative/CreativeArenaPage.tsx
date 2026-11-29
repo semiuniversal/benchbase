@@ -32,6 +32,7 @@ import { buildModelMaps, ModelDot, modelColor } from "../models/ModelColor";
 import { ConfirmDangerDialog } from "../ConfirmDangerDialog";
 import { CreativePreviewPanel } from "./CreativePreviewPanel";
 import { CreativeSourceViewer } from "./CreativeSourceViewer";
+import { OpenCodePairingLink } from "./OpenCodePairingLink";
 
 type CreativeEvent = {
   kind: string;
@@ -933,6 +934,7 @@ export function CreativeArenaPage() {
                       <Anchor href={watchUrl} target="_blank" rel="noreferrer" size="sm" fw={600}>
                         Open session (new tab)
                       </Anchor>
+                      <OpenCodePairingLink />
                     </Stack>
                   ) : (
                     <Text size="sm" c="orange">

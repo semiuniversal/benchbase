@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,7 +41,7 @@ from benchbase.creative.scorecard import build_scorecard
 from benchbase.creative.worker import PREVIEW_CSP, validate_workspace_path
 from benchbase.creative.bootstrap import build_bootstrap_bundle
 from benchbase.creative.challenge_store import load_challenge_rubric, save_custom_challenge
-from benchbase.creative.opencode_http import OpenCodeHttpError, assisted_kickoff
+from benchbase.creative.opencode_http import OpenCodeHttpError, assisted_kickoff, create_pairing_link
 from benchbase.creative.snapshots import snapshot_final
 from benchbase.creative.evidence_record import record_creative_session_observation
 from benchbase.creative.telemetry_import import import_session_metrics, write_session_manifest
@@ -493,6 +493,24 @@ async def start_attempt(
 async def create_mock_attempt(body: MockAttemptBody, db: AsyncSession = Depends(get_db)):
     """Backward-compatible alias for start (mock)."""
     return await start_attempt(StartAttemptBody(model_name=body.model_name, harness="mock"), db)
+
+
+@router.get("/opencode/connect")
+async def opencode_connect():
+    """Redirect the browser to a fresh one-time OpenCode pairing link.
+
+    OpenCode answers that link by setting its 30-day session cookie and redirecting
+    to its home page, so a plain hyperlink here pairs the operator's browser.
+    """
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    import asyncio
+
+    try:
+        link = await asyncio.to_thread(create_pairing_link)
+    except OpenCodeHttpError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return RedirectResponse(link["pairing_url"], status_code=302, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/attempts/{attempt_uuid}/opencode-browser-entry")

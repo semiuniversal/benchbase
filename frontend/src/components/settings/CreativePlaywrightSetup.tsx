@@ -1,3 +1,4 @@
+import { copyText } from "../../utils/clipboard";
 import {
   Alert,
   Badge,
@@ -54,7 +55,7 @@ function CopyBlock({ lines }: { lines: string[] }) {
           variant="subtle"
           leftSection={<IconClipboard size={14} />}
           onClick={() => {
-            void navigator.clipboard.writeText(text).then(
+            void copyText(text).then(
               () =>
                 notifications.show({
                   title: "Copied",

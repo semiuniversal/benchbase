@@ -240,3 +240,29 @@ def assisted_kickoff(
         "opencode_session_subpath": session_meta.get("subpath"),
         "opencode_project_id": session_meta.get("projectID"),
     }
+
+def create_pairing_link() -> dict[str, Any]:
+    """Mint a one-time OpenCode pairing link for the browser-facing address.
+
+    The operator pastes it into OpenCode's own "Connect to server" screen; it pairs
+    the browser for the same origin BenchBase session links use.
+    """
+    from benchbase.creative.opencode_urls import align_operator_opencode_origin
+
+    info = get_info(probe=True)
+    data = info.get("data") if isinstance(info.get("data"), dict) else info
+    urls = [str(u) for u in data.get("urls", [])] if isinstance(data, dict) else None
+    browser_base, _ = align_operator_opencode_origin(info_urls=urls)
+    if not browser_base:
+        raise OpenCodeHttpError("Browser OpenCode URL not configured (BENCHBASE_OPENCODE_WEB_PUBLIC_URL)")
+    base = browser_base.rstrip("/")
+    resp = _http_request("POST", "/api/pair", body={"url": base}, timeout=15.0)
+    payload = resp.get("data") if isinstance(resp.get("data"), dict) else resp
+    code = payload.get("code") if isinstance(payload, dict) else None
+    if not code:
+        raise OpenCodeHttpError("OpenCode /api/pair returned no code")
+    return {
+        "pairing_url": f"{base}/auth/connect/{code}",
+        "browser_base": base,
+        "expires_in": payload.get("expires_in"),
+    }
