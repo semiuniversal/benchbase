@@ -410,7 +410,8 @@ def _build_scorecards(
             mismatched = not version_ok and (mdata.get("suite_versions") or {}).get(dim) is not None
 
             results_for_axis = (mdata.get("axis_runs") or {}).get(dim) or []
-            if invalid or mismatched or not results_for_axis:
+            # Scorer-invalid still shows measured scores on Compare/radar; ranking stays off.
+            if mismatched or not results_for_axis:
                 primary, details, sample_count, ci_low, ci_high, n_items, planned_n = (
                     None, {}, 0, None, None, None, None
                 )

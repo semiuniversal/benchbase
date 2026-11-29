@@ -1419,8 +1419,6 @@ async def run_scoring_controls(
 async def scoring_controls_status(db: AsyncSession = Depends(get_db)):
     from benchbase.controls import evaluate_control_bounds, get_scorer_status_map
 
+    report = await evaluate_control_bounds(db)
     status = await get_scorer_status_map(db)
-    if any(v == "unknown" for k, v in status.items() if k != "speed"):
-        report = await evaluate_control_bounds(db)
-        return {"status": status, "report": report}
-    return {"status": status}
+    return {"status": status, "report": report}

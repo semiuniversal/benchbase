@@ -58,3 +58,26 @@ def test_gates_are_exported_on_the_card_and_excluded_from_borda():
     assert strong["borda_score"] == len(RADAR_AXES)
     assert weak["borda_score"] == 0
     assert strong["overall_rank"] == 1
+
+
+def test_scorer_invalid_still_exports_axis_primary_for_display():
+    versions = {axis: "v3" for axis in RADAR_AXES + GATE_AXES}
+    cards = _build_scorecards(
+        {
+            "m1": {
+                "model_name": "m1",
+                "best_tier": "standard",
+                "suite_versions": dict(versions),
+                "axis_runs": {
+                    "knowledge": [_axis_result("knowledge", 91.0)],
+                },
+                "all_results": [],
+            },
+        },
+        versions,
+        {"knowledge": "invalid"},
+    )
+    dim = cards[0]["dimensions"]["knowledge"]
+    assert dim["primary"] == 91.0
+    assert dim["scorer_status"] == "invalid"
+    assert dim["excluded_from_ranking"] is True

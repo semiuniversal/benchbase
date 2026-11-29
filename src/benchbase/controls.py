@@ -8,7 +8,7 @@ import random
 import re
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -136,7 +136,6 @@ def _bound_ok(control_label: str, axis: BenchmarkAxis, score: float | None, n: i
             if axis == BenchmarkAxis.SMOKE:
                 return score <= 40
             lo, hi = wilson_interval(int(round(0.25 * n)), n) if n else (0.0, 100.0)
-            # score is 0-100; wilson_interval returns 0-100 already in this codebase?
             return score <= max(hi or 40, 40)
         if axis == BenchmarkAxis.TOOL_CALLING:
             # Irrelevance base: random tool call fails irrelevance; expect low overall.
@@ -169,6 +168,11 @@ async def evaluate_control_bounds(db: AsyncSession) -> dict[str, Any]:
                 axis_report["valid"] = False
                 axis_report["controls"][cdef["label"]] = {"error": "missing model"}
                 continue
+            tier_rank = case(
+                (Run.tier == RunTier.STANDARD, 0),
+                (Run.tier == RunTier.THOROUGH, 0),
+                else_=1,
+            )
             run = (
                 await db.execute(
                     select(Run)
@@ -178,7 +182,7 @@ async def evaluate_control_bounds(db: AsyncSession) -> dict[str, Any]:
                         Run.status == RunStatus.COMPLETED,
                     )
                     .options(selectinload(Run.results))
-                    .order_by(Run.id.desc())
+                    .order_by(tier_rank, Run.id.desc())
                     .limit(1)
                 )
             ).scalar_one_or_none()
@@ -190,13 +194,20 @@ async def evaluate_control_bounds(db: AsyncSession) -> dict[str, Any]:
             score = res.score
             n = res.n_items or 0
             ok = _bound_ok(cdef["label"], axis, score, n)
+            # Smoke MC random (n≈5) is advisory — null/echo still gate the scorer.
+            advisory_only = (
+                cdef["label"] == "random"
+                and n < 20
+                and axis in _MC_AXES
+            )
             axis_report["controls"][cdef["label"]] = {
                 "score": score,
                 "n": n,
                 "ok": ok,
+                "advisory_only": advisory_only,
                 "run_id": run.id,
             }
-            if not ok:
+            if not ok and not advisory_only:
                 axis_report["valid"] = False
 
         status = "valid" if axis_report["valid"] else "invalid"
