@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
 from pathlib import Path
@@ -25,7 +26,45 @@ def _strip_jsonc_comments(text: str) -> str:
     return "\n".join(out)
 
 
-def materialize_workspace_opencode(root: Path, settings: Settings | None = None) -> dict:
+def live_provider_models() -> dict[str, dict]:
+    """Current models from the BenchBase model proxy, in OpenCode provider-model form.
+
+    OpenCode only knows the models listed in its config, which goes stale as models
+    are added to the proxy. Writing the live list into each workspace config (merged
+    over the user's global config) makes every current model selectable.
+    """
+    import httpx
+
+    from benchbase.litellm_client import LiteLLMClient
+
+    client = LiteLLMClient()
+    try:
+        # Without BenchBase's consumer header: list what OpenCode itself can use.
+        headers = {k: v for k, v in client._headers().items() if k != "X-Manifold-Consumer"}
+        resp = httpx.get(f"{client.openai_v1_root}/models", headers=headers, timeout=10)
+        resp.raise_for_status()
+        rows = resp.json().get("data", [])
+    except Exception as exc:  # proxy down: keep the user's global list only
+        logging.getLogger(__name__).warning("Live model list unavailable: %s", exc)
+        return {}
+    out: dict[str, dict] = {}
+    for m in rows:
+        mid = m.get("id")
+        if not mid or client._is_embedding_model(m):
+            continue
+        entry: dict = {"name": mid}
+        ctx = m.get("context_length") or m.get("context_window")
+        if isinstance(ctx, int) and ctx > 0:
+            entry["limit"] = {"context": ctx}
+        if m.get("supports_vision"):
+            entry["capabilities"] = {"input": ["text", "image"], "output": ["text"]}
+        out[mid] = entry
+    return out
+
+
+def materialize_workspace_opencode(
+    root: Path, settings: Settings | None = None, *, attempt_uuid: str | None = None
+) -> dict:
     """Copy template + skills; patch default agent from settings; write evidence manifest."""
     s = settings or load_settings()
     policy = browser_policy_dict(s)
@@ -56,6 +95,11 @@ def materialize_workspace_opencode(root: Path, settings: Settings | None = None)
                 '"mcp_playwright_*", "effect": "ask"',
                 '"mcp_playwright_*", "effect": "allow"',
             )
+        models = live_provider_models()
+        if models:
+            provider_id = (s.creative_opencode_provider_id or "llmanifold").strip()
+            block = json.dumps({provider_id: {"models": models}}, indent=2).replace("\n", "\n  ")
+            raw = raw.replace("{", '{\n  "providers": ' + block + ",", 1)
         target.write_text(raw, encoding="utf-8")
 
     dest_skills = root / ".opencode" / "skills"
@@ -75,6 +119,13 @@ def materialize_workspace_opencode(root: Path, settings: Settings | None = None)
         text = AGENTS_MD.read_text(encoding="utf-8")
         text = text.replace("{{AGENT_ID}}", agent_id)
         text = text.replace("{{BROWSER_INTEGRATION}}", policy["integration"])
+        from benchbase.creative.publish_server import publish_url_for
+
+        publish_url = (publish_url_for(attempt_uuid) if attempt_uuid else None) or "(not configured)"
+        text = text.replace("{{PUBLISH_URL}}", publish_url)
+        from benchbase.creative.publish_server import publish_port
+
+        text = text.replace("{{PUBLISH_PORT}}", str(publish_port()))
         (root / "AGENTS.md").write_text(text, encoding="utf-8")
         (root / ".opencode" / "AGENTS.md").parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(root / "AGENTS.md", root / ".opencode" / "AGENTS.md")

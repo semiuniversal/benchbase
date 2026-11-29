@@ -1,5 +1,6 @@
 import {
   Accordion,
+  NumberInput,
   Alert,
   Badge,
   Button,
@@ -115,6 +116,14 @@ export function CreativeLaboratorySettings({ form, setForm }: CreativeLaboratory
               <IconExternalLink size={16} color="gray" />
             ) : null
           }
+        />
+        <NumberInput
+          label="Shareable page port"
+          description="Agents publish finished pages here (http://<host>:<port>/<attempt>/). Default 8899. In Docker, the compose port mapping must match; restart BenchBase after changing."
+          min={1}
+          max={65535}
+          value={form.creative_publish_port ?? 8899}
+          onChange={(v) => setForm({ ...form, creative_publish_port: typeof v === "number" ? v : 8899 })}
         />
         <TextInput
           label="BenchBase → OpenCode API"

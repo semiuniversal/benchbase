@@ -12,6 +12,8 @@ services:
     container_name: benchbase
     ports:
       - "${BENCHBASE_PORT:-8099}:8000"
+      # Shareable published creative pages; must match Settings → Shareable page port.
+      - "${BENCHBASE_CREATIVE_PUBLISH_PORT:-8899}:${BENCHBASE_CREATIVE_PUBLISH_PORT:-8899}"
     volumes:
       # Persistent runtime data (SQLite + WAL + run logs). Never mount :ro.
       - ${BENCHBASE_HOST_DATA:-./data}:/app/data
@@ -39,6 +41,8 @@ services:
       BENCHBASE_OPENCODE_HTTP_ONLY: ${BENCHBASE_OPENCODE_HTTP_ONLY:-1}
       BENCHBASE_OPENCODE_API_URL: ${BENCHBASE_OPENCODE_API_URL:-http://host.docker.internal:49374}
       BENCHBASE_OPENCODE_WEB_PUBLIC_URL: ${BENCHBASE_OPENCODE_WEB_PUBLIC_URL:-}
+      # Optional: full browser base for published pages (default http://<OpenCode public host>:<publish port>)
+      BENCHBASE_CREATIVE_PUBLISH_URL: ${BENCHBASE_CREATIVE_PUBLISH_URL:-}
       BENCHBASE_OPENCODE_SERVICE_JSON: /app/secrets/opencode-service.json
       PATH: /opt/bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
       BENCHBASE_OMP_BIN: /opt/bun/bin/omp

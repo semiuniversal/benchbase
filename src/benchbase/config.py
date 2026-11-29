@@ -47,6 +47,7 @@ _DEFAULTS: dict[str, Any] = {
     "creative_workspace_host_root": None,
     "creative_workspace_folder": "",
     "creative_opencode_web_public_url": None,
+    "creative_publish_port": 8899,
     "creative_browser_integration": "opencode_extension",
     "creative_opencode_agent_id": "creative-builder",
     "creative_kasm_cdp_endpoint": None,
@@ -152,6 +153,12 @@ class Settings(BaseModel):
     creative_opencode_web_public_url: str | None = Field(
         default=None,
         description="Browser/Tailscale OpenCode UI base (never the container bridge API URL)",
+    )
+    creative_publish_port: int = Field(
+        default=8899,
+        ge=1,
+        le=65535,
+        description="Port for shareable published creative pages (Docker must map the same port)",
     )
     creative_browser_integration: str = Field(
         default="opencode_extension",

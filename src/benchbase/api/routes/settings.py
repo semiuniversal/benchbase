@@ -40,6 +40,7 @@ class SettingsOut(BaseModel):
     creative_opencode_service_json: str | None = None
     creative_opencode_provider_id: str = "llmanifold"
     creative_opencode_kickoff_message: str = "Read prompt.md and build it."
+    creative_publish_port: int = 8899
     creative_opencode_observe_sse: bool = False
     creative_workspace_host_root: str | None = None
     creative_workspace_folder: str = ""
@@ -138,6 +139,7 @@ class SettingsUpdate(BaseModel):
     creative_opencode_service_json: str | None = Field(default=None)
     creative_opencode_provider_id: str | None = Field(default=None)
     creative_opencode_kickoff_message: str | None = Field(default=None)
+    creative_publish_port: int | None = Field(default=None, ge=1, le=65535)
     creative_opencode_observe_sse: bool | None = Field(default=None)
     creative_workspace_host_root: str | None = Field(default=None)
     creative_workspace_folder: str | None = Field(
@@ -219,6 +221,8 @@ def merge_settings_update(current: Settings, body: SettingsUpdate) -> Settings:
         if key in update_data:
             val = update_data.get(key)
             update_data[key] = str(val).strip() if val and str(val).strip() else None
+    if "creative_publish_port" in update_data and update_data["creative_publish_port"] is None:
+        update_data.pop("creative_publish_port")
     if "creative_opencode_auth" in update_data:
         raw = update_data.get("creative_opencode_auth")
         update_data["creative_opencode_auth"] = (
@@ -254,6 +258,7 @@ def settings_to_out(settings: Settings) -> SettingsOut:
         creative_opencode_service_json=settings.creative_opencode_service_json,
         creative_opencode_provider_id=settings.creative_opencode_provider_id,
         creative_opencode_kickoff_message=settings.creative_opencode_kickoff_message,
+        creative_publish_port=settings.creative_publish_port,
         creative_opencode_observe_sse=settings.creative_opencode_observe_sse,
         creative_browser_integration=settings.creative_browser_integration,
         creative_kasm_cdp_endpoint=settings.creative_kasm_cdp_endpoint,

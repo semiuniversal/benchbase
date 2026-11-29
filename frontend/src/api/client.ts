@@ -194,6 +194,7 @@ export interface AppSettings {
   creative_opencode_service_json?: string | null;
   creative_opencode_provider_id?: string;
   creative_opencode_kickoff_message?: string;
+  creative_publish_port?: number;
   creative_opencode_observe_sse?: boolean;
   creative_workspace_host_root?: string | null;
   creative_workspace_folder?: string;

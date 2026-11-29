@@ -130,6 +130,9 @@ async def lifespan(app: FastAPI):
                 logging.getLogger(__name__).exception("Boot-time controls failed")
 
         asyncio.create_task(_boot_controls())
+        from benchbase.creative.publish_server import run_forever as _run_publish
+
+        publish_task = asyncio.create_task(_run_publish())
         await resume_queue()
         from benchbase.litellm_watch import start_sticky_watch, stop_sticky_watch
 
@@ -137,6 +140,7 @@ async def lifespan(app: FastAPI):
         try:
             yield
         finally:
+            publish_task.cancel()
             await stop_sticky_watch()
 
 

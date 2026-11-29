@@ -65,10 +65,10 @@ def provision_attempt_workspace(
     name = dir_name or workspace_dir_name(attempt_uuid, model_name)
     root = attempt_workspace_path(cid, name)
     project = root / "project"
-    for rel in ("project", "logs", "build", "evidence", "media", "session"):
+    for rel in ("project", "publish", "logs", "build", "evidence", "media", "session"):
         (root / rel).mkdir(parents=True, exist_ok=True)
 
-    materialize_workspace_opencode(root, load_settings())
+    materialize_workspace_opencode(root, load_settings(), attempt_uuid=attempt_uuid)
 
     ch = get_challenge(cid)
     prompt_text = ""

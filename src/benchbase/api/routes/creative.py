@@ -205,6 +205,17 @@ def _opencode_session_link(telem: dict) -> str | None:
     return href or telem.get("opencode_deep_link")
 
 
+def _publish_url(attempt: CreativeAttempt) -> str | None:
+    """Shareable link, only once the agent has published an index.html."""
+    from benchbase.creative.publish_server import PUBLISH_DIR, publish_url_for
+
+    if not attempt.workspace_path:
+        return None
+    if not (Path(attempt.workspace_path) / PUBLISH_DIR / "index.html").is_file():
+        return None
+    return publish_url_for(attempt.attempt_uuid)
+
+
 def _detail_attempt(attempt: CreativeAttempt) -> dict:
     telem = _parse_telemetry(attempt.telemetry_json)
     sc = _scorecard_for_attempt(attempt)
@@ -231,6 +242,7 @@ def _detail_attempt(attempt: CreativeAttempt) -> dict:
         "deployment_revision_id": attempt.deployment_revision_id,
         "challenge_revision_id": attempt.challenge_revision_id,
         "opencode_deep_link": _opencode_session_link(telem),
+        "publish_url": _publish_url(attempt),
         "rubric_scores": telem.get("rubric_scores"),
     }
 

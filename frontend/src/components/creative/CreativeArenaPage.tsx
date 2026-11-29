@@ -99,6 +99,7 @@ type AttemptDetail = {
     finalized_outcome?: string;
   };
   opencode_deep_link?: string | null;
+  publish_url?: string | null;
   workspace_host_path?: string | null;
   rubric_scores?: Record<string, number>;
 };
@@ -941,6 +942,14 @@ export function CreativeArenaPage() {
                       No session URL on this attempt — kickoff may have failed to return a link.
                     </Text>
                   )}
+                  {attemptDetail.data.publish_url ? (
+                    <Text size="sm">
+                      Shareable link:{" "}
+                      <Anchor href={attemptDetail.data.publish_url} target="_blank" rel="noreferrer" fw={600}>
+                        {attemptDetail.data.publish_url}
+                      </Anchor>
+                    </Text>
+                  ) : null}
                   {!outcomeReady ? (
                     <Button size="sm" variant="light" onClick={() => setOutcomeReady(true)}>
                       I&apos;m done in OpenCode — record outcome
