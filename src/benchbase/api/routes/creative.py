@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import json
+import logging
 import mimetypes
 import uuid
 import zipfile
@@ -37,14 +39,20 @@ from benchbase.creative.preview_registry import (
     register_project,
 )
 from benchbase.creative.events import replay, stream_events
-from benchbase.creative.scorecard import build_scorecard
+from benchbase.creative.scorecard import apply_session_summary, build_scorecard
 from benchbase.creative.worker import PREVIEW_CSP, validate_workspace_path
 from benchbase.creative.bootstrap import build_bootstrap_bundle
 from benchbase.creative.challenge_store import load_challenge_rubric, save_custom_challenge
 from benchbase.creative.opencode_http import OpenCodeHttpError, assisted_kickoff, create_pairing_link
 from benchbase.creative.snapshots import snapshot_final
 from benchbase.creative.evidence_record import record_creative_session_observation
-from benchbase.creative.telemetry_import import import_session_metrics, write_session_manifest
+from benchbase.creative.telemetry_import import (
+    import_session,
+    read_transcript,
+    simplify_messages,
+    write_session_manifest,
+    write_transcript,
+)
 from benchbase.creative.workspace import (
     host_visible_workspace_path,
     provision_attempt_workspace,
@@ -54,6 +62,7 @@ from benchbase.evidence.capture import capture_deployment_revision
 from benchbase.db.models import CreativeAttempt, CreativeChallengeRevision, Model, ModelStatus
 from benchbase.db.session import get_db
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 REPO = Path(__file__).resolve().parents[4]
 
@@ -136,16 +145,23 @@ def _parse_telemetry(raw: str | None) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def _session_summary(telem: dict) -> dict | None:
+    metrics = telem.get("session_metrics")
+    summary = metrics.get("summary") if isinstance(metrics, dict) else None
+    return summary if isinstance(summary, dict) else None
+
+
 def _scorecard_for_attempt(attempt: CreativeAttempt) -> dict:
     telem = _parse_telemetry(attempt.telemetry_json)
     sc = telem.get("scorecard")
     if isinstance(sc, dict):
-        return sc
+        return apply_session_summary(sc, _session_summary(telem))
     if attempt.workspace_path:
         return build_scorecard(
             Path(attempt.workspace_path),
             status=attempt.status,
             harness=telem.get("harness", "mock"),
+            session_summary=_session_summary(telem),
         )
     return {}
 
@@ -176,8 +192,12 @@ def _summarize_attempt(row: CreativeAttempt, challenge_id: str | None = None) ->
         "duration_s": sc.get("duration_s"),
         "one_shot_outcome": sc.get("one_shot_outcome"),
         "tokens_total": sc.get("tokens_total"),
+        "tokens_output": sc.get("tokens_output"),
+        "model_turns": sc.get("model_turns"),
+        "operator_messages": sc.get("operator_messages"),
         "compactions": sc.get("compactions"),
         "thumbnail_url": _thumbnail_url(row),
+        "publish_url": _publish_url(row),
         "deployment_revision_id": row.deployment_revision_id,
         "opencode_session_id": telem.get("opencode_session_id"),
     }
@@ -516,7 +536,6 @@ async def opencode_connect():
     """
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
-    import asyncio
 
     try:
         link = await asyncio.to_thread(create_pairing_link)
@@ -586,9 +605,7 @@ async def finalize_attempt(
     session_id = telem.get("opencode_session_id")
     manifest_path: Path | None = None
     if body.import_metrics and session_id:
-        metrics = import_session_metrics(str(session_id))
-        telem["session_metrics"] = metrics
-        manifest_path = write_session_manifest(root, metrics)
+        metrics, manifest_path = await _import_session_into(root, telem, str(session_id))
         await record_creative_session_observation(
             db,
             attempt_uuid=attempt_uuid,
@@ -603,11 +620,42 @@ async def finalize_attempt(
     else:
         attempt.status = outcome
     await db.commit()
-    sc = build_scorecard(root, status=attempt.status, harness=telem.get("harness", "mock"))
+    sc = build_scorecard(
+        root,
+        status=attempt.status,
+        harness=telem.get("harness", "mock"),
+        session_summary=_session_summary(telem),
+    )
     telem["scorecard"] = sc
     attempt.telemetry_json = json.dumps(telem)
     await db.commit()
     return {"attempt_uuid": attempt_uuid, "status": attempt.status, "scorecard": sc}
+
+
+async def _import_session_into(root: Path, telem: dict, session_id: str) -> tuple[dict, Path]:
+    """Pull OpenCode metrics + full conversation; store both with the attempt."""
+    metrics, messages = await asyncio.to_thread(import_session, session_id)
+    telem["session_metrics"] = metrics
+    manifest_path = write_session_manifest(root, metrics)
+    if messages:
+        write_transcript(root, session_id, messages)
+    return metrics, manifest_path
+
+
+@router.post("/attempts/{attempt_uuid}/metrics/refresh")
+async def refresh_attempt_metrics(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
+    """Re-read tokens, time and the conversation from OpenCode (running or finished)."""
+    if not _creative_enabled():
+        raise HTTPException(403, "Creative Arena disabled")
+    attempt = await _get_attempt(db, attempt_uuid)
+    telem = _parse_telemetry(attempt.telemetry_json)
+    session_id = telem.get("opencode_session_id")
+    if not session_id or not attempt.workspace_path:
+        raise HTTPException(400, "Attempt has no OpenCode session")
+    metrics, _ = await _import_session_into(Path(attempt.workspace_path), telem, str(session_id))
+    attempt.telemetry_json = json.dumps(telem)
+    await db.commit()
+    return {"attempt_uuid": attempt_uuid, "scorecard": _scorecard_for_attempt(attempt), "metrics": metrics}
 
 
 @router.get("/attempts/compare")
@@ -734,9 +782,24 @@ async def get_transcript(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
     root = Path(attempt.workspace_path)
+    telem = _parse_telemetry(attempt.telemetry_json)
+    session_id = telem.get("opencode_session_id")
+    messages = read_transcript(root)
+    source = "saved"
+    if session_id and (messages is None or attempt.status in ("active", "running", "provisioned")):
+        try:
+            from benchbase.creative.opencode_http import session_message_list_all
+
+            live = await asyncio.to_thread(session_message_list_all, str(session_id))
+            live.sort(key=lambda m: (m.get("time") or {}).get("created") or 0)
+            messages, source = live, "live"
+        except Exception as exc:
+            logger.warning("transcript live fetch failed attempt=%s: %s", attempt_uuid, exc)
     events = replay(root)
     return {
         "attempt_uuid": attempt_uuid,
+        "source": source if messages is not None else None,
+        "messages": simplify_messages(messages) if messages is not None else None,
         "events": events,
         "count": len(events),
     }

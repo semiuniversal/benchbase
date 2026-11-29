@@ -35,6 +35,7 @@ def build_scorecard(
     status: str,
     harness: str = "mock",
     started_at: float | None = None,
+    session_summary: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     events = replay(workspace_root)
     wall = duration_from_events(events)
@@ -55,7 +56,7 @@ def build_scorecard(
     else:
         one_shot = _UNKNOWN
 
-    return {
+    card = {
         "one_shot_outcome": one_shot,
         "duration_s": wall,
         "tokens_input": None,
@@ -70,6 +71,20 @@ def build_scorecard(
         "preview_ready": preview_ready,
         "has_artifact": preview_ready or bool(events),
     }
+    return apply_session_summary(card, session_summary)
+
+
+def apply_session_summary(card: dict[str, Any], summary: dict[str, Any] | None) -> dict[str, Any]:
+    """Overlay OpenCode session metrics (tokens, time, turns) onto a scorecard."""
+    if not isinstance(summary, dict):
+        return card
+    out = dict(card)
+    for key, value in summary.items():
+        if value is not None or key not in out:
+            out[key] = value
+    if summary.get("tokens_input") is not None or summary.get("tokens_output") is not None:
+        out["has_artifact"] = True
+    return out
 
 
 def freeze_manifest(workspace_root: Path, *, status: str, scorecard: dict[str, Any]) -> None:

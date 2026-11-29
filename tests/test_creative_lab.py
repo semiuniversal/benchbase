@@ -149,7 +149,7 @@ async def test_finalize_and_rubric_rating(client):
             json={"model_name": "lab-seat", "harness": "opencode"},
         )
     uuid = start.json()["attempt_uuid"]
-    with patch("benchbase.api.routes.creative.import_session_metrics", return_value={"schema": "creative.session_metrics.v1"}):
+    with patch("benchbase.api.routes.creative.import_session", return_value=({"schema": "creative.session_metrics.v2"}, None)):
         fin = await client.post(
             f"/api/creative/attempts/{uuid}/finalize",
             json={"outcome": "succeeded", "import_metrics": False},

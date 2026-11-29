@@ -182,6 +182,25 @@ def session_message_list(session_id: str) -> dict[str, Any]:
     return _http_request("GET", f"/api/session/{session_id}/message")
 
 
+def session_message_list_all(session_id: str, *, max_pages: int = 100) -> list[dict[str, Any]]:
+    """Every message in a session; the HTTP API pages 50 by default (200 max per page)."""
+    if _auth_mode() == "cli":
+        data = session_message_list(session_id).get("data")
+        return list(data) if isinstance(data, list) else []
+    out: list[dict[str, Any]] = []
+    cursor: str | None = None
+    for _ in range(max_pages):
+        q = "limit=200" + (f"&cursor={cursor}" if cursor else "")
+        resp = _http_request("GET", f"/api/session/{session_id}/message?{q}")
+        page = resp.get("data") if isinstance(resp.get("data"), list) else []
+        out.extend(page)
+        nxt = (resp.get("cursor") or {}).get("next") if isinstance(resp.get("cursor"), dict) else None
+        if not page or not nxt:
+            break
+        cursor = nxt
+    return out
+
+
 def assisted_kickoff(
     workspace_directory: str,
     *,

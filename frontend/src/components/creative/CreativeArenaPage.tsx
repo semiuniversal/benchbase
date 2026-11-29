@@ -32,6 +32,7 @@ import { buildModelMaps, ModelDot, modelColor } from "../models/ModelColor";
 import { ConfirmDangerDialog } from "../ConfirmDangerDialog";
 import { CreativePreviewPanel } from "./CreativePreviewPanel";
 import { CreativeSourceViewer } from "./CreativeSourceViewer";
+import { CreativeTranscript, type TranscriptEntry } from "./CreativeTranscript";
 import { OpenCodePairingLink } from "./OpenCodePairingLink";
 
 type CreativeEvent = {
@@ -63,6 +64,10 @@ type GalleryRow = {
   one_shot_outcome?: string | null;
   notes?: string | null;
   thumbnail_url?: string | null;
+  tokens_total?: number | null;
+  model_turns?: number | null;
+  operator_messages?: number | null;
+  publish_url?: string | null;
 };
 
 type BootstrapBundle = {
@@ -139,7 +144,25 @@ function eventLine(e: CreativeEvent): string {
 
 function formatMetric(value: unknown, suffix = ""): string {
   if (value === null || value === undefined) return "unknown";
+  if (typeof value === "number") return `${value.toLocaleString()}${suffix}`;
   return `${value}${suffix}`;
+}
+
+function formatDuration(seconds: unknown): string {
+  if (typeof seconds !== "number") return "unknown";
+  const s = Math.round(seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h) return `${h}h ${m}m`;
+  if (m) return `${m}m ${s % 60}s`;
+  return `${s}s`;
+}
+
+function formatTokens(n: unknown): string {
+  if (typeof n !== "number") return "unknown";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(n);
 }
 
 export function CreativeArenaPage() {
@@ -407,8 +430,23 @@ export function CreativeArenaPage() {
   const transcript = useQuery({
     queryKey: ["creative-transcript", attemptUuid],
     queryFn: () =>
-      creativeFetch<{ events: CreativeEvent[] }>(`/attempts/${attemptUuid}/transcript`),
+      creativeFetch<{
+        events: CreativeEvent[];
+        messages?: TranscriptEntry[] | null;
+        source?: string | null;
+      }>(`/attempts/${attemptUuid}/transcript`),
     enabled: Boolean(attemptUuid) && detailTab === "transcript",
+  });
+
+  const refreshMetrics = useMutation({
+    mutationFn: () => creativeFetch(`/attempts/${attemptUuid}/metrics/refresh`, { method: "POST" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["creative-attempt", attemptUuid] });
+      void queryClient.invalidateQueries({ queryKey: ["creative-transcript", attemptUuid] });
+      void queryClient.invalidateQueries({ queryKey: ["creative-gallery"] });
+    },
+    onError: (err: Error) =>
+      notifications.show({ title: "Could not refresh metrics", message: err.message, color: "red" }),
   });
 
   const createChallenge = useMutation({
@@ -591,9 +629,11 @@ export function CreativeArenaPage() {
       enabled: attemptLoaded,
     retry: (count, err) => !(err instanceof CreativeApiError && err.status === 404) && count < 1,
   });
-  const appUrl = previewUrls.data?.app_url ?? null;
-  const windowUrl = previewUrls.data?.window_url ?? null;
-  const canPreview = Boolean(attemptDetail.data?.preview_ready && appUrl);
+  // Prefer the agent's published build: it is the finished, durable app (served on its own port).
+  const publishUrl = attemptDetail.data?.publish_url ?? null;
+  const appUrl = publishUrl ?? previewUrls.data?.app_url ?? null;
+  const windowUrl = publishUrl ?? previewUrls.data?.window_url ?? null;
+  const canPreview = Boolean(publishUrl || (attemptDetail.data?.preview_ready && appUrl));
   const sc = attemptDetail.data?.scorecard ?? {};
   const watchUrl =
     bootstrap.data?.opencode?.session_link || attemptDetail.data?.opencode_deep_link || null;
@@ -1026,17 +1066,52 @@ export function CreativeArenaPage() {
 
           {attemptUuid ? (
             <>
-              {scoringUnlocked ? (
+              {scoringUnlocked || attemptDetail.data?.telemetry?.opencode_session_id ? (
                 <Card withBorder padding="sm" mb="md" radius="md">
-                  <Text size="sm" fw={600} mb="xs">
-                    Run metrics
-                  </Text>
-                  <Group gap="lg">
-                    <Text size="sm">Duration: {formatMetric(sc.duration_s, "s")}</Text>
-                    <Text size="sm">One-shot: {formatMetric(sc.one_shot_outcome)}</Text>
-                    <Text size="sm">Tokens: {formatMetric(sc.tokens_total)}</Text>
-                    <Text size="sm">Compactions: {formatMetric(sc.compactions)}</Text>
+                  <Group justify="space-between" mb="xs">
+                    <Text size="sm" fw={600}>
+                      Run metrics
+                    </Text>
+                    {attemptDetail.data?.telemetry?.opencode_session_id ? (
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        loading={refreshMetrics.isPending}
+                        onClick={() => refreshMetrics.mutate()}
+                      >
+                        Refresh from OpenCode
+                      </Button>
+                    ) : null}
                   </Group>
+                  <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" verticalSpacing={4}>
+                    <Text size="sm">Time: {formatDuration(sc.duration_s)}</Text>
+                    <Text size="sm">Model time: {formatDuration(sc.model_time_s)}</Text>
+                    <Text size="sm">Tokens in: {formatTokens(sc.tokens_input)}</Text>
+                    <Text size="sm">Tokens out: {formatTokens(sc.tokens_output)}</Text>
+                    <Text size="sm">Speed: {formatMetric(sc.output_tokens_per_s, " tok/s")}</Text>
+                    <Text size="sm">Peak context: {formatTokens(sc.context_peak)}</Text>
+                    <Text size="sm">Model turns: {formatMetric(sc.model_turns)}</Text>
+                    <Text size="sm">Your messages: {formatMetric(sc.operator_messages)}</Text>
+                    <Text size="sm">
+                      Tool calls: {formatMetric(sc.tool_calls)}
+                      {typeof sc.tool_errors === "number" && sc.tool_errors ? ` (${sc.tool_errors} failed)` : ""}
+                    </Text>
+                    <Text size="sm">Compactions: {formatMetric(sc.compactions)}</Text>
+                    <Text size="sm">One-shot: {formatMetric(sc.one_shot_outcome)}</Text>
+                  </SimpleGrid>
+                  {publishUrl ? (
+                    <Text size="sm" mt="xs">
+                      Shareable link:{" "}
+                      <Anchor href={publishUrl} target="_blank" rel="noopener noreferrer">
+                        {publishUrl}
+                      </Anchor>
+                    </Text>
+                  ) : null}
+                  {!scoringUnlocked ? (
+                    <Text size="xs" c="dimmed" mt="xs">
+                      Rating unlocks after you record an outcome.
+                    </Text>
+                  ) : null}
                 </Card>
               ) : (
                 <Text size="sm" c="dimmed" mb="md">
@@ -1105,7 +1180,13 @@ export function CreativeArenaPage() {
                 </Grid>
               )}
 
-              {detailTab === "transcript" && (
+              {detailTab === "transcript" && transcript.data?.messages ? (
+                <CreativeTranscript entries={transcript.data.messages} source={transcript.data.source} />
+              ) : null}
+
+              {detailTab === "transcript" && transcript.isLoading ? <Loader size="sm" /> : null}
+
+              {detailTab === "transcript" && transcript.data && !transcript.data.messages && (
                 <Grid>
                   <Grid.Col span={{ base: 12, md: 5 }}>
                     <ScrollArea h={200} mb="xs">
@@ -1200,11 +1281,13 @@ export function CreativeArenaPage() {
                 {row.thumbnail_url ? (
                   <Image
                     src={row.thumbnail_url}
-                    alt="Agent screenshot"
+                    alt="Agent screenshot (click to open the app)"
                     height={120}
                     fit="cover"
                     radius="sm"
                     mb="xs"
+                    style={{ cursor: "pointer" }}
+                    onClick={() => openAttempt(row.attempt_uuid)}
                   />
                 ) : null}
                 <Group justify="space-between" mb="xs">
@@ -1217,13 +1300,26 @@ export function CreativeArenaPage() {
                   {row.created_at ? new Date(row.created_at).toLocaleString() : ""}
                 </Text>
                 <Text size="xs" mt="xs">
-                  {formatMetric(row.duration_s, "s")} · {row.one_shot_outcome ?? "unknown"}
+                  {formatDuration(row.duration_s)} · {formatTokens(row.tokens_total)} tokens
+                  {typeof row.model_turns === "number" ? ` · ${row.model_turns} turns` : ""}
                   {row.rating ? ` · ★${row.rating}` : " · unrated"}
                 </Text>
                 <Group mt="md" gap="xs">
                   <Button size="xs" variant="light" onClick={() => openAttempt(row.attempt_uuid)}>
                     Open
                   </Button>
+                  {row.publish_url ? (
+                    <Button
+                      size="xs"
+                      variant="light"
+                      component="a"
+                      href={row.publish_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Play
+                    </Button>
+                  ) : null}
                   <Button
                     size="xs"
                     variant="subtle"
