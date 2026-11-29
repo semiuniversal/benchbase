@@ -161,8 +161,13 @@ def internal_api_base(settings: Settings | None = None) -> str:
 
 
 def encode_opencode_server_route_key(server_url: str) -> str:
-    """Matches OpenCode web UI `sessionHref` (base64 of server connection URL)."""
-    return base64.b64encode(server_url.strip().encode("utf-8")).decode("ascii")
+    """Matches OpenCode web UI route keys: URL-safe base64 with ``=`` padding stripped.
+
+    OpenCode re-encodes the decoded key and rejects the route unless it matches exactly,
+    so padded standard base64 crashes the SPA (``reading 'type'``).
+    """
+    raw = base64.urlsafe_b64encode(server_url.strip().encode("utf-8")).decode("ascii")
+    return raw.rstrip("=")
 
 
 def session_browser_href(

@@ -53,3 +53,9 @@ def test_resolve_link_pairing():
     assert conn == bb
     assert href is not None
     assert "/server/" in href and href.endswith("/session/sid")
+
+def test_route_key_is_unpadded_base64url():
+    # OpenCode rejects padded keys; this URL encodes with "==" in standard base64.
+    key = encode_opencode_server_route_key("http://100.88.17.92:49374")
+    assert key == "aHR0cDovLzEwMC44OC4xNy45Mjo0OTM3NA"
+    assert "=" not in key and "+" not in key and "/" not in key

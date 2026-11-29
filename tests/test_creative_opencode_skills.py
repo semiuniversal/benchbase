@@ -10,7 +10,7 @@ from benchbase.creative.workspace import provision_attempt_workspace
 SKILLS_ROOT = (
     Path(__file__).resolve().parents[1] / "corpus" / "creative" / "opencode" / "skills"
 )
-REQUIRED_SKILL_IDS = ("interactive-html-lab", "creative-shell", "creative-browser-check")
+REQUIRED_SKILL_IDS = ("interactive-html-lab", "creative-shell", "opencode-chrome-extension")
 FRONTMATTER = re.compile(r"^---\s*\n(.+?)\n---", re.DOTALL)
 
 

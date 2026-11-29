@@ -60,7 +60,8 @@ def materialize_workspace_opencode(root: Path, settings: Settings | None = None)
 
     dest_skills = root / ".opencode" / "skills"
     if SKILLS_SRC.is_dir():
-        shutil.copytree(SKILLS_SRC, dest_skills, dirs_exist_ok=True)
+        ignore = None if policy["integration"] == "kasm_playwright" else shutil.ignore_patterns("kasm-playwright")
+        shutil.copytree(SKILLS_SRC, dest_skills, dirs_exist_ok=True, ignore=ignore)
 
     kasm_skill = dest_skills / "kasm-playwright" / "SKILL.md"
     if kasm_skill.is_file() and policy.get("kasm_cdp_endpoint"):

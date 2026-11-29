@@ -8,21 +8,13 @@
       "mode": "primary",
       "system": "You are creative-builder for BenchBase Creative Lab. Read project/AGENTS.md and project/prompt.md. Follow interactive-html-lab. Use the browser path in evidence/opencode-agent-manifest.json (extension, headless browser-use, or Kasm Playwright MCP). Build under project/.",
       "permissions": [
-        { "action": "skill", "resource": "*", "effect": "allow" },
-        { "action": "read", "resource": "**", "effect": "allow" },
-        { "action": "edit", "resource": "**", "effect": "allow" },
-        { "action": "shell", "resource": "npm *", "effect": "allow" },
-        { "action": "shell", "resource": "npx *", "effect": "allow" },
-        { "action": "shell", "resource": "node *", "effect": "allow" },
-        { "action": "shell", "resource": "python3 *", "effect": "allow" },
-        { "action": "shell", "resource": "git status *", "effect": "allow" },
-        { "action": "shell", "resource": "git diff *", "effect": "allow" },
-        { "action": "shell", "resource": "git push *", "effect": "deny" },
-        { "action": "shell", "resource": "*", "effect": "ask" },
-        { "action": "edit", "resource": "media/**", "effect": "allow" },
-        { "action": "edit", "resource": "logs/**", "effect": "allow" },
-        { "action": "tool.use", "resource": "browser_*", "effect": "allow" },
-        { "action": "tool.use", "resource": "mcp_playwright_*", "effect": "ask" }
+        // Runs unattended: never stop to ask. OpenCode applies the LAST matching rule.
+        { "action": "*", "resource": "*", "effect": "allow" },
+        // Keep file tools inside this attempt folder (plus /tmp). Note: this does not
+        // sandbox what a shell command itself writes; it guards OpenCode's file tools and shell workdir.
+        { "action": "external_directory", "resource": "*", "effect": "deny" },
+        { "action": "external_directory", "resource": "/tmp/*", "effect": "allow" },
+        { "action": "shell", "resource": "git push *", "effect": "deny" }
       ]
     }
   }
