@@ -671,11 +671,11 @@ export function CreativeArenaPage() {
       enabled: attemptLoaded,
     retry: (count, err) => !(err instanceof CreativeApiError && err.status === 404) && count < 1,
   });
-  // Prefer the agent's published build: it is the finished, durable app (served on its own port).
+  /** Shareable :8899 link — open in a new tab only (browsers block it inside iframes from the UI). */
   const publishUrl = attemptDetail.data?.publish_url ?? null;
-  const appUrl = publishUrl ?? previewUrls.data?.app_url ?? null;
-  const windowUrl = publishUrl ?? previewUrls.data?.window_url ?? null;
-  const canPreview = Boolean(publishUrl || (attemptDetail.data?.preview_ready && appUrl));
+  const appUrl = previewUrls.data?.app_url ?? null;
+  const windowUrl = previewUrls.data?.window_url ?? null;
+  const canPreview = Boolean(appUrl && (attemptDetail.data?.preview_ready || publishUrl));
   const sc = attemptDetail.data?.scorecard ?? {};
   const watchUrl =
     bootstrap.data?.opencode?.session_link || attemptDetail.data?.opencode_deep_link || null;
@@ -1200,6 +1200,7 @@ export function CreativeArenaPage() {
                   appUrl={appUrl ?? ""}
                   windowUrl={windowUrl ?? ""}
                   canPreview={canPreview}
+                  sharePublishUrl={publishUrl}
                   standaloneCommand={previewUrls.data?.standalone?.command}
                 />
               )}

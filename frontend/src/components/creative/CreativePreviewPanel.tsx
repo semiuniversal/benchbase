@@ -10,6 +10,8 @@ type Props = {
   appUrl: string;
   windowUrl: string;
   canPreview: boolean;
+  /** Optional shareable publish server URL (different port); not used in iframe. */
+  sharePublishUrl?: string | null;
   standaloneCommand?: string;
 };
 
@@ -18,6 +20,7 @@ export function CreativePreviewPanel({
   appUrl,
   windowUrl,
   canPreview,
+  sharePublishUrl,
   standaloneCommand,
 }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
@@ -53,16 +56,29 @@ export function CreativePreviewPanel({
             <IconArrowsMaximize size={18} />
           </ActionIcon>
         </Tooltip>
-        <Button
-          variant="subtle"
-          size="compact-sm"
-          component="a"
-          href={canPreview ? appUrl : undefined}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Raw app only
-        </Button>
+        {sharePublishUrl ? (
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            component="a"
+            href={sharePublishUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Published app (share link)
+          </Button>
+        ) : (
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            component="a"
+            href={canPreview ? appUrl : undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Raw app only
+          </Button>
+        )}
         <Button
           variant="subtle"
           size="compact-sm"
@@ -104,8 +120,10 @@ export function CreativePreviewPanel({
         </Text>
       )}
       <Text size="xs" c="dimmed" mt="xs" ta="center">
-        {PREVIEW_VIEWPORT.width}×{PREVIEW_VIEWPORT.height} viewport (16:10) — interactive app served by
-        BenchBase. Agent screenshots (when Playwright is enabled) appear on gallery cards only.
+        {PREVIEW_VIEWPORT.width}×{PREVIEW_VIEWPORT.height} viewport (16:10) — embedded preview is served
+        through BenchBase (same browser tab) so Chrome does not block local-network ports. Use
+        {sharePublishUrl ? " Published app (share link)" : " Open in new window"} to open the optional
+        :8899 publish URL in its own tab.
       </Text>
     </Box>
   );

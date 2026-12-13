@@ -15,9 +15,9 @@ _UNKNOWN = "unknown"
 
 
 def _project_has_preview(root: Path) -> bool:
-    project = root / "project"
-    index = project / "index.html"
-    return index.is_file()
+    return (root / "project" / "index.html").is_file() or (
+        root / "publish" / "index.html"
+    ).is_file()
 
 
 def duration_from_events(events: list[dict[str, Any]]) -> float | None:

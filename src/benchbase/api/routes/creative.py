@@ -287,6 +287,24 @@ def _project_root(attempt: CreativeAttempt) -> Path:
     return root
 
 
+def _preview_content_root(attempt: CreativeAttempt) -> Path:
+    """Static app root for embedded preview (same origin as BenchBase UI)."""
+    from benchbase.creative.publish_server import PUBLISH_DIR
+
+    ensure_bootstrapped()
+    if not attempt.workspace_path:
+        raise HTTPException(404, "No workspace")
+    ws = Path(attempt.workspace_path)
+    pub_index = ws / PUBLISH_DIR / "index.html"
+    project_index = ws / "project" / "index.html"
+    if pub_index.is_file():
+        return ws / PUBLISH_DIR
+    if project_index.is_file():
+        register_project(attempt.attempt_uuid, ws / "project")
+        return ws / "project"
+    raise HTTPException(404, "No preview yet")
+
+
 def _preview_urls(attempt_uuid: str) -> dict:
     base = f"/api/creative/attempts/{attempt_uuid}/preview"
     return {
@@ -917,7 +935,7 @@ async def preview_window(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
-    _project_root(attempt)
+    _preview_content_root(attempt)
     app_src = f"/api/creative/attempts/{attempt_uuid}/preview/"
     html = f"""<!DOCTYPE html>
 <html lang="en"><head>
@@ -942,10 +960,8 @@ async def preview_index(attempt_uuid: str, db: AsyncSession = Depends(get_db)):
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
-    root = _project_root(attempt)
+    root = _preview_content_root(attempt)
     index = root / "index.html"
-    if not index.is_file():
-        raise HTTPException(404, "No preview yet")
     return FileResponse(
         index,
         media_type="text/html",
@@ -994,7 +1010,7 @@ async def preview_asset(
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     attempt = await _get_attempt(db, attempt_uuid)
-    root = _project_root(attempt)
+    root = _preview_content_root(attempt)
     target = validate_workspace_path(root, asset_path)
     if target is None or not target.is_file():
         raise HTTPException(404, "Not found")
