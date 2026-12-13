@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "benchbase": {
+      "url": "http://127.0.0.1:8099/mcp"
+    },
+    "llmanifold": {
+      "url": "http://127.0.0.1:20004/mcp",
+      "headers": {
+        "Authorization": "Bearer REPLACE_WITH_YOUR_LLMANIFOLD_TOKEN"
+      }
+    },
+    "portainer": {
+      "url": "http://YOUR_LAN_HOST:9500/mcp",
+      "headers": {
+        "Authorization": "Bearer REPLACE_WITH_PORTAINER_MCP_TOKEN"
+      }
+    }
+  }
+}

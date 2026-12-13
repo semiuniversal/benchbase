@@ -81,7 +81,7 @@ Full client setup, tool catalog, radar payload, and troubleshooting: [`doc/mcp-i
 }
 ```
 
-Restart Cursor after changing MCP settings. Ensure BenchBase is running (`uv run benchbase serve`) before the agent connects.
+Restart Cursor after changing MCP settings. Ensure BenchBase is running (`uv run benchbase serve`) before the agent connects. Homelab tokens (Portainer, LLManifold, …) belong in **user** MCP config only — [`doc/mcp-client-setup.md`](doc/mcp-client-setup.md).
 
 ### Docker
 

@@ -1,5 +1,7 @@
 # BenchBase MCP integration
 
+**Secrets:** Do not commit Cursor MCP config with Portainer/LLManifold Bearer tokens into this repo. Use `~/.cursor/mcp.json` and [`mcp-client-setup.md`](mcp-client-setup.md).
+
 Agents and MCP clients talk to the same FastAPI process as the web UI. Tools call the same services and SQLite store as `/api/*` — they do not HTTP-loop back to REST.
 
 Implementation: [`src/benchbase/mcp_server.py`](../src/benchbase/mcp_server.py) (official **mcp v2** `MCPServer`). Radar shaping: [`src/benchbase/radar.py`](../src/benchbase/radar.py).

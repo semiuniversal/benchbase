@@ -38,6 +38,10 @@ docker/.env
 .env.local
 .env.*.local
 config/settings.yaml
+# Cursor MCP with Bearer tokens — use ~/.cursor/mcp.json (see doc/mcp-client-setup.md)
+.cursor/mcp.json
+mcp.json
+mcp.local.json
 
 # Database
 *.db
