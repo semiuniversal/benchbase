@@ -427,6 +427,27 @@ def _build_scorecards(
                 and n_items is not None
                 and int(n_items) != int(planned_n)
             )
+            gate_metrics = None
+            if dim in GATE_AXES and results_for_axis:
+                matched = [
+                    r
+                    for r in results_for_axis
+                    if r.task_name.startswith(cfg["primary_prefix"])
+                ]
+                if matched:
+                    r0 = _pick_canonical_aggregate(matched) if len(matched) > 1 else matched[0]
+                    gm = _metrics_bucket(r0)
+                    gate_metrics = {
+                        k: gm.get(k)
+                        for k in (
+                            "successes",
+                            "planned_n",
+                            "unparseable",
+                            "schema_fail",
+                            "scorer_errors",
+                        )
+                        if gm.get(k) is not None
+                    }
             dimensions[dim] = {
                 "primary": primary,
                 "unit": cfg["unit"],
@@ -450,6 +471,7 @@ def _build_scorecards(
                     primary=primary,
                 ),
                 "gate_pass": gate_pass(primary) if dim in GATE_AXES else None,
+                "gate_metrics": gate_metrics,
             }
 
         speed_results = (mdata.get("axis_runs") or {}).get("speed") or mdata["all_results"]

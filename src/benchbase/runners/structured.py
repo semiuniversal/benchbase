@@ -32,6 +32,41 @@ def _strip_fences(text: str) -> str:
     return raw.strip()
 
 
+def _parse_json_payload(text: str) -> tuple[Any | None, str | None]:
+    """Parse the model's JSON answer; ignore trailing commentary after a fenced block."""
+    raw = text.strip()
+    if not raw:
+        return None, "unparseable"
+    candidates: list[str] = []
+    for match in re.finditer(r"```(?:json)?\s*([\s\S]*?)\s*```", raw):
+        inner = match.group(1).strip()
+        if inner:
+            candidates.append(inner)
+    candidates.append(_strip_fences(raw))
+    for cand in candidates:
+        if not cand:
+            continue
+        try:
+            return json.loads(cand), None
+        except json.JSONDecodeError:
+            continue
+    start = raw.find("{")
+    if start >= 0:
+        try:
+            obj, _end = json.JSONDecoder().raw_decode(raw[start:])
+            return obj, None
+        except json.JSONDecodeError:
+            pass
+    start = raw.find("[")
+    if start >= 0:
+        try:
+            obj, _end = json.JSONDecoder().raw_decode(raw[start:])
+            return obj, None
+        except json.JSONDecodeError:
+            pass
+    return None, "unparseable"
+
+
 def _validate(instance: Any, schema: dict[str, Any]) -> bool:
     """JSON Schema subset: object/array/string/integer/number/boolean/enum. Unknown → fail."""
     if not schema:
@@ -96,11 +131,24 @@ class StructuredRunner(BenchmarkRunner):
             reason = "incorrect"
             passed = False
             try:
-                raw = text.strip() if strict else _strip_fences(text)
-                if not raw:
-                    reason = "unparseable"
+                if strict:
+                    raw = text.strip()
+                    if not raw:
+                        reason = "unparseable"
+                        obj = None
+                        parse_reason = "unparseable"
+                    else:
+                        try:
+                            obj = json.loads(raw)
+                            parse_reason = None
+                        except json.JSONDecodeError:
+                            obj = None
+                            parse_reason = "unparseable"
                 else:
-                    obj = json.loads(raw)
+                    obj, parse_reason = _parse_json_payload(text)
+                if parse_reason:
+                    reason = parse_reason
+                elif obj is not None:
                     schema = item.get("schema") or {}
                     if schema.get("oneOf_hint") and isinstance(obj, dict):
                         kind = obj.get("kind")
@@ -123,6 +171,8 @@ class StructuredRunner(BenchmarkRunner):
                     else:
                         passed = _validate(obj, schema)
                     reason = None if passed else "incorrect"
+                else:
+                    passed = False
             except json.JSONDecodeError:
                 reason = "unparseable"
                 passed = False

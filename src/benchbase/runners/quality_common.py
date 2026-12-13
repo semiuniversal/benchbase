@@ -452,6 +452,7 @@ def _score_from_items(
     successes = sum(1 for it in items if it.passed is True)
     scorer_errors = 0
     unparseable = 0
+    schema_fail = 0
     for it in items:
         try:
             detail = json.loads(it.detail_json) if it.detail_json else {}
@@ -460,8 +461,12 @@ def _score_from_items(
         if isinstance(detail, dict):
             if detail.get("scorer_error"):
                 scorer_errors += 1
-            if detail.get("reason") == "unparseable":
+            elif detail.get("reason") == "unparseable":
                 unparseable += 1
+            elif it.passed is False:
+                schema_fail += 1
+        elif it.passed is False:
+            schema_fail += 1
     score = proportion_score(successes, planned_n) if planned_n else None
     ci_low, ci_high = (
         wilson_interval(successes, planned_n) if planned_n else (None, None)
@@ -492,6 +497,7 @@ def _score_from_items(
         "scored_n": planned_n,
         "items_attempted": items_attempted,
         "unparseable": unparseable,
+        "schema_fail": schema_fail,
         "scorer_errors": scorer_errors,
         "unparseable_warning": warn,
         "checkpoint": False,
@@ -521,7 +527,7 @@ async def finalize_axis_result(
     prior = _metrics_dict(result)
     extra = {k: v for k, v in prior.items() if k not in {
         "successes", "n", "planned_n", "scored_n", "unparseable",
-        "scorer_errors", "unparseable_warning", "checkpoint",
+        "schema_fail", "scorer_errors", "unparseable_warning", "checkpoint",
     }}
     if metrics:
         extra.update(metrics)

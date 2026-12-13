@@ -40,6 +40,7 @@ import {
 import { downloadCompareReport } from "./exportCompareReport";
 import { RevisionCompareTab } from "./RevisionCompareTab";
 import { explainComparePartial } from "./compareSittingExplain";
+import { explainGate } from "./gateExplain";
 import { speedIndexExplain } from "./speedIndexCopy";
 
 const RADAR_QUALITY_AXES = [
@@ -145,21 +146,39 @@ function gateState(
   return d.primary >= 100 ? "pass" : "fail";
 }
 
-function GateBadge({ label, state }: { label: string; state: GateState }) {
+function GateBadge({
+  label,
+  state,
+  tooltip,
+}: {
+  label: string;
+  state: GateState;
+  tooltip: string;
+}) {
   const color = state === "pass" ? "green" : state === "fail" ? "red" : "gray";
   const text = state === "pass" ? "pass" : state === "fail" ? "fail" : "—";
   return (
-    <Badge size="xs" variant="light" color={color}>
-      {label} {text}
-    </Badge>
+    <Tooltip label={tooltip} multiline w={360} withArrow>
+      <Badge size="xs" variant="light" color={color} style={{ cursor: "help" }}>
+        {label} {text}
+      </Badge>
+    </Tooltip>
   );
 }
 
 function GateBadges({ entry }: { entry: ScorecardEntry }) {
   return (
     <Group gap={4} wrap="nowrap">
-      <GateBadge label="Struct" state={gateState(entry.dimensions.structured)} />
-      <GateBadge label="Long" state={gateState(entry.dimensions.long_context)} />
+      <GateBadge
+        label="Struct"
+        state={gateState(entry.dimensions.structured)}
+        tooltip={explainGate("structured", entry.dimensions.structured)}
+      />
+      <GateBadge
+        label="Long"
+        state={gateState(entry.dimensions.long_context)}
+        tooltip={explainGate("long_context", entry.dimensions.long_context)}
+      />
     </Group>
   );
 }

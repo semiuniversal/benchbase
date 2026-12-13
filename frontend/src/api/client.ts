@@ -293,6 +293,14 @@ export interface DimensionScore {
   compatibility_class?: string | null;
   /** Set on structured and long context. True only at a score of 100. */
   gate_pass?: boolean | null;
+  /** Aggregate failure counts from the canonical suite run (evaluation view). */
+  gate_metrics?: {
+    successes?: number;
+    planned_n?: number;
+    unparseable?: number;
+    schema_fail?: number;
+    scorer_errors?: number;
+  } | null;
 }
 
 export interface SpeedPlateData {
