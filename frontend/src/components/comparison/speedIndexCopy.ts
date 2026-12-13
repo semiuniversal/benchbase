@@ -24,7 +24,7 @@ export function speedIndexTooltip(
       referenceSecPerCorrect >= 10
         ? `${referenceSecPerCorrect.toFixed(1)} s/correct`
         : `${referenceSecPerCorrect.toFixed(2)} s/correct`;
-    parts.push(`Baseline sitting: ${sec}.`);
+    parts.push(`Baseline Standard suite work clock: ${sec}.`);
   }
   return parts.join(" ");
 }

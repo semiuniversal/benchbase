@@ -16,7 +16,7 @@ export type ComparePartialExplanation = {
   tooltip: string;
 };
 
-/** Why Compare shows gaps / partial radar despite a finished Standard tier batch. */
+/** Why Compare shows gaps despite a finished Standard tier batch. */
 export function explainComparePartial(entry: ScorecardEntry): ComparePartialExplanation {
   const missing = COMPARE_RADAR_QUALITY_AXES.filter(
     (a) => entry.dimensions[a]?.primary == null,
@@ -28,8 +28,8 @@ export function explainComparePartial(entry: ScorecardEntry): ComparePartialExpl
   }
 
   const lines: string[] = [
-    "This is not “the batch stopped early.” All suites in the tier may have completed.",
-    "Compare only plots a sitting when measurements are authoritative and consistent.",
+    "This is not “the batch stopped early.” Every suite in the Standard tier may have completed.",
+    "Compare only draws the radar from one authoritative Standard-suite scorecard (same deployment, consistent runs).",
   ];
 
   if (missing.length > 0) {
@@ -48,9 +48,9 @@ export function explainComparePartial(entry: ScorecardEntry): ComparePartialExpl
 
     if (missing.length === COMPARE_RADAR_QUALITY_AXES.length && insufficient.length > 0) {
       lines.push(
-        "No quality scores on radar: entire sitting excluded (common causes: deployment changed during the tier — e.g. KV cache / Manifold / seat restart — or drift flags on runs).",
+        "No quality scores on radar: this Standard suite is not used for ranking (common causes: deployment changed during the tier — e.g. KV cache / Manifold / seat restart — or drift flags on runs).",
       );
-      lines.push("Fix: hold the seat steady and run a new Standard tier batch.");
+      lines.push("Fix: hold the seat steady and start a new Standard tier batch.");
     } else {
       lines.push(`Axes missing on radar: ${missing.join(", ")}.`);
       if (insufficient.length) {
@@ -79,10 +79,10 @@ export function explainComparePartial(entry: ScorecardEntry): ComparePartialExpl
       lines.push(`Decode ranking: ${entry.speed.decode_invalid_reason}`);
     } else if (entry.speed?.suite_wall_s != null) {
       lines.push(
-        "Speed suite ran, but decode tok/s is hidden because this sitting failed consistency checks.",
+        "Speed suite ran, but decode tok/s is hidden because this Standard suite failed consistency checks.",
       );
     } else {
-      lines.push("No speed measurement in this sitting.");
+      lines.push("No speed result in this Standard-suite scorecard.");
     }
   }
 
@@ -93,14 +93,14 @@ export function explainComparePartial(entry: ScorecardEntry): ComparePartialExpl
   }
 
   if (entry.work_clock_group) {
-    lines.push(`Sitting group: ${entry.work_clock_group}`);
+    lines.push(`Standard tier batch: ${entry.work_clock_group}`);
   }
 
   let badge = "Radar gaps";
   if (missing.length === COMPARE_RADAR_QUALITY_AXES.length) {
-    badge = "Sitting invalid";
+    badge = "Standard suite invalid";
   } else if (missing.length === 0 && decodeMissing) {
-    badge = "Speed unranked";
+    badge = "Speed not ranked";
   }
 
   return { show: true, badge, tooltip: lines.join("\n\n") };

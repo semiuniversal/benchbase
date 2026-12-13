@@ -19,7 +19,7 @@ type SpeedStatus =
   | "legacy"
   | "unavailable"
   | "empty"
-  | "sitting_invalid";
+  | "suite_invalid";
 
 function speedStatus(speed?: SpeedPlateData | null): SpeedStatus {
   if (!speed) return "empty";
@@ -29,7 +29,7 @@ function speedStatus(speed?: SpeedPlateData | null): SpeedStatus {
     speed.invalid_reason &&
     (speed.suite_wall_s != null || speed.n_correct != null)
   ) {
-    return "sitting_invalid";
+    return "suite_invalid";
   }
   if (speed.decode_tps != null && !speed.decode_invalid_reason) {
     return speed.decode_confidence === "low" ? "low_confidence" : "measured";
@@ -48,7 +48,7 @@ const STATUS_BADGE: Record<
   legacy: { label: "Legacy profile", color: "yellow" },
   unavailable: { label: "Failed", color: "red" },
   empty: { label: "Not run", color: "gray" },
-  sitting_invalid: { label: "Sitting invalid", color: "yellow" },
+  suite_invalid: { label: "Standard suite invalid", color: "yellow" },
 };
 
 function profileCaption(speed?: SpeedPlateData | null): string {

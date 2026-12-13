@@ -82,7 +82,9 @@ SPEED_TTFT_PREFIX = "speed:ttft_ms"
 SPEED_PREFILL_PREFIX = "speed:prefill_tps"
 SPEED_THINK_PREFIX = "speed:think_ms"
 
-N_CORRECT_IDENTITY_REASON = "n_correct does not match sitting axis successes"
+N_CORRECT_IDENTITY_REASON = (
+    "work-clock correct count does not match quality results in this Standard tier batch"
+)
 
 
 async def _current_suite_versions(db: AsyncSession) -> dict[str, str]:
