@@ -386,6 +386,26 @@ export interface ScorecardEntry {
   deployment_synthetic_legacy?: boolean | null;
 }
 
+export interface TierDeploymentStatus {
+  run_group_id: string;
+  found?: boolean;
+  model_name?: string;
+  tier?: string | null;
+  run_count?: number;
+  completed_count?: number;
+  drift_run_count?: number;
+  stamped_revision_id?: number | null;
+  current_revision_id?: number | null;
+  live_mismatch?: boolean;
+  has_drift?: boolean;
+  homogeneous_end_policy?: boolean;
+  rerun_blocked?: boolean;
+  can_rebaseline?: boolean;
+  rebaseline_revision_id?: number | null;
+  summary?: string;
+  detail?: string;
+}
+
 export interface BatchStatus {
   status: string;
   pending_count?: number;
@@ -597,6 +617,20 @@ export const api = {
     abortRunGroup: (run_group_id: string) =>
       request<{ aborted: boolean; deleted: number; run_group_id: string }>(
         `/benchmarks/run-groups/${encodeURIComponent(run_group_id)}/abort`,
+        { method: "POST" },
+      ),
+    runGroupDeploymentStatus: (run_group_id: string) =>
+      request<TierDeploymentStatus>(
+        `/benchmarks/run-groups/${encodeURIComponent(run_group_id)}/deployment-status`,
+      ),
+    rebaselineRunGroupDeployment: (run_group_id: string) =>
+      request<{
+        run_group_id: string;
+        updated_runs: number;
+        rebaseline_revision_id: number;
+        deployment_status: TierDeploymentStatus;
+      }>(
+        `/benchmarks/run-groups/${encodeURIComponent(run_group_id)}/rebaseline-deployment`,
         { method: "POST" },
       ),
     deleteAllRuns: () =>

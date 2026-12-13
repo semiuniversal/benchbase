@@ -429,6 +429,40 @@ async def abort_run_group_route(run_group_id: str, db: AsyncSession = Depends(ge
     return await abort_run_group(db, run_group_id)
 
 
+@router.get(
+    "/run-groups/{run_group_id}/deployment-status",
+    operation_id="benchmark_run_group_deployment_status",
+    summary="Tier deployment stamp vs live Manifold",
+    description=(
+        "Explains whether reruns are safe and if rebaseline can restore Compare without re-inference."
+    ),
+)
+async def run_group_deployment_status_route(
+    run_group_id: str, db: AsyncSession = Depends(get_db)
+):
+    from benchbase.evidence.deployment_rebaseline import run_group_deployment_status
+
+    return await run_group_deployment_status(db, run_group_id)
+
+
+@router.post(
+    "/run-groups/{run_group_id}/rebaseline-deployment",
+    operation_id="rebaseline_benchmark_run_group_deployment",
+    summary="Rebaseline tier deployment stamp",
+    description=(
+        "Align tier metadata to the uniform deployment measured at suite completion. "
+        "Does not re-run benchmarks."
+    ),
+)
+async def rebaseline_run_group_route(run_group_id: str, db: AsyncSession = Depends(get_db)):
+    from benchbase.evidence.deployment_rebaseline import rebaseline_run_group
+
+    try:
+        return await rebaseline_run_group(db, run_group_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 @router.delete(
     "/runs/{run_id}",
     operation_id="delete_benchmark_run",
@@ -488,6 +522,19 @@ async def rerun_benchmark_run(run_id: int, db: AsyncSession = Depends(get_db)):
         raise HTTPException(400, "Run is still in progress")
     if not run.suite or run.suite.runner_class not in runner_registry:
         raise HTTPException(400, "Unknown or missing suite")
+
+    if run.run_group_id:
+        from benchbase.evidence.deployment_rebaseline import run_group_deployment_status
+
+        dep = await run_group_deployment_status(db, run.run_group_id)
+        if dep.get("rerun_blocked"):
+            raise HTTPException(
+                409,
+                detail={
+                    "message": dep.get("summary") or "Rerun blocked for this tier set.",
+                    "deployment_status": dep,
+                },
+            )
 
     try:
         await clear_run_results(db, run_id)

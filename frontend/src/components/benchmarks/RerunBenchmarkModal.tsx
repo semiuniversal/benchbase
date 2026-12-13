@@ -1,7 +1,7 @@
-import { Badge, Button, Group, Modal, Stack, Table, Text } from "@mantine/core";
+import { Alert, Badge, Button, Group, Modal, Stack, Table, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconRefresh, IconTrash } from "@tabler/icons-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { IconAdjustments, IconRefresh, IconTrash } from "@tabler/icons-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type RunRecord } from "../../api/client";
 import { formatScore, sortRunResults } from "./formatScore";
@@ -72,11 +72,38 @@ export function RerunBenchmarkModal({ group, suiteMap, modelName, onClose }: Pro
   const [rerunAllBusy, setRerunAllBusy] = useState(false);
 
   const opened = group != null;
+  const groupId = group?.run_group_id ?? "";
+
+  const deploymentQuery = useQuery({
+    queryKey: ["run-group-deployment", groupId],
+    queryFn: () => api.benchmarks.runGroupDeploymentStatus(groupId),
+    enabled: opened && Boolean(groupId),
+  });
+
+  const dep = deploymentQuery.data;
+  const rerunBlocked = dep?.rerun_blocked === true;
 
   const afterRerun = () => {
     void queryClient.invalidateQueries({ queryKey: ["runs"] });
     void queryClient.invalidateQueries({ queryKey: ["batch-status"] });
+    void queryClient.invalidateQueries({ queryKey: ["run-group-deployment", groupId] });
+    void queryClient.invalidateQueries({ queryKey: ["model-scorecard"] });
   };
+
+  const rebaselineMutation = useMutation({
+    mutationFn: () => api.benchmarks.rebaselineRunGroupDeployment(groupId),
+    onSuccess: (data) => {
+      notifications.show({
+        title: "Deployment rebaselined",
+        message: `Updated ${data.updated_runs} run(s). Compare can use this tier without re-inference.`,
+        color: "green",
+      });
+      afterRerun();
+    },
+    onError: (err: Error) => {
+      notifications.show({ title: "Rebaseline failed", message: err.message, color: "red" });
+    },
+  });
 
   const discardAxis = useMutation({
     mutationFn: (runId: number) => api.benchmarks.deleteRun(runId, true),
@@ -113,7 +140,7 @@ export function RerunBenchmarkModal({ group, suiteMap, modelName, onClose }: Pro
   });
 
   const rerunEntireSet = async () => {
-    if (!group) return;
+    if (!group || rerunBlocked) return;
     const targets = group.members.filter((m) => canRerunMember(m, group));
     if (targets.length === 0) return;
     setRerunAllBusy(true);
@@ -140,6 +167,7 @@ export function RerunBenchmarkModal({ group, suiteMap, modelName, onClose }: Pro
   };
 
   const rerunnableCount = group?.members.filter((m) => canRerunMember(m, group)).length ?? 0;
+  const rerunAllowed = rerunnableCount > 0 && !rerunBlocked;
 
   return (
     <Modal
@@ -151,6 +179,26 @@ export function RerunBenchmarkModal({ group, suiteMap, modelName, onClose }: Pro
     >
       {group && (
         <Stack gap="md">
+          {dep?.rerun_blocked ? (
+            <Alert color="orange" title={dep.summary ?? "Rerun not available"}>
+              <Text size="sm">{dep.detail}</Text>
+              {dep.can_rebaseline ? (
+                <Button
+                  mt="sm"
+                  leftSection={<IconAdjustments size={16} />}
+                  loading={rebaselineMutation.isPending}
+                  onClick={() => rebaselineMutation.mutate()}
+                >
+                  Rebaseline deployment (no re-run)
+                </Button>
+              ) : null}
+            </Alert>
+          ) : deploymentQuery.isLoading ? (
+            <Text size="sm" c="dimmed">
+              Checking deployment stamp…
+            </Text>
+          ) : null}
+
           <Text size="sm" c="dimmed">
             {tierLabel(group.tier)} tier · {modelName} · {group.members.length} phases.
             Reruns clear stored scores and run each benchmark again from scratch (not checkpoint
@@ -160,12 +208,18 @@ export function RerunBenchmarkModal({ group, suiteMap, modelName, onClose }: Pro
           <Button
             leftSection={<IconRefresh size={16} />}
             loading={rerunAllBusy}
-            disabled={rerunnableCount === 0 || singleRerun.isPending}
+            disabled={!rerunAllowed || singleRerun.isPending}
             onClick={() => void rerunEntireSet()}
           >
             Rerun entire tier set ({rerunnableCount}{" "}
             {rerunnableCount === 1 ? "axis" : "axes"})
           </Button>
+          {rerunBlocked ? (
+            <Text size="xs" c="dimmed">
+              Rerun is disabled while the tier deployment stamp does not match how these suites
+              were measured. Rebaseline or start a new Standard batch from the model page.
+            </Text>
+          ) : null}
 
           <Stack gap="xs">
             <Text size="sm" fw={600}>
@@ -183,7 +237,7 @@ export function RerunBenchmarkModal({ group, suiteMap, modelName, onClose }: Pro
               <Table.Tbody>
                 {group.members.map((m) => {
                   const suite = suiteMap[m.suite_id] ?? `Suite #${m.suite_id}`;
-                  const ok = canRerunMember(m, group);
+                  const ok = canRerunMember(m, group) && !rerunBlocked;
                   return (
                     <Table.Tr key={m.id}>
                       <Table.Td>
@@ -209,7 +263,7 @@ export function RerunBenchmarkModal({ group, suiteMap, modelName, onClose }: Pro
                             variant="subtle"
                             color="red"
                             leftSection={<IconTrash size={14} />}
-                            disabled={!ok || singleRerun.isPending}
+                            disabled={!canRerunMember(m, group) || singleRerun.isPending}
                             loading={busyRunId === m.id && discardAxis.isPending}
                             onClick={() => {
                               if (
