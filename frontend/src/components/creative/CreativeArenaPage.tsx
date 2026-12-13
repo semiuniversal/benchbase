@@ -190,6 +190,8 @@ export function CreativeArenaPage() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [outcomeReady, setOutcomeReady] = useState(false);
   const [clearAllOpen, { open: openClearAll, close: closeClearAll }] = useDisclosure(false);
+  /** null = every challenge (gallery is cross-challenge; Run still uses challengeId). */
+  const [galleryChallengeFilter, setGalleryChallengeFilter] = useState<string | null>(null);
   const logEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
@@ -266,7 +268,8 @@ export function CreativeArenaPage() {
 
   useEffect(() => {
     if (challengeId || !challenges.data?.length) return;
-    setChallengeId(challenges.data[0]?.id ?? null);
+    const bundled = challenges.data.find((c) => c.bundled);
+    setChallengeId(bundled?.id ?? challenges.data[0]?.id ?? null);
   }, [challengeId, challenges.data]);
 
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
@@ -341,10 +344,12 @@ export function CreativeArenaPage() {
 
   const challengeDetail = useQuery({
     queryKey: ["creative-challenge-detail", challengeId],
-    queryFn: () => creativeFetch<{ prompt_excerpt?: string; rubric?: Array<{ id: string; label: string }> }>(
-      `/challenges/${challengeId}`,
-    ),
+    queryFn: () =>
+      creativeFetch<{ prompt_excerpt?: string; rubric?: Array<{ id: string; label: string }> }>(
+        `/challenges/${encodeURIComponent(challengeId ?? "")}`,
+      ),
     enabled: Boolean(challengeId),
+    staleTime: 0,
   });
 
   const attemptLoaded = attemptDetail.isSuccess && Boolean(attemptDetail.data);
@@ -419,12 +424,16 @@ export function CreativeArenaPage() {
   }, [attemptUuid, selectedFile, fileList.dataUpdatedAt, attemptLoaded]);
 
   const gallery = useQuery({
-    queryKey: ["creative-gallery", challengeId],
+    queryKey: ["creative-gallery", galleryChallengeFilter],
     queryFn: () =>
       creativeFetch<GalleryRow[]>(
-        `/attempts?limit=50${challengeId ? `&challenge_id=${encodeURIComponent(challengeId)}` : ""}`,
+        `/attempts?limit=50${
+          galleryChallengeFilter
+            ? `&challenge_id=${encodeURIComponent(galleryChallengeFilter)}`
+            : ""
+        }`,
       ),
-    enabled: Boolean(challengeId),
+    enabled: pageTab === "gallery",
   });
 
   const transcript = useQuery({
@@ -449,21 +458,43 @@ export function CreativeArenaPage() {
       notifications.show({ title: "Could not refresh metrics", message: err.message, color: "red" }),
   });
 
+  const resetNewChallengeForm = useCallback(() => {
+    setNewChallengeId("");
+    setNewChallengeTitle("");
+    setNewChallengePrompt("");
+  }, []);
+
+  const openNewChallengeModal = useCallback(() => {
+    resetNewChallengeForm();
+    setChallengeModal(true);
+  }, [resetNewChallengeForm]);
+
   const createChallenge = useMutation({
-    mutationFn: () =>
-      creativeFetch("/challenges", {
+    mutationFn: () => {
+      const id = newChallengeId.trim();
+      return creativeFetch<{ id: string }>("/challenges", {
         method: "POST",
         body: JSON.stringify({
-          challenge_id: newChallengeId.trim(),
-          title: newChallengeTitle.trim() || newChallengeId.trim(),
+          challenge_id: id,
+          title: newChallengeTitle.trim() || id,
           prompt_text: newChallengePrompt,
         }),
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["creative-challenges"] });
+      });
+    },
+    onSuccess: async (data) => {
+      const id = data.id?.trim() || newChallengeId.trim();
+      resetNewChallengeForm();
       setChallengeModal(false);
-      setChallengeId(newChallengeId.trim());
-      notifications.show({ title: "Challenge saved", message: newChallengeId, color: "green" });
+      await queryClient.refetchQueries({ queryKey: ["creative-challenges"] });
+      setChallengeId(id);
+      queryClient.removeQueries({ queryKey: ["creative-challenge-detail"] });
+      void queryClient.prefetchQuery({
+        queryKey: ["creative-challenge-detail", id],
+        queryFn: () =>
+          creativeFetch(`/challenges/${encodeURIComponent(id)}`),
+      });
+      setPage("challenges");
+      notifications.show({ title: "Challenge saved", message: id, color: "green" });
     },
     onError: (err: Error) => {
       notifications.show({ title: "Challenge failed", message: err.message, color: "red" });
@@ -471,7 +502,7 @@ export function CreativeArenaPage() {
   });
 
   const startAttempt = useMutation({
-    mutationFn: (seat: string) =>
+    mutationFn: ({ seat }: { seat: string; tab: Window | null }) =>
       creativeFetch<{ attempt_uuid: string; bootstrap?: BootstrapBundle }>("/attempts/start", {
         method: "POST",
         body: JSON.stringify({
@@ -480,12 +511,20 @@ export function CreativeArenaPage() {
           challenge_id: challengeId ?? undefined,
         }),
       }),
-    onSuccess: (data: {
-      attempt_uuid: string;
-      status?: string;
-      bootstrap?: BootstrapBundle;
-      telemetry?: { kickoff_error?: string; opencode_deep_link?: string };
-    }) => {
+    onSuccess: (
+      data: {
+        attempt_uuid: string;
+        status?: string;
+        bootstrap?: BootstrapBundle;
+        telemetry?: { kickoff_error?: string; opencode_deep_link?: string };
+      },
+      { tab },
+    ) => {
+      const sessionLink = data.bootstrap?.opencode?.session_link;
+      if (tab && !tab.closed) {
+        if (sessionLink && data.status !== "failed") tab.location.href = sessionLink;
+        else tab.close();
+      }
       if (data.bootstrap) {
         queryClient.setQueryData(["creative-bootstrap", data.attempt_uuid], data.bootstrap);
       }
@@ -505,13 +544,16 @@ export function CreativeArenaPage() {
         title: harness === "opencode" ? "Kickoff complete" : "Attempt started",
         message:
           harness === "opencode"
-            ? "HttpApi kickoff sent. Open session (new tab) on the attempt card — BenchBase does not wait for the agent."
+            ? tab && sessionLink
+              ? "The OpenCode session opened in a new tab."
+              : "Kickoff sent. Use Open session (new tab) on the attempt card."
             : data.attempt_uuid,
         color: harness === "opencode" ? "green" : "blue",
         autoClose: 10000,
       });
     },
-    onError: (err: Error) => {
+    onError: (err: Error, { tab }) => {
+      if (tab && !tab.closed) tab.close();
       notifications.show({ title: "Start failed", message: err.message, color: "red" });
     },
   });
@@ -765,16 +807,19 @@ export function CreativeArenaPage() {
         <Tabs.Panel value="challenges" pt="md">
           <Group justify="space-between" align="flex-end" mb="md" wrap="wrap">
             <Text size="sm" c="dimmed" maw={520}>
-              Each challenge is an immutable prompt revision. Bundled examples ship with BenchBase;
-              you will soon be able to add your own from here or Settings.
+              Each challenge is an immutable prompt revision. Add custom briefs here; bundled
+              examples ship with BenchBase.
             </Text>
-            <Button variant="light" onClick={() => setChallengeModal(true)}>
+            <Button variant="light" onClick={openNewChallengeModal}>
               Add challenge
             </Button>
           </Group>
           <Modal
             opened={challengeModal}
-            onClose={() => setChallengeModal(false)}
+            onClose={() => {
+              setChallengeModal(false);
+              resetNewChallengeForm();
+            }}
             title="New custom challenge"
           >
             <Stack gap="sm">
@@ -889,7 +934,17 @@ export function CreativeArenaPage() {
                 disabled={!modelName || (harness === "opencode" && !opencodeQualified)}
                 loading={startAttempt.isPending}
                 onClick={() => {
-                  if (modelName) startAttempt.mutate(modelName);
+                  if (!modelName) return;
+                  // Open the tab now, inside the click, so pop-up blockers allow it; it is
+                  // pointed at the OpenCode session once kickoff returns the link.
+                  const tab = harness === "opencode" ? window.open("", "_blank") : null;
+                  if (tab) {
+                    tab.opener = null;
+                    tab.document.title = "Starting OpenCode session…";
+                    tab.document.body.style.cssText = "font:16px system-ui;padding:2rem;color:#555";
+                    tab.document.body.textContent = "Starting the OpenCode session…";
+                  }
+                  startAttempt.mutate({ seat: modelName, tab });
                 }}
               >
                 {startAttempt.isPending && harness === "opencode"
@@ -1248,10 +1303,22 @@ export function CreativeArenaPage() {
         </Tabs.Panel>
 
         <Tabs.Panel value="gallery" pt="md">
-          <Group justify="space-between" mb="md">
-            <Text size="sm" c="dimmed">
-              Past runs for this lab; delete mistakes or clear the list.
-            </Text>
+          <Group justify="space-between" mb="md" wrap="wrap" align="flex-end">
+            <Stack gap={4}>
+              <Text size="sm" c="dimmed" maw={520}>
+                All creative attempts across challenges. Filter by challenge if you want a shorter
+                list.
+              </Text>
+              <Select
+                size="xs"
+                w={280}
+                clearable
+                placeholder="All challenges"
+                value={galleryChallengeFilter}
+                onChange={(v) => setGalleryChallengeFilter(v)}
+                data={(challenges.data ?? []).map((c) => ({ value: c.id, label: c.title || c.id }))}
+              />
+            </Stack>
             <Button
               variant="light"
               color="red"
@@ -1273,6 +1340,19 @@ export function CreativeArenaPage() {
                   Clear compare
                 </Button>
               </Group>
+            </Alert>
+          ) : null}
+          {gallery.isLoading ? (
+            <Group justify="center" py="xl">
+              <Loader size="sm" />
+            </Group>
+          ) : (gallery.data ?? []).length === 0 ? (
+            <Alert color="gray" variant="light" title="No attempts in this view">
+              <Text size="sm">
+                {galleryChallengeFilter
+                  ? "No runs for this challenge yet. Clear the filter to see other challenges, or start a run from the Run tab."
+                  : "Nothing in the gallery yet. Finish a creative attempt from the Run tab."}
+              </Text>
             </Alert>
           ) : null}
           <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
@@ -1297,6 +1377,7 @@ export function CreativeArenaPage() {
                   <Badge size="sm">{row.status}</Badge>
                 </Group>
                 <Text size="xs" c="dimmed">
+                  {row.challenge_id ? `${row.challenge_id} · ` : ""}
                   {row.created_at ? new Date(row.created_at).toLocaleString() : ""}
                 </Text>
                 <Text size="xs" mt="xs">
