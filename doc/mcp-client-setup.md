@@ -37,6 +37,8 @@ Streamable HTTP MCP servers keep a short-lived **protocol session** in memory. A
 
 Disable or fix MCP entries whose upstream is down (connection **refused**); Cursor may retry all servers and look “broken” when one URL is invalid.
 
+**model-roles** (`http://127.0.0.1:20007/mcp/`) is optional homelab orchestration, not part of BenchBase. If it is in your MCP config, keep `model-roles-api` running (`docker compose up -d` in the model-roles clone) or remove that server block from `~/.cursor/mcp.json`.
+
 ## Threat model (defaults)
 
 - **Intended:** private LAN / Tailscale; operators trust everyone on that network.

@@ -87,6 +87,15 @@ BENCHBASE_PORT=8000
 
 Use **absolute** paths on the Portainer host.
 
+### After `git push` (Git stack)
+
+1. Push `main` to GitHub (BenchBase releases are not image-only; the stack **builds** `benchbase:local` from the pulled tree).
+2. In Portainer: open the BenchBase stack → **Pull and redeploy** (enable **Re-pull image and redeploy** if shown — forces rebuild of `image: benchbase:local` from fresh context).
+3. Wait until the `benchbase` container is **healthy**, then reload Cursor MCP (**benchbase** server) so Streamable HTTP sessions are not stale.
+4. Smoke: `curl -fsS http://127.0.0.1:<BENCHBASE_PORT>/api/settings/` and MCP `initialize` POST to `/mcp` (see [`mcp-integration.md`](mcp-integration.md)).
+
+Portainer MCP (`StackGitRedeploy` with `RepullImageAndRedeploy: true`) can do step 2 from an agent when the Portainer MCP server is connected.
+
 **Complete compose file** (same as repo `docker/docker-compose.yml`):
 
 ```yaml

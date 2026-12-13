@@ -177,7 +177,12 @@ Expect **200** and SSE `data:` with `serverInfo.name` = `BenchBase`. Capture `mc
 | `RuntimeError: Task group is not initialized` | Host lifespan is not entering `mcp.session_manager.run()`. |
 | `421 Misdirected Request` | DNS-rebinding allowlist (localhost-only). BenchBase serves with `host=0.0.0.0` so LAN Host headers are accepted. |
 | Cursor shows the server but tools fail | BenchBase stopped or wrong port (8000 vs 8099). |
+| `Session not found` (`-32600`) after deploy | Container recreated; in-memory MCP sessions are gone. Toggle **benchbase** in Cursor MCP settings or restart Cursor. |
+| `502` / connection reset on one request | Often gateway blip during `docker compose up`; retry. Reload MCP if it persists. |
+| `Maximum reconnection attempts` + `ECONNREFUSED` | Another entry in `~/.cursor/mcp.json` points at a dead URL (e.g. **model-roles** `:20007`). Fix that service or remove the server block. |
 | Stale OpenAPI-style tool names (`get_benchmark_batch_status`) | Client still on pre-mcp-v2 `fastapi-mcp`. Reload MCP; image must include `mcp>=2`. |
+
+After BenchBase image recreate, wait for container **healthy** before relying on MCP (`curl -fsS http://127.0.0.1:8099/api/settings/`).
 
 ## Related
 
