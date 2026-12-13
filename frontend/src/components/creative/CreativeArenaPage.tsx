@@ -23,7 +23,7 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconTrash } from "@tabler/icons-react";
+import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -183,6 +183,7 @@ export function CreativeArenaPage() {
   const [harness, setHarness] = useState<"mock" | "opencode">("opencode");
   const [compareA, setCompareA] = useState<string | null>(null);
   const [challengeModal, setChallengeModal] = useState(false);
+  const [challengeModalMode, setChallengeModalMode] = useState<"create" | "edit">("create");
   const [newChallengeId, setNewChallengeId] = useState("");
   const [newChallengeTitle, setNewChallengeTitle] = useState("");
   const [newChallengePrompt, setNewChallengePrompt] = useState("");
@@ -193,6 +194,8 @@ export function CreativeArenaPage() {
   /** null = every challenge (gallery is cross-challenge; Run still uses challengeId). */
   const [galleryChallengeFilter, setGalleryChallengeFilter] = useState<string | null>(null);
   const logEndRef = useRef<HTMLDivElement>(null);
+  /** One-time challenge sync per attempt (URL deep link); never overrides manual picker. */
+  const autoChallengeForAttempt = useRef<string | null>(null);
   const queryClient = useQueryClient();
 
   const setPage = useCallback(
@@ -229,10 +232,11 @@ export function CreativeArenaPage() {
 
   const onRunChallengeChange = useCallback(
     (next: string | null) => {
-      setChallengeId(next);
       if (attemptUuid) {
         detachAttempt();
       }
+      autoChallengeForAttempt.current = null;
+      setChallengeId(next);
     },
     [attemptUuid, detachAttempt],
   );
@@ -241,6 +245,7 @@ export function CreativeArenaPage() {
     (uuid: string, tab: DetailTab = "preview", syncChallengeId?: string | null) => {
       if (syncChallengeId) {
         setChallengeId(syncChallengeId);
+        autoChallengeForAttempt.current = uuid;
       }
       setAttemptUuid(uuid);
       setDetailTab(tab);
@@ -356,17 +361,28 @@ export function CreativeArenaPage() {
   }, [attemptUuid, attemptDetail.isError, attemptDetail.error, detachAttempt]);
 
   useEffect(() => {
+    if (!attemptUuid) {
+      autoChallengeForAttempt.current = null;
+      return;
+    }
+    if (autoChallengeForAttempt.current === attemptUuid) return;
     const cid = attemptDetail.data?.telemetry?.challenge_id;
-    if (!attemptUuid || !cid) return;
-    setChallengeId((prev) => (prev === cid ? prev : cid));
+    if (!cid) return;
+    autoChallengeForAttempt.current = attemptUuid;
+    setChallengeId(cid);
   }, [attemptUuid, attemptDetail.data?.telemetry?.challenge_id]);
 
   const challengeDetail = useQuery({
     queryKey: ["creative-challenge-detail", challengeId],
     queryFn: () =>
-      creativeFetch<{ prompt_excerpt?: string; rubric?: Array<{ id: string; label: string }> }>(
-        `/challenges/${encodeURIComponent(challengeId ?? "")}`,
-      ),
+      creativeFetch<{
+        prompt_excerpt?: string;
+        prompt_text?: string | null;
+        summary?: string;
+        title?: string;
+        customizable?: boolean;
+        rubric?: Array<{ id: string; label: string }>;
+      }>(`/challenges/${encodeURIComponent(challengeId ?? "")}`),
     enabled: Boolean(challengeId),
     staleTime: 0,
   });
@@ -485,8 +501,36 @@ export function CreativeArenaPage() {
 
   const openNewChallengeModal = useCallback(() => {
     resetNewChallengeForm();
+    setChallengeModalMode("create");
     setChallengeModal(true);
   }, [resetNewChallengeForm]);
+
+  const openEditChallengeModal = useCallback(
+    async (id: string) => {
+      setChallengeModalMode("edit");
+      setNewChallengeId(id);
+      setNewChallengeTitle("");
+      setNewChallengePrompt("");
+      setChallengeModal(true);
+      try {
+        const detail = await creativeFetch<{
+          title?: string;
+          summary?: string;
+          prompt_text?: string | null;
+        }>(`/challenges/${encodeURIComponent(id)}`);
+        setNewChallengeTitle(detail.title ?? "");
+        setNewChallengePrompt(detail.prompt_text ?? "");
+      } catch (err: unknown) {
+        notifications.show({
+          title: "Could not load challenge",
+          message: err instanceof Error ? err.message : String(err),
+          color: "red",
+        });
+        setChallengeModal(false);
+      }
+    },
+    [],
+  );
 
   const createChallenge = useMutation({
     mutationFn: () => {
@@ -505,7 +549,7 @@ export function CreativeArenaPage() {
       resetNewChallengeForm();
       setChallengeModal(false);
       await queryClient.refetchQueries({ queryKey: ["creative-challenges"] });
-      setChallengeId(id);
+      onRunChallengeChange(id);
       queryClient.removeQueries({ queryKey: ["creative-challenge-detail"] });
       void queryClient.prefetchQuery({
         queryKey: ["creative-challenge-detail", id],
@@ -517,6 +561,35 @@ export function CreativeArenaPage() {
     },
     onError: (err: Error) => {
       notifications.show({ title: "Challenge failed", message: err.message, color: "red" });
+    },
+  });
+
+  const updateChallenge = useMutation({
+    mutationFn: () => {
+      const id = newChallengeId.trim();
+      return creativeFetch<{ id: string }>(`/challenges/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          title: newChallengeTitle.trim() || id,
+          prompt_text: newChallengePrompt,
+        }),
+      });
+    },
+    onSuccess: async (data) => {
+      const id = data.id?.trim() || newChallengeId.trim();
+      resetNewChallengeForm();
+      setChallengeModal(false);
+      await queryClient.refetchQueries({ queryKey: ["creative-challenges"] });
+      onRunChallengeChange(id);
+      queryClient.removeQueries({ queryKey: ["creative-challenge-detail", id] });
+      notifications.show({
+        title: "Challenge updated",
+        message: "New runs use the revised prompt; existing attempts keep their revision.",
+        color: "green",
+      });
+    },
+    onError: (err: Error) => {
+      notifications.show({ title: "Update failed", message: err.message, color: "red" });
     },
   });
 
@@ -839,13 +912,14 @@ export function CreativeArenaPage() {
               setChallengeModal(false);
               resetNewChallengeForm();
             }}
-            title="New custom challenge"
+            title={challengeModalMode === "edit" ? "Edit custom challenge" : "New custom challenge"}
           >
             <Stack gap="sm">
               <TextInput
                 label="Challenge id"
                 placeholder="my-widget-v1"
                 value={newChallengeId}
+                disabled={challengeModalMode === "edit"}
                 onChange={(e) => setNewChallengeId(e.currentTarget.value)}
               />
               <TextInput
@@ -859,12 +933,22 @@ export function CreativeArenaPage() {
                 value={newChallengePrompt}
                 onChange={(e) => setNewChallengePrompt(e.currentTarget.value)}
               />
+              {challengeModalMode === "edit" ? (
+                <Text size="xs" c="dimmed">
+                  Saves overwrite this challenge&apos;s prompt on disk. Gallery attempts from before
+                  the edit keep their original revision for fair comparison.
+                </Text>
+              ) : null}
               <Button
-                loading={createChallenge.isPending}
+                loading={createChallenge.isPending || updateChallenge.isPending}
                 disabled={!newChallengeId.trim() || !newChallengePrompt.trim()}
-                onClick={() => createChallenge.mutate()}
+                onClick={() =>
+                  challengeModalMode === "edit"
+                    ? updateChallenge.mutate()
+                    : createChallenge.mutate()
+                }
               >
-                Save
+                {challengeModalMode === "edit" ? "Save changes" : "Save"}
               </Button>
             </Stack>
           </Modal>
@@ -881,11 +965,26 @@ export function CreativeArenaPage() {
                 }}
                 onClick={() => onRunChallengeChange(c.id)}
               >
-                <Group justify="space-between" mb="xs">
+                <Group justify="space-between" mb="xs" wrap="nowrap">
                   <Text fw={600}>{c.title}</Text>
-                  <Badge size="sm" variant="light" color={c.bundled ? "gray" : "blue"}>
-                    {c.bundled ? "Bundled" : "Custom"}
-                  </Badge>
+                  <Group gap="xs" wrap="nowrap">
+                    {!c.bundled && c.customizable !== false ? (
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        leftSection={<IconPencil size={14} />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void openEditChallengeModal(c.id);
+                        }}
+                      >
+                        Edit
+                      </Button>
+                    ) : null}
+                    <Badge size="sm" variant="light" color={c.bundled ? "gray" : "blue"}>
+                      {c.bundled ? "Bundled" : "Custom"}
+                    </Badge>
+                  </Group>
                 </Group>
                 <Text size="xs" c="dimmed">
                   {c.id} · sha256 {c.prompt_sha256?.slice(0, 12)}…

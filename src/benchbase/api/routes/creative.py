@@ -404,6 +404,7 @@ async def get_challenge_detail(challenge_id: str):
     ch = get_challenge(challenge_id)
     if ch is None:
         raise HTTPException(404, "Unknown challenge")
+    prompt_full = ch.prompt_path.read_text(encoding="utf-8")
     return {
         "id": ch.id,
         "title": ch.title,
@@ -411,7 +412,8 @@ async def get_challenge_detail(challenge_id: str):
         "prompt_sha256": ch.prompt_sha256,
         "bundled": ch.bundled,
         "customizable": ch.customizable,
-        "prompt_excerpt": ch.prompt_path.read_text(encoding="utf-8")[:800],
+        "prompt_excerpt": prompt_full[:800],
+        "prompt_text": prompt_full if ch.customizable else None,
         "rubric": load_challenge_rubric(challenge_id),
     }
 
