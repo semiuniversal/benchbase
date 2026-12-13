@@ -913,6 +913,12 @@ export function CreativeArenaPage() {
               resetNewChallengeForm();
             }}
             title={challengeModalMode === "edit" ? "Edit custom challenge" : "New custom challenge"}
+            size="xl"
+            centered
+            styles={{
+              content: { width: "min(960px, 94vw)" },
+              body: { paddingTop: 8 },
+            }}
           >
             <Stack gap="sm">
               <TextInput
@@ -929,9 +935,19 @@ export function CreativeArenaPage() {
               />
               <Textarea
                 label="Prompt"
-                minRows={6}
+                description="Full challenge brief — agents receive these bytes at attempt start."
+                minRows={challengeModalMode === "edit" ? 22 : 14}
+                autosize
+                maxRows={32}
                 value={newChallengePrompt}
                 onChange={(e) => setNewChallengePrompt(e.currentTarget.value)}
+                styles={{
+                  input: {
+                    minHeight: challengeModalMode === "edit" ? "min(52vh, 560px)" : "min(36vh, 320px)",
+                    fontFamily: "var(--mantine-font-family-monospace)",
+                    fontSize: "var(--mantine-font-size-sm)",
+                  },
+                }}
               />
               {challengeModalMode === "edit" ? (
                 <Text size="xs" c="dimmed">
