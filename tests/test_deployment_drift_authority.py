@@ -155,6 +155,62 @@ def test_record_drift_no_false_positive(db_factory):
     asyncio.run(body())
 
 
+def test_record_drift_ignores_harness_override_diff(db_factory):
+    """Tier batches attach a smoke revision hash; reasoning/coding meta must not drift."""
+
+    async def body():
+        async with db_factory() as db:
+            model = Model(
+                name="tier-seat",
+                endpoint_url="http://x",
+                color="orange",
+                status=ModelStatus.ACTIVE,
+                is_active=True,
+            )
+            db.add(model)
+            await db.flush()
+            route = {"fixed": {"temperature": 0.7}, "defaults": {}}
+
+            async def fake_route(_name, **_kw):
+                return route, None
+
+            with patch(
+                "benchbase.evidence.capture.fetch_manifold_route",
+                new=AsyncMock(side_effect=fake_route),
+            ):
+                smoke_meta = {
+                    "eval_mode": "batch",
+                    "batch": True,
+                    "tier": "standard",
+                    "batch_id": "abc",
+                }
+                rev = await capture_deployment_revision(db, model, run_meta=smoke_meta)
+                reasoning_meta = await attach_revision_to_run_metadata(
+                    {
+                        **smoke_meta,
+                        "limit": 10,
+                    },
+                    rev,
+                )
+                run = Run(
+                    model_id=model.id,
+                    suite_id=1,
+                    status=RunStatus.COMPLETED,
+                    metadata_json=json.dumps(reasoning_meta),
+                    deployment_revision_id=rev.id,
+                )
+                run.model = model
+                db.add(run)
+                await db.flush()
+
+                await _record_deployment_drift(db, run)
+                out = json.loads(run.metadata_json or "{}")
+                assert "deployment_fingerprint_drift" not in out
+                assert out.get("deployment_measurement_authority") is not False
+
+    asyncio.run(body())
+
+
 def test_record_drift_detects_manifold_change(db_factory):
     async def body():
         async with db_factory() as db:

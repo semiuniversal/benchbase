@@ -3,6 +3,7 @@
 from benchbase.evidence.fingerprint import (
     build_fingerprint_v1,
     fingerprint_hash,
+    fingerprint_policy_hash,
     logical_deployment_key,
     run_overrides_for_fingerprint,
 )
@@ -56,6 +57,26 @@ def test_provenance_stripped_from_run_overrides():
         "deployment_fingerprint_hash": "deadbeef",
     }
     assert run_overrides_for_fingerprint(meta) == {"eval_mode": "smoke"}
+
+
+def test_policy_hash_ignores_benchmark_overrides():
+    kwargs = dict(
+        model_name="demo-seat",
+        endpoint_url="http://127.0.0.1:8000/v1",
+        base_model="Qwen3",
+        host="lab",
+        quantization="Q4",
+        backend_runtime="vllm",
+        context_window=32768,
+        vram_gb=24.0,
+        litellm_info={},
+        operator_meta={},
+        manifold_route={"defaults": {"temperature": 0.7}, "fixed": {}},
+    )
+    fp_a = build_fingerprint_v1(**kwargs, run_overrides={"limit": 10, "eval_mode": "batch"})
+    fp_b = build_fingerprint_v1(**kwargs, run_overrides={"runs": 5, "eval_mode": "batch"})
+    assert fingerprint_hash(fp_a) != fingerprint_hash(fp_b)
+    assert fingerprint_policy_hash(fp_a) == fingerprint_policy_hash(fp_b)
 
 
 def test_logical_deployment_key_normalized():

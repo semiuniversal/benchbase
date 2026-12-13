@@ -160,6 +160,23 @@ def version():
     typer.echo(f"benchbase {__version__}")
 
 
+@app.command("repair-drift")
+def repair_drift():
+    """Clear false-positive deployment drift flags on completed runs."""
+    import asyncio
+
+    from benchbase.db.session import get_session_factory
+    from benchbase.evidence.repair_drift import repair_false_positive_drift
+
+    async def run() -> int:
+        factory = get_session_factory()
+        async with factory() as db:
+            return await repair_false_positive_drift(db)
+
+    n = asyncio.run(run())
+    console.print(f"[green]Repaired {n} run(s)[/green]")
+
+
 @app.command("creative-preview")
 def creative_preview(
     attempt: str | None = typer.Option(

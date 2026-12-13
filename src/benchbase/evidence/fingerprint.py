@@ -195,6 +195,17 @@ def fingerprint_hash(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical_json_bytes(payload)).hexdigest()
 
 
+def fingerprint_policy_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Deployment identity only — excludes per-suite harness fields in benchmark_overrides."""
+    copy = dict(payload)
+    copy["benchmark_overrides"] = _field(None, source="unknown")
+    return copy
+
+
+def fingerprint_policy_hash(payload: dict[str, Any]) -> str:
+    return fingerprint_hash(fingerprint_policy_payload(payload))
+
+
 def completeness_from_fingerprint(
     fp: dict[str, Any],
     *,

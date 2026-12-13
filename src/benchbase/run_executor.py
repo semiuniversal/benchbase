@@ -42,6 +42,19 @@ async def _record_deployment_drift(db, run: Run) -> None:
     except Exception:
         logger.exception("Deployment drift snapshot failed for run #%s", run.id)
         return
+    from benchbase.evidence.fingerprint import fingerprint_policy_hash
+    from benchbase.evidence.deployment_scorecard import load_revision_by_id
+
+    start_rev = await load_revision_by_id(db, run.deployment_revision_id)
+    if start_rev and start_rev.fingerprint_json:
+        try:
+            start_fp = json.loads(start_rev.fingerprint_json)
+            end_fp = json.loads(revision.fingerprint_json or "{}")
+            if fingerprint_policy_hash(start_fp) == fingerprint_policy_hash(end_fp):
+                return
+        except json.JSONDecodeError:
+            logger.debug("Could not parse revision fingerprint for drift on run #%s", run.id)
+
     end_hash = revision.fingerprint_hash
     if end_hash == start_hash:
         return
