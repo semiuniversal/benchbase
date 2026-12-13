@@ -128,7 +128,20 @@ async function creativeFetch<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const detail = await res.text();
-    throw new CreativeApiError(detail || res.statusText, res.status);
+    let message = detail || res.statusText;
+    try {
+      const parsed = JSON.parse(detail) as { detail?: unknown };
+      if (typeof parsed.detail === "string") {
+        message = parsed.detail;
+      } else if (parsed.detail != null) {
+        message = JSON.stringify(parsed.detail);
+      }
+    } catch {
+      if (detail.length > 600) {
+        message = `${res.status} ${res.statusText}`;
+      }
+    }
+    throw new CreativeApiError(message, res.status);
   }
   if (res.headers.get("content-type")?.includes("application/json")) {
     return res.json();
@@ -580,7 +593,11 @@ export function CreativeArenaPage() {
       resetNewChallengeForm();
       setChallengeModal(false);
       await queryClient.refetchQueries({ queryKey: ["creative-challenges"] });
-      onRunChallengeChange(id);
+      if (attemptUuid) {
+        detachAttempt();
+      }
+      autoChallengeForAttempt.current = null;
+      setChallengeId(id);
       queryClient.removeQueries({ queryKey: ["creative-challenge-detail", id] });
       notifications.show({
         title: "Challenge updated",

@@ -28,6 +28,7 @@ from benchbase.creative.attempt_tasks import (
     terminal_event,
 )
 from benchbase.creative.challenge_catalog import (
+    CreativeChallenge,
     default_challenge_id,
     discover_challenges,
     get_challenge,
@@ -356,21 +357,54 @@ async def create_challenge(body: CreateChallengeBody):
     if not _creative_enabled():
         raise HTTPException(403, "Creative Arena disabled")
     try:
-        ch = save_custom_challenge(
+        ch = await asyncio.to_thread(
+            _write_custom_challenge,
             body.challenge_id,
             title=body.title,
             prompt_text=body.prompt_text,
             summary=body.summary,
             rubric=body.rubric,
         )
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
+    except (ValueError, OSError, RuntimeError) as exc:
+        _challenge_write_http_errors(body.challenge_id, exc)
     return {
         "id": ch.id,
         "title": ch.title,
         "prompt_sha256": ch.prompt_sha256,
         "customizable": True,
     }
+
+
+def _write_custom_challenge(
+    challenge_id: str,
+    *,
+    title: str,
+    prompt_text: str,
+    summary: str,
+    rubric: list[dict] | None,
+) -> CreativeChallenge:
+    return save_custom_challenge(
+        challenge_id,
+        title=title,
+        prompt_text=prompt_text,
+        summary=summary,
+        rubric=rubric,
+    )
+
+
+def _challenge_write_http_errors(challenge_id: str, exc: BaseException) -> None:
+    if isinstance(exc, ValueError):
+        raise HTTPException(400, str(exc)) from exc
+    if isinstance(exc, OSError):
+        logger.exception("Could not write custom challenge %s", challenge_id)
+        raise HTTPException(
+            500,
+            f"Could not write challenge files (check data volume permissions): {exc}",
+        ) from exc
+    if isinstance(exc, RuntimeError):
+        logger.exception("Challenge save failed for %s", challenge_id)
+        raise HTTPException(500, str(exc)) from exc
+    raise exc
 
 
 @router.put("/challenges/{challenge_id}")
@@ -380,20 +414,24 @@ async def update_challenge(challenge_id: str, body: UpdateChallengeBody):
     ch = get_challenge(challenge_id)
     if ch is None or ch.bundled:
         raise HTTPException(404, "Challenge not found or not customizable")
-    prompt = body.prompt_text or ch.prompt_path.read_text(encoding="utf-8")
+    try:
+        prompt = body.prompt_text or ch.prompt_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise HTTPException(500, f"Could not read existing prompt: {exc}") from exc
     title = body.title or ch.title
     summary = body.summary if body.summary is not None else ch.summary
     rubric = body.rubric if body.rubric is not None else load_challenge_rubric(challenge_id)
     try:
-        updated = save_custom_challenge(
+        updated = await asyncio.to_thread(
+            _write_custom_challenge,
             challenge_id,
             title=title,
             prompt_text=prompt,
             summary=summary,
             rubric=rubric,
         )
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
+    except (ValueError, OSError, RuntimeError) as exc:
+        _challenge_write_http_errors(challenge_id, exc)
     return {"id": updated.id, "prompt_sha256": updated.prompt_sha256}
 
 
