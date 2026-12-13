@@ -13,10 +13,24 @@ function formatPrefill(tps: number | null | undefined): string | null {
   return `${Math.round(tps).toLocaleString()} tok/s`;
 }
 
-type SpeedStatus = "measured" | "low_confidence" | "legacy" | "unavailable" | "empty";
+type SpeedStatus =
+  | "measured"
+  | "low_confidence"
+  | "legacy"
+  | "unavailable"
+  | "empty"
+  | "sitting_invalid";
 
 function speedStatus(speed?: SpeedPlateData | null): SpeedStatus {
   if (!speed) return "empty";
+  if (
+    speed.decode_tps == null &&
+    speed.output_tps == null &&
+    speed.invalid_reason &&
+    (speed.suite_wall_s != null || speed.n_correct != null)
+  ) {
+    return "sitting_invalid";
+  }
   if (speed.decode_tps != null && !speed.decode_invalid_reason) {
     return speed.decode_confidence === "low" ? "low_confidence" : "measured";
   }
@@ -34,6 +48,7 @@ const STATUS_BADGE: Record<
   legacy: { label: "Legacy profile", color: "yellow" },
   unavailable: { label: "Failed", color: "red" },
   empty: { label: "Not run", color: "gray" },
+  sitting_invalid: { label: "Sitting invalid", color: "yellow" },
 };
 
 function profileCaption(speed?: SpeedPlateData | null): string {
@@ -67,7 +82,7 @@ export function DecodeSpeedInline({ speed }: { speed?: SpeedPlateData | null }) 
   const label = formatTokPerSec(raw);
   const status = speedStatus(speed);
 
-  if (status === "empty" && !speed?.decode_invalid_reason) {
+  if (status === "empty" && !speed?.decode_invalid_reason && !speed?.invalid_reason) {
     return (
       <Text size="sm" c="dimmed">
         — tok/s
@@ -78,6 +93,7 @@ export function DecodeSpeedInline({ speed }: { speed?: SpeedPlateData | null }) 
   return (
     <Tooltip
       label={
+        speed?.invalid_reason ??
         speed?.decode_invalid_reason ??
         (raw != null
           ? `Single-user decode · ${profileCaption(speed)}`

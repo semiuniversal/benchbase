@@ -39,6 +39,7 @@ import {
 } from "./speedFormat";
 import { downloadCompareReport } from "./exportCompareReport";
 import { RevisionCompareTab } from "./RevisionCompareTab";
+import { explainComparePartial } from "./compareSittingExplain";
 import { speedIndexExplain } from "./speedIndexCopy";
 
 const RADAR_QUALITY_AXES = [
@@ -1268,10 +1269,7 @@ export function ComparePage() {
               </Text>
               <Group mt="md" gap="lg" align="flex-start">
                 {radarModels.map((entry) => {
-                  const partial =
-                    RADAR_QUALITY_AXES.some(
-                      (a) => entry.dimensions[a]?.primary == null,
-                    ) || headlineDecodeTps(entry.speed) == null;
+                  const partialExplain = explainComparePartial(entry);
                   const muted = mutedSet.has(entry.model_name);
                   const color = asModelColor(entry.model_color);
                   return (
@@ -1300,13 +1298,13 @@ export function ComparePage() {
                             size="sm"
                           />
                         </UnstyledButton>
-                        {partial && (
-                          <Tooltip label="Missing one or more axes — radar shows gaps">
+                        {partialExplain.show ? (
+                          <Tooltip label={partialExplain.tooltip} multiline w={360}>
                             <Badge size="xs" color="yellow" variant="light">
-                              partial
+                              {partialExplain.badge}
                             </Badge>
                           </Tooltip>
-                        )}
+                        ) : null}
                         {muted && (
                           <Badge size="xs" color="gray" variant="outline">
                             hidden
