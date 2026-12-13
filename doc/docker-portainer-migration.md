@@ -96,6 +96,42 @@ Use **absolute** paths on the Portainer host.
 
 Portainer MCP (`StackGitRedeploy` with `RepullImageAndRedeploy: true`) can do step 2 from an agent when the Portainer MCP server is connected.
 
+### Safe git redeploy (benchmarks + Creative — do not skip)
+
+A normal **pull + rebuild + recreate container** replaces the **image and container only**. Your runs, scorecards, custom challenges, and attempt trees live on **host bind mounts**, not inside the image. GitHub updates **application code** in the clone Portainer builds from; it does **not** replace those mount paths unless you change stack env vars.
+
+| What you care about | Typical host location (Revenant) | In container | Survives redeploy if… |
+|---------------------|----------------------------------|--------------|------------------------|
+| All benchmark runs, models, results | `…/docker/data/benchbase.db` (+ `-wal`, `-shm`) | `/app/data` | `BENCHBASE_HOST_DATA` unchanged |
+| Run logs | `…/docker/data/run_logs/` | `/app/data/run_logs` | same |
+| **Custom challenge packages** (prompts, rubrics) | `…/docker/data/creative/challenges/` | `/app/data/creative/challenges` | same — **not in git** |
+| Preview registry | `…/docker/data/creative/preview-registry.json` | under `/app/data/creative` | same |
+| **Creative attempt workspaces** (OpenCode trees) | `BENCHBASE_CREATIVE_HOST` e.g. `~/html-lab/benchbase-creative` | `/app/creative_workspaces` | **`BENCHBASE_CREATIVE_HOST` unchanged** |
+| Settings / LiteLLM URL | `…/config/settings.yaml` | `/app/config` | `BENCHBASE_HOST_CONFIG` unchanged |
+
+**Before** Portainer pull/redeploy:
+
+1. **Do not** change `BENCHBASE_HOST_DATA`, `BENCHBASE_CREATIVE_HOST`, or `BENCHBASE_HOST_CONFIG` to a new empty directory (that would look like a fresh install).
+2. In the stack **Environment variables** screen, confirm the three paths still point at your existing dirs (absolute paths on the host).
+3. Optional but recommended — backup without stopping the container:
+
+   ```bash
+   cd /path/to/benchbase
+   uv run python scripts/vnext_backup.py --tar --out backups/pre-redeploy-$(date +%Y%m%d-%H%M%S).tar.gz
+   ```
+
+   `vnext_backup.py --tar` captures the DB copy + `run_logs/` only. For full Creative safety, also archive `docker/data/creative/` (custom challenges) and your **`BENCHBASE_CREATIVE_HOST`** directory (attempt workspaces). For maximum SQLite safety, stop the container first, then tar those paths (see Phase 4 below).
+
+4. Use **Pull and redeploy** / rebuild image. **Do not** enable stack removal options that delete **named** volumes unless you know the stack uses only bind mounts (BenchBase compose uses bind mounts; host files remain even if the stack is deleted).
+5. **Do not** turn on aggressive **Prune** during redeploy unless you understand it only affects unused Docker objects — not your bind-mounted host directories.
+6. After deploy: smoke the UI (model count, a known run, Creative gallery + one custom challenge title). Run counts should match pre-deploy.
+
+**Never do these on a live lab:**
+
+- `git clean` or delete `docker/data/` to “fix” a deploy.
+- Run `uv run benchbase serve` on the host against the same `benchbase.db` while Docker is up (**one writer**).
+- Point `BENCHBASE_HOST_DATA` at the repo’s empty `docker/data` template on a machine that already has production data elsewhere.
+
 **Complete compose file** (same as repo `docker/docker-compose.yml`):
 
 ```yaml
