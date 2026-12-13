@@ -227,8 +227,21 @@ export function CreativeArenaPage() {
     [attemptUuid, queryClient, searchParams, setSearchParams],
   );
 
+  const onRunChallengeChange = useCallback(
+    (next: string | null) => {
+      setChallengeId(next);
+      if (attemptUuid) {
+        detachAttempt();
+      }
+    },
+    [attemptUuid, detachAttempt],
+  );
+
   const openAttempt = useCallback(
-    (uuid: string, tab: DetailTab = "preview") => {
+    (uuid: string, tab: DetailTab = "preview", syncChallengeId?: string | null) => {
+      if (syncChallengeId) {
+        setChallengeId(syncChallengeId);
+      }
       setAttemptUuid(uuid);
       setDetailTab(tab);
       setEvents([]);
@@ -341,6 +354,12 @@ export function CreativeArenaPage() {
       detachAttempt(attemptUuid);
     }
   }, [attemptUuid, attemptDetail.isError, attemptDetail.error, detachAttempt]);
+
+  useEffect(() => {
+    const cid = attemptDetail.data?.telemetry?.challenge_id;
+    if (!attemptUuid || !cid) return;
+    setChallengeId((prev) => (prev === cid ? prev : cid));
+  }, [attemptUuid, attemptDetail.data?.telemetry?.challenge_id]);
 
   const challengeDetail = useQuery({
     queryKey: ["creative-challenge-detail", challengeId],
@@ -860,7 +879,7 @@ export function CreativeArenaPage() {
                   outline:
                     challengeId === c.id ? "2px solid var(--mantine-color-blue-6)" : undefined,
                 }}
-                onClick={() => setChallengeId(c.id)}
+                onClick={() => onRunChallengeChange(c.id)}
               >
                 <Group justify="space-between" mb="xs">
                   <Text fw={600}>{c.title}</Text>
@@ -900,7 +919,7 @@ export function CreativeArenaPage() {
                 size="sm"
                 data={(challenges.data ?? []).map((c) => ({ value: c.id, label: c.title }))}
                 value={challengeId}
-                onChange={setChallengeId}
+                onChange={onRunChallengeChange}
                 style={{ flex: 1, minWidth: 200 }}
               />
               <Select
@@ -1368,7 +1387,7 @@ export function CreativeArenaPage() {
                     radius="sm"
                     mb="xs"
                     style={{ cursor: "pointer" }}
-                    onClick={() => openAttempt(row.attempt_uuid)}
+                    onClick={() => openAttempt(row.attempt_uuid, "preview", row.challenge_id)}
                   />
                 ) : null}
                 <Group justify="space-between" mb="xs">
@@ -1387,7 +1406,11 @@ export function CreativeArenaPage() {
                   {row.rating ? ` · ★${row.rating}` : " · unrated"}
                 </Text>
                 <Group mt="md" gap="xs">
-                  <Button size="xs" variant="light" onClick={() => openAttempt(row.attempt_uuid)}>
+                  <Button
+                    size="xs"
+                    variant="light"
+                    onClick={() => openAttempt(row.attempt_uuid, "preview", row.challenge_id)}
+                  >
                     Open
                   </Button>
                   {row.publish_url ? (
